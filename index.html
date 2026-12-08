@@ -343,6 +343,34 @@ function plenoCounts(matchList){
   return c;
 }
 
+const QWIRKLE_POINTS = 12;
+function isQwirkleGame(name){ return String(name || '').trim().toLowerCase() === 'qwirkle'; }
+function qwirklesIn(m, pid){
+  const ids = m.playerIds || [], n = ids.length, i = ids.indexOf(pid);
+  let c = Number((m.qwirklesRetro || {})[pid]) || 0;
+  if(i < 0 || !n) return c;
+  const len = (m.entries || []).length;
+  Object.entries(m.qwirkles || {}).forEach(([idx, k]) => { idx = Number(idx); if(idx < len && idx % n === i) c += Number(k) || 0; });
+  return c;
+}
+function qwirkleStats(matchList){
+  const st = {};
+  matchList.forEach(m => (m.playerIds || []).forEach(pid => {
+    const c = qwirklesIn(m, pid);
+    const r = st[pid] || (st[pid] = {total: 0, played: 0, best: 0, bestDate: null});
+    r.played++; r.total += c;
+    if(c > r.best){ r.best = c; r.bestDate = m.date; }
+  }));
+  return st;
+}
+// Valor a mostrar en el teclado para el turno idx: con Qwirkles, sin los 12 de cada uno (se suman aparte).
+function typedAt(m, entries, qwirkles, idx){
+  if(entries[idx] == null) return '';
+  return String(entries[idx] - QWIRKLE_POINTS * (Number((qwirkles || {})[idx]) || 0));
+}
+let pendingQw = null; // Qwirkles contados en el turno que se está tecleando (null = los ya guardados)
+function currentQw(){ return pendingQw != null ? pendingQw : Number(((liveMatch && liveMatch.qwirkles) || {})[cursor]) || 0; }
+
 let Store = null;
 let games = [];
 let players = [];
@@ -618,6 +646,7 @@ function handleLiveMatchChange(){
   if(!live) activeMatchId = null;
   if(live && (!liveMatch || liveMatch.id !== live.id)){
     cursor = (live.entries || []).length;
+    pendingQw = null;
     keypadValue = '';
     finishSelectedIds = [];
     roundsExpanded = false;
@@ -887,6 +916,11 @@ function renderScoring(){
     </div>`;
   }).join('') + `</div>`;
 
+  const qwNow = isQwirkleGame(m.gameName) ? currentQw() : 0;
+  if(qwNow){
+    const typed = keypadValue === '' || keypadValue === '-' ? 0 : parseInt(keypadValue, 10);
+    html += `<div class="hint" style="text-align:center; margin:0 0 4px;">🧩 ×${qwNow} = ${QWIRKLE_POINTS * qwNow} + resto · Total del turno: <strong>${fmtNum(typed + QWIRKLE_POINTS * qwNow)}</strong></div>`;
+  }
   html += `<div class="keypad-display">${keypadValue === '' ? '<span class="ph">0</span>' : esc(keypadValue)}</div>`;
   html += `<div class="keypad">
     ${[7,8,9,4,5,6,1,2,3].map(d => `<button class="key" data-action="key-digit" data-d="${d}">${d}</button>`).join('')}
@@ -894,6 +928,13 @@ function renderScoring(){
     <button class="key" data-action="key-digit" data-d="0">0</button>
     <button class="key fn" data-action="key-back">⌫</button>
   </div>`;
+  if(isQwirkleGame(m.gameName)){
+    const q = currentQw();
+    html += `<div style="display:flex; gap:8px; margin-bottom:8px;">
+      <button class="btn block" style="flex:1;" data-action="qwirkle-add">🧩 Qwirkle (+${QWIRKLE_POINTS})</button>
+      ${q ? `<button class="btn" data-action="qwirkle-remove" title="Quitar un Qwirkle">🧩 ×${q} ✕</button>` : ''}
+    </div>`;
+  }
   if(isPlenoGame(m.gameName) && n > 1){
     html += `<button class="btn block" style="margin-bottom:8px;" data-action="pleno-open">🎯 Hacer pleno (${PLENO_POINTS} a los demás)</button>`;
   }
@@ -921,7 +962,7 @@ function renderScoring(){
         const idx = r * n + c;
         const has = idx < frontier;
         const isCurrent = idx === cursor;
-        html += `<td class="cell ${has ? '' : 'empty'} ${isCurrent ? 'current' : ''}" ${has ? `data-action="jump-cursor" data-idx="${idx}"` : ''}>${has ? ((m.plenos || []).some(x => x.round === r && x.pid === m.playerIds[c]) ? '🎯 ' : '') + fmtNum(entries[idx]) : '–'}</td>`;
+        html += `<td class="cell ${has ? '' : 'empty'} ${isCurrent ? 'current' : ''}" ${has ? `data-action="jump-cursor" data-idx="${idx}"` : ''}>${has ? ((Number((m.qwirkles || {})[idx]) || 0) ? '🧩 ' : '') + ((m.plenos || []).some(x => x.round === r && x.pid === m.playerIds[c]) ? '🎯 ' : '') + fmtNum(entries[idx]) : '–'}</td>`;
       }
       html += `</tr>`;
     }
@@ -1106,6 +1147,7 @@ function renderPlayerDetail(pid){
     <div class="record-tile"><div class="lbl">% victorias</div><div class="val tabular">${st.pct}%</div></div>
     <div class="record-tile"><div class="lbl">Racha actual</div><div class="val tabular">${st.current}</div></div>
     <div class="record-tile"><div class="lbl">Mejor racha</div><div class="val tabular">${st.best}</div></div>
+    ${(qwirkleStats(st.finished)[pid] || {total: 0}).total ? `<div class="record-tile"><div class="lbl">🧩 Qwirkles</div><div class="val tabular">${qwirkleStats(st.finished)[pid].total}</div></div><div class="record-tile"><div class="lbl">🧩 Mejor partida</div><div class="val tabular">${qwirkleStats(st.finished)[pid].best}</div></div>` : ''}
     ${(plenoCounts(st.finished)[pid] || 0) ? `<div class="record-tile"><div class="lbl">🎯 Plenos</div><div class="val tabular">${plenoCounts(st.finished)[pid]}</div></div>` : ''}
   </div>`;
 
@@ -1248,6 +1290,25 @@ function renderGameDetail(gameId){
     </div>`;
   }
 
+  if(isQwirkleGame(g.name)){
+    const qs = qwirkleStats(finished);
+    const rows = Object.entries(qs).filter(([, r]) => r.total > 0).sort((a, b) => b[1].total - a[1].total || b[1].best - a[1].best);
+    html += `<div class="card section"><div class="section-title">🧩 Qwirkles (línea de 6)</div>`;
+    if(!rows.length) html += `<p class="hint">Aún no hay Qwirkles. Al puntuar, usa «Qwirkle (+12)» y quedarán aquí.</p>`;
+    else{
+      const top = rows.slice().sort((a, b) => b[1].best - a[1].best)[0];
+      const who = pid => { const p = findPlayer(pid); const fb = finished.find(m => m.playerNames && m.playerNames[pid]); return p || {name: fb ? fb.playerNames[pid] : '?', icon: fb ? fb.playerIcons[pid] : '🙂'}; };
+      html += `<p class="hint" style="margin:0 0 8px;">Récord en una partida: <strong>${top[1].best}</strong> · ${esc(who(top[0]).name)} · ${fmtDate(top[1].bestDate)}</p>`;
+      html += `<table class="leader-table"><thead><tr><th>Jugador</th><th class="num">Total</th><th class="num">Media</th><th class="num">Mejor</th></tr></thead><tbody>`;
+      rows.forEach(([pid, r], i) => {
+        const p = who(pid);
+        html += `<tr><td class="${i === 0 ? 'rank-1' : ''}">${av(p)} ${esc(p.name)}</td><td class="num tabular">${r.total}</td><td class="num tabular">${(r.total / r.played).toFixed(1).replace('.', ',')}</td><td class="num tabular">${r.best}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+    }
+    html += `</div>`;
+  }
+
   if(isPlenoGame(g.name)){
     const pc = plenoCounts(finished);
     const rows = Object.entries(pc).sort((a, b) => b[1] - a[1]);
@@ -1299,7 +1360,8 @@ function renderGameDetail(gameId){
         const name = p ? p.name : (m.playerNames?.[pid] || '?');
         const isWin = (m.winnerIds || []).includes(pid);
         const pl = plenosIn(m, pid);
-        const plTag = pl ? ` 🎯${pl > 1 ? '×' + pl : ''}` : '';
+        const qw = qwirklesIn(m, pid);
+        const plTag = (pl ? ` 🎯${pl > 1 ? '×' + pl : ''}` : '') + (qw ? ` 🧩${qw > 1 ? '×' + qw : ''}` : '');
         return isFinishMode
           ? `<span class="${isWin ? 'win' : ''}">${isWin ? '🏆 ' : ''}${esc(name)}${plTag}</span>`
           : `<span class="${isWin ? 'win' : ''}">${esc(name)} ${fmtNum((m.totals || {})[pid] || 0)}${plTag}</span>`;
@@ -1488,13 +1550,13 @@ function openRetroModal(gameId, matchId){
     if(m){
       const scores = {};
       (m.playerIds || []).forEach(pid => { scores[pid] = String((m.totals || {})[pid] ?? ''); });
-      retroState = {gameId: m.gameId, date: m.date || todayDate(), selectedPlayerIds: (m.playerIds || []).slice(), scores, winnerIds: (m.winnerIds || []).slice(), quickName: '', matchId: m.id, plenos: Object.fromEntries(Object.entries(m.plenosRetro || {}).map(([k, v]) => [k, String(v)]))};
+      retroState = {gameId: m.gameId, date: m.date || todayDate(), selectedPlayerIds: (m.playerIds || []).slice(), scores, winnerIds: (m.winnerIds || []).slice(), quickName: '', matchId: m.id, plenos: Object.fromEntries(Object.entries(m.plenosRetro || {}).map(([k, v]) => [k, String(v)])), qwirkles: Object.fromEntries(Object.entries(m.qwirklesRetro || {}).map(([k, v]) => [k, String(v)]))};
       renderRetroModal();
       modalRoot.hidden = false;
       return;
     }
   }
-  retroState = {gameId: gameId || (games[0] ? games[0].id : ''), date: todayDate(), selectedPlayerIds: [], scores: {}, winnerIds: [], quickName: '', matchId: null, plenos: {}};
+  retroState = {gameId: gameId || (games[0] ? games[0].id : ''), date: todayDate(), selectedPlayerIds: [], scores: {}, winnerIds: [], quickName: '', matchId: null, plenos: {}, qwirkles: {}};
   renderRetroModal();
   modalRoot.hidden = false;
 }
@@ -1558,6 +1620,12 @@ function renderRetroModal(){
         <span class="ic">${av(p)}</span><span class="name">${esc(p.name)}</span>
         <input type="number" inputmode="numeric" data-action="retro-score-input" data-id="${pid}" value="${s.scores[pid] ?? ''}" placeholder="0">
       </div>`;
+      if(isQwirkleGame(g && g.name)){
+        html += `<div class="retro-player-row" style="padding-left:34px;">
+          <span class="name muted" style="font-size:13px;">🧩 Qwirkles</span>
+          <input type="number" inputmode="numeric" min="0" data-action="retro-qwirkle-input" data-id="${pid}" value="${s.qwirkles[pid] ?? ''}" placeholder="0">
+        </div>`;
+      }
       if(isPlenoGame(g && g.name)){
         html += `<div class="retro-player-row" style="padding-left:34px;">
           <span class="name muted" style="font-size:13px;">🎯 Plenos</span>
@@ -1573,6 +1641,9 @@ function renderRetroModal(){
   document.getElementById('retro-date').addEventListener('change', e => { retroState.date = e.target.value; });
   const qn = document.getElementById('retro-quick-name');
   if(qn) qn.addEventListener('input', e => { retroState.quickName = e.target.value; });
+  modalRoot.querySelectorAll('[data-action="retro-qwirkle-input"]').forEach(inp => {
+    inp.addEventListener('input', e => { retroState.qwirkles[e.target.dataset.id] = e.target.value; });
+  });
   modalRoot.querySelectorAll('[data-action="retro-pleno-input"]').forEach(inp => {
     inp.addEventListener('input', e => { retroState.plenos[e.target.dataset.id] = e.target.value; });
   });
@@ -1605,13 +1676,15 @@ async function saveRetroMatch(){
   const winnerIds = isFinish ? s.winnerIds.filter(pid => s.selectedPlayerIds.includes(pid)) : computeWinners(totals, g.winMode);
   const plenosRetro = {};
   if(isPlenoGame(g.name)) s.selectedPlayerIds.forEach(pid => { const n = parseInt(s.plenos[pid], 10); if(n > 0) plenosRetro[pid] = n; });
+  const qwirklesRetro = {};
+  if(isQwirkleGame(g.name)) s.selectedPlayerIds.forEach(pid => { const n = parseInt(s.qwirkles[pid], 10); if(n > 0) qwirklesRetro[pid] = n; });
   if(s.matchId){
     await Store.updateMatch(s.matchId, {
       gameId: g.id, gameName: g.name, gameIcon: g.icon,
       playerIds: s.selectedPlayerIds.slice(),
       playerNames, playerIcons,
       winMode: g.winMode,
-      totals, winnerIds, plenosRetro,
+      totals, winnerIds, plenosRetro, qwirklesRetro,
       date: s.date,
     });
   }else{
@@ -1621,7 +1694,7 @@ async function saveRetroMatch(){
       playerNames, playerIcons,
       winMode: g.winMode,
       status: 'finished', retro: true,
-      totals, winnerIds, plenosRetro,
+      totals, winnerIds, plenosRetro, qwirklesRetro,
       date: s.date, createdAt: nowISO(), finishedAt: nowISO(),
     });
   }
@@ -1752,7 +1825,8 @@ async function handleAction(action, el, ev){
       break;
     case 'save-score': {
       const m = liveMatch;
-      const val = keypadValue === '' || keypadValue === '-' ? 0 : parseInt(keypadValue, 10);
+      const savedCursor = cursor;
+      const val = (keypadValue === '' || keypadValue === '-' ? 0 : parseInt(keypadValue, 10)) + QWIRKLE_POINTS * currentQw();
       const entries = (m.entries || []).slice();
       let plenos = m.plenos || [];
       if(cursor < entries.length){
@@ -1761,23 +1835,42 @@ async function handleAction(action, el, ev){
       }
       else entries.push(val);
       cursor = Math.min(cursor + 1, entries.length);
-      keypadValue = cursor < entries.length ? String(entries[cursor]) : '';
-      liveMatch = {...m, entries, plenos};
+      const qwirkles = {...(m.qwirkles || {})};
+      const qc = currentQw();
+      if(qc > 0) qwirkles[savedCursor] = qc; else delete qwirkles[savedCursor];
+      pendingQw = null;
+      keypadValue = typedAt(m, entries, qwirkles, cursor);
+      liveMatch = {...m, entries, plenos, qwirkles};
       playSaveSound();
       renderScoring();
-      await Store.updateMatch(m.id, {entries, plenos});
+      await Store.updateMatch(m.id, {entries, plenos, qwirkles});
+      break;
+    }
+    case 'qwirkle-add': {
+      pendingQw = currentQw() + 1;
+      renderScoring();
+      break;
+    }
+    case 'qwirkle-remove': {
+      const q = currentQw();
+      if(q > 0){
+        pendingQw = q - 1;
+        renderScoring();
+      }
       break;
     }
     case 'cursor-back':
+      pendingQw = null;
       if(cursor > 0){
         cursor -= 1;
-        keypadValue = (liveMatch.entries || [])[cursor] != null ? String(liveMatch.entries[cursor]) : '';
+        keypadValue = typedAt(liveMatch, liveMatch.entries || [], liveMatch.qwirkles, cursor);
         renderScoring();
       }
       break;
     case 'jump-cursor':
+      pendingQw = null;
       cursor = parseInt(el.dataset.idx, 10);
-      keypadValue = (liveMatch.entries || [])[cursor] != null ? String(liveMatch.entries[cursor]) : '';
+      keypadValue = typedAt(liveMatch, liveMatch.entries || [], liveMatch.qwirkles, cursor);
       renderScoring();
       break;
     case 'finish-match': {
@@ -1842,6 +1935,7 @@ async function handleAction(action, el, ev){
       const entries = (m.entries || []).slice();
       m.playerIds.forEach((pid, i) => { entries[r * n + i] = pid === who ? 0 : PLENO_POINTS; });
       const plenos = (m.plenos || []).filter(x => x.round !== r).concat({round: r, pid: who});
+      pendingQw = null;
       cursor = (r + 1) * n;
       keypadValue = entries[cursor] != null ? String(entries[cursor]) : '';
       liveMatch = {...m, entries, plenos};
