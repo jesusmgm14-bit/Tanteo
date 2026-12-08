@@ -321,7 +321,10 @@ let Store = null;
 let games = [];
 let players = [];
 let allMatches = [];
-let liveMatch = null;
+let liveMatch = null;      // partida abierta ahora en pantalla
+let liveMatches = [];      // todas las partidas en curso (abiertas o en pausa)
+let activeMatchId = null;  // null = pantalla de inicio
+let liveInitDone = false;
 let currentView = 'partida';
 let wakeLock = null;
 
@@ -577,7 +580,11 @@ async function seedDefaultPlayers(){
 }
 
 function handleLiveMatchChange(){
-  const live = allMatches.find(m => m.status === 'live') || null;
+  liveMatches = allMatches.filter(m => m.status === 'live').sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  // Al abrir la app, si solo hay una partida en curso se retoma sola (como antes).
+  if(!liveInitDone){ liveInitDone = true; if(liveMatches.length === 1) activeMatchId = liveMatches[0].id; }
+  const live = liveMatches.find(m => m.id === activeMatchId) || null;
+  if(!live) activeMatchId = null;
   if(live && (!liveMatch || liveMatch.id !== live.id)){
     cursor = (live.entries || []).length;
     keypadValue = '';
@@ -678,8 +685,23 @@ function renderSetup(){
 
   let html = '';
 
+  if(liveMatches.length){
+    html += `<div class="card section">
+      <div class="section-title">Partidas en curso</div>`;
+    liveMatches.forEach(m => {
+      const n = m.playerIds.length;
+      const e = (m.entries || []).length;
+      const names = m.playerIds.map(pid => (findPlayer(pid) || {name: m.playerNames?.[pid] || '?'}).name).join(', ');
+      const prog = m.winMode === 'finish' ? 'sin puntuación' : (e ? `ronda ${Math.floor((e - 1) / n) + 1}` : 'sin empezar');
+      html += `<button class="chip" style="width:100%; justify-content:flex-start; margin-bottom:8px;" data-action="resume-match" data-id="${m.id}">
+        <span class="ic">${m.gameIcon}</span><span style="text-align:left;"><strong>${esc(m.gameName)}</strong> · ${esc(prog)}<br><span class="muted" style="font-size:12px;">${esc(names)} · ${esc(fmtDate(m.date))}</span></span>
+      </button>`;
+    });
+    html += `</div>`;
+  }
+
   html += `<div class="card section">
-    <div class="section-title">Juego</div>`;
+    <div class="section-title">${liveMatches.length ? 'Nueva partida: juego' : 'Juego'}</div>`;
   if(games.length === 0){
     html += `<p class="hint">Aún no tienes ningún juego. Crea el primero.</p>`;
   }
@@ -799,6 +821,7 @@ function renderScoring(){
   html += `<div class="match-header">
     <div class="who"><span class="ic">${m.gameIcon}</span><h2>${esc(m.gameName)}</h2></div>
     <div class="actions">
+      <button class="btn ghost small" data-action="pause-match">⏸ Pausa</button>
       <button class="btn gold small" data-action="finish-match">Finalizar</button>
       <button class="btn ghost small" data-action="cancel-match">Cancelar</button>
     </div>
@@ -885,6 +908,7 @@ function renderFinishScreen(){
   html += `<div class="match-header">
     <div class="who"><span class="ic">${m.gameIcon}</span><h2>${esc(m.gameName)}</h2></div>
     <div class="actions">
+      <button class="btn ghost small" data-action="pause-match">⏸ Pausa</button>
       <button class="btn ghost small" data-action="cancel-match">Cancelar</button>
     </div>
   </div>`;
@@ -1492,13 +1516,14 @@ async function handleAction(action, el, ev){
       const winMode = setupWinModeOverride || g.winMode || 'highest';
       const playerNames = {}, playerIcons = {};
       setupSelectedPlayerIds.forEach(pid => { const p = findPlayer(pid); if(p){ playerNames[pid] = p.name; playerIcons[pid] = p.icon; } });
-      await Store.addMatch({
+      const newId = await Store.addMatch({
         gameId: g.id, gameName: g.name, gameIcon: g.icon,
         playerIds: setupSelectedPlayerIds.slice(), playerNames, playerIcons,
         winMode, targetScore: setupTargetScore ? Number(setupTargetScore) : null,
         status: 'live', entries: [],
         date: todayDate(), createdAt: nowISO(),
       });
+      activeMatchId = newId; handleLiveMatchChange(); render();
       setupSelectedGameId = null; setupWinModeOverride = null; setupSelectedPlayerIds = []; setupTargetScore = '';
       break;
     }
@@ -1587,6 +1612,13 @@ async function handleAction(action, el, ev){
       });
       break;
     }
+    case 'pause-match':
+      activeMatchId = null; handleLiveMatchChange(); render();
+      break;
+    case 'resume-match':
+      activeMatchId = el.dataset.id; handleLiveMatchChange(); render();
+      window.scrollTo(0, 0);
+      break;
     case 'cancel-match':
       openConfirm('Cancelar partida', '<p class="muted">Se borrará esta partida y todas las puntuaciones introducidas. Esta acción no se puede deshacer.</p>', 'Sí, cancelar', true, async () => {
         await Store.deleteMatch(liveMatch.id);
