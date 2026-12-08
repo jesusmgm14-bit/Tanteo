@@ -1440,6 +1440,7 @@ function renderGameDetail(gameId){
     html += `</div>`;
   }
 
+  const htmlBeforeHitos = html; html = '';
   if(isQwirkleGame(g.name)){
     const qs = qwirkleStats(finished);
     const rows = Object.entries(qs).filter(([, r]) => r.total > 0).sort((a, b) => b[1].total - a[1].total || b[1].best - a[1].best);
@@ -1477,6 +1478,8 @@ function renderGameDetail(gameId){
     html += `</div>`;
   }
 
+  const hitosHtml = html; html = htmlBeforeHitos;
+
   html += `<div class="card section">
     <div class="section-title" style="display:flex; justify-content:space-between; align-items:center;">
       <span>Reglas</span>
@@ -1489,6 +1492,7 @@ function renderGameDetail(gameId){
     <div class="section-title">Clasificación</div>
     ${leaderboard.length === 0 ? '<p class="hint">Aún no hay partidas de este juego.</p>' : leaderboardTableHtml(leaderboard)}
   </div>`;
+  html += hitosHtml;
 
   html += `<div class="card section">
     <div class="section-title" style="display:flex; justify-content:space-between; align-items:center;">
