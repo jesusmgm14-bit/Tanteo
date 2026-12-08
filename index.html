@@ -332,6 +332,17 @@ const DEFAULT_PLAYERS = [
   {name:'Jesús', icon:'🦊'},
 ];
 
+const PLENO_POINTS = 26;
+function isPlenoGame(name){ return String(name || '').trim().toLowerCase() === 'corazones'; }
+function plenosIn(m, pid){
+  return (m.plenos || []).filter(x => x.pid === pid).length + (Number((m.plenosRetro || {})[pid]) || 0);
+}
+function plenoCounts(matchList){
+  const c = {};
+  matchList.forEach(m => (m.playerIds || []).forEach(pid => { const n = plenosIn(m, pid); if(n) c[pid] = (c[pid] || 0) + n; }));
+  return c;
+}
+
 let Store = null;
 let games = [];
 let players = [];
@@ -883,6 +894,9 @@ function renderScoring(){
     <button class="key" data-action="key-digit" data-d="0">0</button>
     <button class="key fn" data-action="key-back">⌫</button>
   </div>`;
+  if(isPlenoGame(m.gameName) && n > 1){
+    html += `<button class="btn block" style="margin-bottom:8px;" data-action="pleno-open">🎯 Hacer pleno (${PLENO_POINTS} a los demás)</button>`;
+  }
   html += `<div class="keypad-actions">
     <button class="btn back" data-action="cursor-back" ${cursor === 0 ? 'disabled' : ''}>◂ Atrás</button>
     <button class="btn primary save" data-action="save-score">Guardar y siguiente ▸</button>
@@ -907,7 +921,7 @@ function renderScoring(){
         const idx = r * n + c;
         const has = idx < frontier;
         const isCurrent = idx === cursor;
-        html += `<td class="cell ${has ? '' : 'empty'} ${isCurrent ? 'current' : ''}" ${has ? `data-action="jump-cursor" data-idx="${idx}"` : ''}>${has ? fmtNum(entries[idx]) : '–'}</td>`;
+        html += `<td class="cell ${has ? '' : 'empty'} ${isCurrent ? 'current' : ''}" ${has ? `data-action="jump-cursor" data-idx="${idx}"` : ''}>${has ? ((m.plenos || []).some(x => x.round === r && x.pid === m.playerIds[c]) ? '🎯 ' : '') + fmtNum(entries[idx]) : '–'}</td>`;
       }
       html += `</tr>`;
     }
@@ -1092,6 +1106,7 @@ function renderPlayerDetail(pid){
     <div class="record-tile"><div class="lbl">% victorias</div><div class="val tabular">${st.pct}%</div></div>
     <div class="record-tile"><div class="lbl">Racha actual</div><div class="val tabular">${st.current}</div></div>
     <div class="record-tile"><div class="lbl">Mejor racha</div><div class="val tabular">${st.best}</div></div>
+    ${(plenoCounts(st.finished)[pid] || 0) ? `<div class="record-tile"><div class="lbl">🎯 Plenos</div><div class="val tabular">${plenoCounts(st.finished)[pid]}</div></div>` : ''}
   </div>`;
 
   // Por juego
@@ -1233,6 +1248,24 @@ function renderGameDetail(gameId){
     </div>`;
   }
 
+  if(isPlenoGame(g.name)){
+    const pc = plenoCounts(finished);
+    const rows = Object.entries(pc).sort((a, b) => b[1] - a[1]);
+    html += `<div class="card section"><div class="section-title">🎯 Plenos (todas las bazas)</div>`;
+    if(!rows.length) html += `<p class="hint">Aún nadie ha hecho pleno. Al puntuar, usa «Hacer pleno» y quedará aquí.</p>`;
+    else{
+      html += `<table class="leader-table"><thead><tr><th>Jugador</th><th class="num">Plenos</th></tr></thead><tbody>`;
+      rows.forEach(([pid, n], i) => {
+        const p = findPlayer(pid);
+        const fb = finished.find(m => m.playerNames && m.playerNames[pid]);
+        const row = p || {name: fb ? fb.playerNames[pid] : '?', icon: fb ? fb.playerIcons[pid] : '🙂'};
+        html += `<tr><td class="${i === 0 ? 'rank-1' : ''}">${av(row)} ${esc(row.name)}</td><td class="num tabular">${n}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+    }
+    html += `</div>`;
+  }
+
   html += `<div class="card section">
     <div class="section-title" style="display:flex; justify-content:space-between; align-items:center;">
       <span>Reglas</span>
@@ -1265,9 +1298,11 @@ function renderGameDetail(gameId){
         const p = findPlayer(pid);
         const name = p ? p.name : (m.playerNames?.[pid] || '?');
         const isWin = (m.winnerIds || []).includes(pid);
+        const pl = plenosIn(m, pid);
+        const plTag = pl ? ` 🎯${pl > 1 ? '×' + pl : ''}` : '';
         return isFinishMode
-          ? `<span class="${isWin ? 'win' : ''}">${isWin ? '🏆 ' : ''}${esc(name)}</span>`
-          : `<span class="${isWin ? 'win' : ''}">${esc(name)} ${fmtNum((m.totals || {})[pid] || 0)}</span>`;
+          ? `<span class="${isWin ? 'win' : ''}">${isWin ? '🏆 ' : ''}${esc(name)}${plTag}</span>`
+          : `<span class="${isWin ? 'win' : ''}">${esc(name)} ${fmtNum((m.totals || {})[pid] || 0)}${plTag}</span>`;
       }).join(', ');
       const tag = isFinishMode ? (m.retro ? 'Añadida a posteriori' : 'Sin puntuación') : (m.retro ? 'Añadida a posteriori' : `${Math.ceil((m.entries || []).length / m.playerIds.length)} rondas`);
       html += `<div class="history-item">
@@ -1453,13 +1488,13 @@ function openRetroModal(gameId, matchId){
     if(m){
       const scores = {};
       (m.playerIds || []).forEach(pid => { scores[pid] = String((m.totals || {})[pid] ?? ''); });
-      retroState = {gameId: m.gameId, date: m.date || todayDate(), selectedPlayerIds: (m.playerIds || []).slice(), scores, winnerIds: (m.winnerIds || []).slice(), quickName: '', matchId: m.id};
+      retroState = {gameId: m.gameId, date: m.date || todayDate(), selectedPlayerIds: (m.playerIds || []).slice(), scores, winnerIds: (m.winnerIds || []).slice(), quickName: '', matchId: m.id, plenos: Object.fromEntries(Object.entries(m.plenosRetro || {}).map(([k, v]) => [k, String(v)]))};
       renderRetroModal();
       modalRoot.hidden = false;
       return;
     }
   }
-  retroState = {gameId: gameId || (games[0] ? games[0].id : ''), date: todayDate(), selectedPlayerIds: [], scores: {}, winnerIds: [], quickName: '', matchId: null};
+  retroState = {gameId: gameId || (games[0] ? games[0].id : ''), date: todayDate(), selectedPlayerIds: [], scores: {}, winnerIds: [], quickName: '', matchId: null, plenos: {}};
   renderRetroModal();
   modalRoot.hidden = false;
 }
@@ -1523,6 +1558,12 @@ function renderRetroModal(){
         <span class="ic">${av(p)}</span><span class="name">${esc(p.name)}</span>
         <input type="number" inputmode="numeric" data-action="retro-score-input" data-id="${pid}" value="${s.scores[pid] ?? ''}" placeholder="0">
       </div>`;
+      if(isPlenoGame(g && g.name)){
+        html += `<div class="retro-player-row" style="padding-left:34px;">
+          <span class="name muted" style="font-size:13px;">🎯 Plenos</span>
+          <input type="number" inputmode="numeric" min="0" data-action="retro-pleno-input" data-id="${pid}" value="${s.plenos[pid] ?? ''}" placeholder="0">
+        </div>`;
+      }
     });
     html += `</div>`;
   }
@@ -1532,6 +1573,9 @@ function renderRetroModal(){
   document.getElementById('retro-date').addEventListener('change', e => { retroState.date = e.target.value; });
   const qn = document.getElementById('retro-quick-name');
   if(qn) qn.addEventListener('input', e => { retroState.quickName = e.target.value; });
+  modalRoot.querySelectorAll('[data-action="retro-pleno-input"]').forEach(inp => {
+    inp.addEventListener('input', e => { retroState.plenos[e.target.dataset.id] = e.target.value; });
+  });
   modalRoot.querySelectorAll('[data-action="retro-score-input"]').forEach(inp => {
     inp.addEventListener('input', e => { retroState.scores[e.target.dataset.id] = e.target.value; });
   });
@@ -1559,13 +1603,15 @@ async function saveRetroMatch(){
     if(!isFinish) totals[pid] = Number(s.scores[pid]) || 0;
   });
   const winnerIds = isFinish ? s.winnerIds.filter(pid => s.selectedPlayerIds.includes(pid)) : computeWinners(totals, g.winMode);
+  const plenosRetro = {};
+  if(isPlenoGame(g.name)) s.selectedPlayerIds.forEach(pid => { const n = parseInt(s.plenos[pid], 10); if(n > 0) plenosRetro[pid] = n; });
   if(s.matchId){
     await Store.updateMatch(s.matchId, {
       gameId: g.id, gameName: g.name, gameIcon: g.icon,
       playerIds: s.selectedPlayerIds.slice(),
       playerNames, playerIcons,
       winMode: g.winMode,
-      totals, winnerIds,
+      totals, winnerIds, plenosRetro,
       date: s.date,
     });
   }else{
@@ -1575,7 +1621,7 @@ async function saveRetroMatch(){
       playerNames, playerIcons,
       winMode: g.winMode,
       status: 'finished', retro: true,
-      totals, winnerIds,
+      totals, winnerIds, plenosRetro,
       date: s.date, createdAt: nowISO(), finishedAt: nowISO(),
     });
   }
@@ -1708,14 +1754,18 @@ async function handleAction(action, el, ev){
       const m = liveMatch;
       const val = keypadValue === '' || keypadValue === '-' ? 0 : parseInt(keypadValue, 10);
       const entries = (m.entries || []).slice();
-      if(cursor < entries.length) entries[cursor] = val;
+      let plenos = m.plenos || [];
+      if(cursor < entries.length){
+        if(entries[cursor] !== val) plenos = plenos.filter(x => x.round !== Math.floor(cursor / m.playerIds.length));
+        entries[cursor] = val;
+      }
       else entries.push(val);
       cursor = Math.min(cursor + 1, entries.length);
       keypadValue = cursor < entries.length ? String(entries[cursor]) : '';
-      liveMatch = {...m, entries};
+      liveMatch = {...m, entries, plenos};
       playSaveSound();
       renderScoring();
-      await Store.updateMatch(m.id, {entries});
+      await Store.updateMatch(m.id, {entries, plenos});
       break;
     }
     case 'cursor-back':
@@ -1770,6 +1820,35 @@ async function handleAction(action, el, ev){
         finishSelectedIds = [];
         closeModal();
       });
+      break;
+    }
+    case 'pleno-open': {
+      const m = liveMatch;
+      modalRoot.innerHTML = `<div class="modal-card">
+        <h3 class="modal-title">¿Quién ha hecho pleno?</h3>
+        <div class="modal-actions"><button class="btn" data-action="modal-close">Cancelar</button></div>
+        <p class="hint" style="margin-bottom:10px;">Se apunta 0 a esa persona y ${PLENO_POINTS} a los demás en la ronda ${Math.floor(cursor / m.playerIds.length) + 1}.</p>
+        <div class="chip-row">${m.playerIds.map(pid => {
+          const p = findPlayer(pid) || {name: m.playerNames?.[pid] || '?', icon: m.playerIcons?.[pid] || ''};
+          return `<button class="chip" data-action="pleno-pick" data-id="${pid}"><span class="ic">${av(p)}</span>${esc(p.name)}</button>`;
+        }).join('')}</div>
+      </div>`;
+      modalRoot.hidden = false;
+      break;
+    }
+    case 'pleno-pick': {
+      const m = liveMatch, n = m.playerIds.length, who = el.dataset.id;
+      const r = Math.floor(cursor / n);
+      const entries = (m.entries || []).slice();
+      m.playerIds.forEach((pid, i) => { entries[r * n + i] = pid === who ? 0 : PLENO_POINTS; });
+      const plenos = (m.plenos || []).filter(x => x.round !== r).concat({round: r, pid: who});
+      cursor = (r + 1) * n;
+      keypadValue = entries[cursor] != null ? String(entries[cursor]) : '';
+      liveMatch = {...m, entries, plenos};
+      closeModal();
+      playSaveSound();
+      renderScoring();
+      await Store.updateMatch(m.id, {entries, plenos});
       break;
     }
     case 'pause-match':
