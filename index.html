@@ -156,6 +156,24 @@ button{font-family:inherit;}
 .seg button{flex:1; border:1.5px solid var(--border); background:var(--surface); border-radius:10px; padding:9px; font-size:14px; font-weight:600; color:var(--text-muted); cursor:pointer;}
 .seg button.active{border-color:var(--accent); background:var(--accent-soft); color:var(--text);}
 .photo-row{display:flex; align-items:center; gap:12px;}
+.battle{position:fixed; inset:0; z-index:30; display:flex; flex-direction:column; background:#fff;}
+.bt-half{flex:1; display:flex; align-items:center; justify-content:center; padding:14px;}
+.bt-half.p1{background:var(--accent-soft);} .bt-half.p2{background:var(--gold-soft);}
+.bt-in{width:100%; max-width:440px; display:flex; flex-direction:column; align-items:center; gap:12px;}
+.bt-in.rot{transform:rotate(180deg);}
+.bt-who{font-size:24px; font-weight:700;}
+.bt-btn{width:100%; padding:34px 0; border-radius:20px; border:none; font-size:30px; font-weight:800; color:#fff; background:var(--accent); box-shadow:0 5px 0 var(--accent-strong); cursor:pointer;}
+.bt-btn.gold{background:var(--gold); box-shadow:0 5px 0 #8a5a14;}
+.bt-btn.off{background:#c9cfc4; box-shadow:none; cursor:default;}
+.bt-btn:not(.off):active{transform:translateY(3px); box-shadow:none;}
+.bt-giveup{border:1.5px solid var(--border); background:#fff; border-radius:12px; padding:10px 16px; font-size:15px; font-weight:600; color:var(--text-muted); cursor:pointer;}
+.bt-giveup.armed{background:var(--danger); border-color:var(--danger); color:#fff;}
+.bt-done{font-size:26px; font-weight:800; color:var(--gold);} .bt-time{font-size:40px; font-weight:800; font-family:var(--font-mono);}
+.bt-center{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:3; text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px;}
+.bt-clock{background:#1b1f1c; color:#fff; border-radius:999px; padding:10px 22px; font-weight:800; font-size:30px; font-family:var(--font-mono); border:4px solid #fff; box-shadow:0 3px 10px rgba(0,0,0,.25); min-width:96px;}
+.bt-start{background:#1b1f1c; color:#fff; border-radius:999px; padding:16px 26px; font-weight:800; font-size:20px; border:4px solid #fff; box-shadow:0 3px 10px rgba(0,0,0,.25); cursor:pointer;}
+.bt-pause{background:#fff; color:var(--text); border:2px solid #1b1f1c; border-radius:999px; padding:12px 24px; font-weight:800; font-size:18px; box-shadow:0 3px 8px rgba(0,0,0,.18); cursor:pointer;}
+.bt-mini{display:flex; gap:8px;} .bt-mini button{background:#fff; border:1px solid var(--border); border-radius:999px; padding:6px 12px; font-size:12px; color:var(--text-muted); cursor:pointer;}
 .emoji-opt{border:1.5px solid var(--border); background:var(--surface); border-radius:9px; font-size:19px; padding:6px 0; cursor:pointer;}
 .emoji-opt.selected{border-color:var(--accent); background:var(--accent-soft);}
 
@@ -317,7 +335,7 @@ table.leader-table td.num, table.leader-table th.num{text-align:right; font-fami
 (function(){
 "use strict";
 
-const GAME_EMOJIS = ['🎲','♟️','🃏','🀄','🁡','🎯','🧩','🎮','🕹️','🏆','🐉','🦑','🚂','🏰','⚔️','🐺','🐒','🌾','🎳','🧙','🕵️','🥷','🚀','🏴‍☠️','🐴','💎','🃟','❤️','🔢'];
+const GAME_EMOJIS = ['🎲','♟️','🃏','🀄','🁡','🎯','🧩','🎮','🕹️','🏆','🐉','🦑','🚂','🏰','⚔️','🐺','🐒','🌾','🎳','🧙','🕵️','🥷','🚀','🏴‍☠️','🐴','💎','🃟','❤️','🔢','🧠','⭐','🧞','⏱️'];
 const PLAYER_EMOJIS = ['🙂','😎','🤓','🥸','🦊','🐼','🐸','🐧','🦁','🐯','🐻','🦄','👑','🧑‍🚀','🧑‍🎤','🧑‍🍳','🥷','🧝','🧛','🐙','🐢','🦅','🐝','🌵','🌈'];
 
 const DEFAULT_GAMES = [
@@ -333,6 +351,22 @@ const DEFAULT_PLAYERS = [
 ];
 
 const PLENO_POINTS = 26;
+function noScore(winMode){ return winMode === 'finish' || winMode === 'time'; }
+function fmtTime(ms){
+  const t = Math.max(0, Math.floor(ms / 100));
+  const d = t % 10, sec = Math.floor(t / 10) % 60, min = Math.floor(t / 600);
+  return String(min).padStart(2, '0') + ':' + String(sec).padStart(2, '0') + '.' + d;
+}
+function fmtDiff(ms){ return '+' + (ms / 1000).toFixed(1).replace('.', ',') + ' s'; }
+function parseTime(str){
+  const m = String(str || '').trim().replace(',', '.').match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);
+  if(!m) return null;
+  return Math.round(((Number(m[1] || 0) * 60) + Number(m[2])) * 1000);
+}
+function timeOf(m, pid){ const v = (m.times || {})[pid]; return v == null ? null : Number(v); }
+let countdown = null;        // {until} cuenta atrás 3-2-1 (solo en pantalla)
+let tickId = null;
+let surrenderArmed = 0;      // instante del primer toque en «Me rindo»
 function isPlenoGame(name){ return String(name || '').trim().toLowerCase() === 'corazones'; }
 function plenosIn(m, pid){
   return (m.plenos || []).filter(x => x.pid === pid).length + (Number((m.plenosRetro || {})[pid]) || 0);
@@ -734,7 +768,8 @@ function renderPartida(){
     return;
   }
   if(liveMatch){
-    if(liveMatch.winMode === 'finish') renderFinishScreen();
+    if(liveMatch.winMode === 'time') renderTimeScreen();
+    else if(liveMatch.winMode === 'finish') renderFinishScreen();
     else renderScoring();
   }else{
     renderSetup();
@@ -756,7 +791,7 @@ function renderSetup(){
       const n = m.playerIds.length;
       const e = (m.entries || []).length;
       const names = m.playerIds.map(pid => (findPlayer(pid) || {name: m.playerNames?.[pid] || '?'}).name).join(', ');
-      const prog = m.winMode === 'finish' ? 'sin puntuación' : (e ? `ronda ${Math.floor((e - 1) / n) + 1}` : 'sin empezar');
+      const prog = m.winMode === 'time' ? 'cronómetro' : m.winMode === 'finish' ? 'sin puntuación' : (e ? `ronda ${Math.floor((e - 1) / n) + 1}` : 'sin empezar');
       html += `<button class="chip" style="width:100%; justify-content:flex-start; margin-bottom:8px;" data-action="resume-match" data-id="${m.id}">
         <span class="ic">${m.gameIcon}</span><span style="text-align:left;"><strong>${esc(m.gameName)}</strong> · ${esc(prog)}<br><span class="muted" style="font-size:12px;">${esc(names)} · ${esc(fmtDate(m.date))}</span></span>
       </button>`;
@@ -779,7 +814,9 @@ function renderSetup(){
   });
   html += `<button class="chip new" data-action="new-game">+ Nuevo juego</button>`;
   html += `</div>`;
-  if(game && game.winMode === 'finish'){
+  if(game && game.winMode === 'time'){
+    html += `<p class="hint">Contra reloj: siempre dos jugadores. Gana quien termina antes. Elige a los dos y pulsa Iniciar partida.</p>`;
+  }else if(game && game.winMode === 'finish'){
     html += `<p class="hint">Este juego no lleva puntuación: gana quien acaba antes. Elige los jugadores y pulsa Iniciar partida.</p>`;
   }else if(game){
     html += `<div class="winmode-row">
@@ -810,7 +847,7 @@ function renderSetup(){
   html += `<button class="chip new" data-action="new-player">+ Nuevo jugador</button>`;
   html += `</div>`;
 
-  if(setupSelectedPlayerIds.length > 0 && !(game && game.winMode === 'finish')){
+  if(setupSelectedPlayerIds.length > 0 && !(game && noScore(game.winMode))){
     html += `<div class="hint">Orden de turno (usa las flechas para ajustarlo):</div>`;
     html += `<ul class="order-list">`;
     setupSelectedPlayerIds.forEach((pid, idx) => {
@@ -828,7 +865,7 @@ function renderSetup(){
   }
   html += `</div>`;
 
-  const canStart = !!game && setupSelectedPlayerIds.length >= 1;
+  const canStart = !!game && (game.winMode === 'time' ? setupSelectedPlayerIds.length === 2 : setupSelectedPlayerIds.length >= 1);
   html += `<button class="btn primary block" data-action="start-match" ${canStart ? '' : 'disabled'}>Iniciar partida</button>`;
 
   viewEl.innerHTML = html;
@@ -978,6 +1015,85 @@ function renderScoring(){
   }
 }
 
+/* ---------- Contra reloj (Batalla de genios): dos mitades, un cronómetro ---------- */
+
+function timerElapsed(t){ return (t.acc || 0) + (t.state === 'running' && t.startedAt ? Date.now() - t.startedAt : 0); }
+
+async function setTimer(patch){
+  const m = liveMatch; if(!m) return;
+  const timer = {...(m.timer || {}), ...patch};
+  liveMatch = {...m, timer};
+  render();
+  await Store.updateMatch(m.id, {timer});
+}
+
+function ensureTicker(){
+  if(tickId) return;
+  tickId = setInterval(() => {
+    const m = liveMatch, el = document.getElementById('bt-clock');
+    if(!m || m.winMode !== 'time' || !el){ clearInterval(tickId); tickId = null; return; }
+    if(countdown){
+      const left = Math.ceil((countdown.until - Date.now()) / 1000);
+      if(left <= 0){ countdown = null; setTimer({state: 'running', acc: 0, startedAt: Date.now(), first: null}); }
+      else el.textContent = String(left);
+      return;
+    }
+    el.textContent = fmtTime(timerElapsed(m.timer || {}));
+    if(surrenderArmed && Date.now() - surrenderArmed > 3000){ surrenderArmed = 0; render(); }
+  }, 100);
+}
+
+async function finishTimeMatch(first, second, surrenderPid){
+  const m = liveMatch;
+  const times = {[first.pid]: first.ms};
+  if(second) times[second.pid] = second.ms;
+  surrenderArmed = 0;
+  await Store.updateMatch(m.id, {status: 'finished', times, surrender: surrenderPid || null, totals: {}, winnerIds: [first.pid],
+    timer: {...(m.timer || {}), state: 'done'}, finishedAt: nowISO()});
+  resultScreenMatchId = m.id;
+  render();
+}
+
+function renderTimeScreen(){
+  const m = liveMatch, t = m.timer || {state: 'ready', acc: 0};
+  const state = countdown ? 'countdown' : t.state;
+  const first = t.first || null;
+  const half = (pid, cls, rotate) => {
+    const p = findPlayer(pid) || {name: m.playerNames?.[pid] || '?', icon: m.playerIcons?.[pid] || '🙂'};
+    let body = '';
+    if(first && first.pid === pid){
+      body = `<div class="bt-done">🏆 ¡Terminó!</div><div class="bt-time">${fmtTime(first.ms)}</div>`;
+    }else if(state === 'running'){
+      body = `<button class="bt-btn ${cls === 'p2' ? 'gold' : ''}" data-action="bt-done" data-id="${pid}">¡Terminado!</button>`;
+      if(first) body += `<button class="bt-giveup ${surrenderArmed ? 'armed' : ''}" data-action="bt-giveup" data-id="${pid}">${surrenderArmed ? 'Toca otra vez para rendirte' : 'Me rindo'}</button>`;
+    }else{
+      body = `<button class="bt-btn off" disabled>¡Terminado!</button>`;
+    }
+    return `<div class="bt-half ${cls}"><div class="bt-in ${rotate ? 'rot' : ''}">
+      <div class="bt-who">${av(p)} ${esc(p.name)}</div>${body}</div></div>`;
+  };
+  let center = '';
+  if(state === 'ready'){
+    center = `<button class="bt-start" data-action="bt-start">▶ Iniciar</button>
+      <div class="bt-mini"><button data-action="pause-match">◂ Salir</button><button data-action="cancel-match">Cancelar</button></div>`;
+  }else if(state === 'countdown'){
+    center = `<div class="bt-clock" id="bt-clock">3</div>`;
+  }else if(state === 'running'){
+    center = `<div class="bt-clock" id="bt-clock">${fmtTime(timerElapsed(t))}</div>
+      <button class="bt-pause" data-action="bt-pause">⏸ Pausa</button>`;
+  }else if(state === 'paused'){
+    center = `<div class="bt-clock" id="bt-clock">${fmtTime(timerElapsed(t))}</div>
+      <button class="bt-start" data-action="bt-resume">▶ Reanudar</button>
+      <div class="bt-mini"><button data-action="pause-match">◂ Salir</button><button data-action="cancel-match">Cancelar</button></div>`;
+  }
+  viewEl.innerHTML = `<div class="battle">
+    ${half(m.playerIds[0], 'p1', true)}
+    ${half(m.playerIds[1], 'p2', false)}
+    <div class="bt-center">${center}</div>
+  </div>`;
+  ensureTicker();
+}
+
 /* Games without scoring (e.g. "gana quien acaba antes"): no keypad, just tap
    the player(s) who finished first and end the match. */
 function renderFinishScreen(){
@@ -1014,12 +1130,21 @@ function renderFinishScreen(){
   viewEl.innerHTML = html;
 }
 
+function timeLabel(m, pid){
+  const w = (m.winnerIds || [])[0], tw = timeOf(m, w), t = timeOf(m, pid);
+  if(pid === w) return t != null ? fmtTime(t) : '';
+  if(m.surrender === pid) return 'se rindió';
+  return t != null && tw != null ? fmtTime(t) + ' (' + fmtDiff(t - tw) + ')' : (t != null ? fmtTime(t) : '');
+}
+
 function renderResultsScreen(){
   const m = allMatches.find(x => x.id === resultScreenMatchId);
   if(!m){ resultScreenMatchId = null; renderSetup(); return; }
   const totals = m.totals || {};
-  const order = m.playerIds.slice().sort((a, b) => (totals[b] || 0) - (totals[a] || 0));
   const winners = m.winnerIds || [];
+  const order = m.winMode === 'time'
+    ? m.playerIds.slice().sort((a, b) => (winners.includes(b) ? 1 : 0) - (winners.includes(a) ? 1 : 0))
+    : m.playerIds.slice().sort((a, b) => (totals[b] || 0) - (totals[a] || 0));
   let html = `<div class="card results-card">
     <div class="trophy">🏆</div>
     <h2>Partida finalizada</h2>
@@ -1033,7 +1158,7 @@ function renderResultsScreen(){
     const isWin = winners.includes(pid);
     html += `<div class="standing-row ${isWin ? 'win' : ''}">
       <span>${isWin ? '🏆 ' : ''}${av(p)} ${esc(p.name)}</span>
-      ${m.winMode === 'finish' ? '' : `<span class="score">${fmtNum(totals[pid] || 0)}</span>`}
+      ${m.winMode === 'time' ? `<span class="score">${timeLabel(m, pid)}</span>` : m.winMode === 'finish' ? '' : `<span class="score">${fmtNum(totals[pid] || 0)}</span>`}
     </div>`;
   });
   html += `</div>`;
@@ -1158,7 +1283,11 @@ function renderPlayerDetail(pid){
     g.played++;
     if((m.winnerIds || []).includes(pid)) g.wins++;
     const v = (m.totals || {})[pid];
-    if(m.winMode !== 'finish' && v != null){
+    if(m.winMode === 'time'){
+      g.time = true;
+      const tv = timeOf(m, pid);
+      if(tv != null && (g.best == null || tv < g.best)) g.best = tv;
+    }else if(m.winMode !== 'finish' && v != null){
       if(g.best == null || (m.winMode === 'lowest' ? v < g.best : v > g.best)) g.best = v;
     }
   });
@@ -1169,7 +1298,7 @@ function renderPlayerDetail(pid){
     html += `<table class="leader-table"><thead><tr><th>Juego</th><th class="num">Vict.</th><th class="num">Part.</th><th class="num">%</th><th class="num">Mejor</th></tr></thead><tbody>`;
     gl.forEach(g => {
       const cur = findGame(g.gid);
-      html += `<tr><td>${cur ? cur.icon : g.icon} ${esc(cur ? cur.name : g.name)}</td><td class="num tabular">${g.wins}</td><td class="num tabular">${g.played}</td><td class="num tabular">${Math.round(g.wins / g.played * 100)}%</td><td class="num tabular">${g.best == null ? '–' : fmtNum(g.best)}</td></tr>`;
+      html += `<tr><td>${cur ? cur.icon : g.icon} ${esc(cur ? cur.name : g.name)}</td><td class="num tabular">${g.wins}</td><td class="num tabular">${g.played}</td><td class="num tabular">${Math.round(g.wins / g.played * 100)}%</td><td class="num tabular">${g.best == null ? '–' : (g.time ? fmtTime(g.best) : fmtNum(g.best))}</td></tr>`;
     });
     html += `</tbody></table>`;
   }
@@ -1183,7 +1312,7 @@ function renderPlayerDetail(pid){
     const v = (m.totals || {})[pid];
     const g = findGame(m.gameId);
     html += `<div class="history-item"><div class="top-row"><span>${fmtDate(m.date)}</span><span class="tag">${g ? esc(g.name) : esc(m.gameName)}</span></div>
-      <div class="scores"><span class="${win ? 'win' : ''}">${win ? '🏆 Ganó' : 'No ganó'}${m.winMode !== 'finish' && v != null ? ' · ' + fmtNum(v) + ' pts' : ''}</span></div></div>`;
+      <div class="scores"><span class="${win ? 'win' : ''}">${win ? '🏆 Ganó' : 'No ganó'}${m.winMode === 'time' ? (timeOf(m, pid) != null ? ' · ' + fmtTime(timeOf(m, pid)) : (m.surrender === pid ? ' · se rindió' : '')) : (m.winMode !== 'finish' && v != null ? ' · ' + fmtNum(v) + ' pts' : '')}</span></div></div>`;
   });
   html += `</div>`;
   viewEl.innerHTML = html;
@@ -1290,6 +1419,27 @@ function renderGameDetail(gameId){
     </div>`;
   }
 
+  if(g.winMode === 'time'){
+    const ts = {};
+    finished.forEach(m => Object.entries(m.times || {}).forEach(([pid, ms]) => {
+      const r = ts[pid] || (ts[pid] = {best: null, bestDate: null, sum: 0, n: 0});
+      ms = Number(ms); r.sum += ms; r.n++;
+      if(r.best == null || ms < r.best){ r.best = ms; r.bestDate = m.date; }
+    }));
+    const rowsT = Object.entries(ts).sort((a, b) => a[1].best - b[1].best);
+    html += `<div class="card section"><div class="section-title">⏱ Tiempos</div>`;
+    if(!rowsT.length) html += `<p class="hint">Aún no hay tiempos registrados.</p>`;
+    else{
+      const who = pid => { const p = findPlayer(pid); const fb = finished.find(m => m.playerNames && m.playerNames[pid]); return p || {name: fb ? fb.playerNames[pid] : '?', icon: fb ? fb.playerIcons[pid] : '🙂'}; };
+      const top = rowsT[0];
+      html += `<div class="record-tile" style="margin-bottom:10px;"><div class="lbl">Mejor tiempo</div><div class="val tabular">${fmtTime(top[1].best)}</div><div class="who">${esc(who(top[0]).name)} · ${fmtDate(top[1].bestDate)}</div></div>`;
+      html += `<table class="leader-table"><thead><tr><th>Jugador</th><th class="num">Mejor</th><th class="num">Media</th></tr></thead><tbody>`;
+      rowsT.forEach(([pid, r]) => { const p = who(pid); html += `<tr><td>${av(p)} ${esc(p.name)}</td><td class="num tabular">${fmtTime(r.best)}</td><td class="num tabular">${fmtTime(r.sum / r.n)}</td></tr>`; });
+      html += `</tbody></table>`;
+    }
+    html += `</div>`;
+  }
+
   if(isQwirkleGame(g.name)){
     const qs = qwirkleStats(finished);
     const rows = Object.entries(qs).filter(([, r]) => r.total > 0).sort((a, b) => b[1].total - a[1].total || b[1].best - a[1].best);
@@ -1354,7 +1504,7 @@ function renderGameDetail(gameId){
     html += `<button class="hint" style="background:none;border:none;padding:0;cursor:pointer;text-align:left;" data-action="toggle-history">Toca para ver las ${finished.length === 1 ? '1 partida' : finished.length + ' partidas'} registradas ▾</button>`;
   }else{
     finished.forEach(m => {
-      const isFinishMode = m.winMode === 'finish';
+      const isFinishMode = noScore(m.winMode);
       const scoreParts = m.playerIds.map(pid => {
         const p = findPlayer(pid);
         const name = p ? p.name : (m.playerNames?.[pid] || '?');
@@ -1362,11 +1512,15 @@ function renderGameDetail(gameId){
         const pl = plenosIn(m, pid);
         const qw = qwirklesIn(m, pid);
         const plTag = (pl ? ` 🎯${pl > 1 ? '×' + pl : ''}` : '') + (qw ? ` 🧩${qw > 1 ? '×' + qw : ''}` : '');
+        if(m.winMode === 'time'){
+          const tl = timeLabel(m, pid);
+          return `<span class="${isWin ? 'win' : ''}">${isWin ? '🏆 ' : ''}${esc(name)}${tl ? ' ' + tl : ''}</span>`;
+        }
         return isFinishMode
           ? `<span class="${isWin ? 'win' : ''}">${isWin ? '🏆 ' : ''}${esc(name)}${plTag}</span>`
           : `<span class="${isWin ? 'win' : ''}">${esc(name)} ${fmtNum((m.totals || {})[pid] || 0)}${plTag}</span>`;
       }).join(', ');
-      const tag = isFinishMode ? (m.retro ? 'Añadida a posteriori' : 'Sin puntuación') : (m.retro ? 'Añadida a posteriori' : `${Math.ceil((m.entries || []).length / m.playerIds.length)} rondas`);
+      const tag = isFinishMode ? (m.retro ? 'Añadida a posteriori' : (m.winMode === 'time' ? 'Contra reloj' : 'Sin puntuación')) : (m.retro ? 'Añadida a posteriori' : `${Math.ceil((m.entries || []).length / m.playerIds.length)} rondas`);
       html += `<div class="history-item">
         <div class="top-row">
           <span>${fmtDate(m.date)}</span>
@@ -1478,9 +1632,10 @@ function renderEntityModal(){
         <div class="winmode-opt ${s.winMode === 'highest' ? 'active' : ''}" data-action="entity-winmode" data-mode="highest">Gana quien más suma</div>
         <div class="winmode-opt ${s.winMode === 'lowest' ? 'active' : ''}" data-action="entity-winmode" data-mode="lowest">Gana quien menos suma</div>
         <div class="winmode-opt ${s.winMode === 'finish' ? 'active' : ''}" data-action="entity-winmode" data-mode="finish">Gana quien acaba antes (sin puntuación)</div>
+        <div class="winmode-opt ${s.winMode === 'time' ? 'active' : ''}" data-action="entity-winmode" data-mode="time">Contra reloj (2 jugadores, gana quien termina antes)</div>
       </div>
     </div>`;
-    if(s.winMode !== 'finish'){
+    if(!noScore(s.winMode)){
       html += `<div class="field">
       <label>Puntuación límite por defecto (opcional)</label>
       <input type="number" id="entity-target" inputmode="numeric" value="${esc(s.targetScore)}" placeholder="p. ej. 100">
@@ -1525,7 +1680,7 @@ async function saveEntity(){
   const name = (s.name || '').trim();
   if(!name) return;
   if(s.kind === 'game'){
-    const data = {name, icon: s.icon, winMode: s.winMode, targetScore: (s.winMode !== 'finish' && s.targetScore) ? Number(s.targetScore) : null};
+    const data = {name, icon: s.icon, winMode: s.winMode, targetScore: (!noScore(s.winMode) && s.targetScore) ? Number(s.targetScore) : null};
     if(s.id){ await Store.updateGame(s.id, data); }
     else{
       const id = await Store.addGame({...data, createdAt: nowISO()});
@@ -1550,13 +1705,13 @@ function openRetroModal(gameId, matchId){
     if(m){
       const scores = {};
       (m.playerIds || []).forEach(pid => { scores[pid] = String((m.totals || {})[pid] ?? ''); });
-      retroState = {gameId: m.gameId, date: m.date || todayDate(), selectedPlayerIds: (m.playerIds || []).slice(), scores, winnerIds: (m.winnerIds || []).slice(), quickName: '', matchId: m.id, plenos: Object.fromEntries(Object.entries(m.plenosRetro || {}).map(([k, v]) => [k, String(v)])), qwirkles: Object.fromEntries(Object.entries(m.qwirklesRetro || {}).map(([k, v]) => [k, String(v)]))};
+      retroState = {gameId: m.gameId, date: m.date || todayDate(), selectedPlayerIds: (m.playerIds || []).slice(), scores, winnerIds: (m.winnerIds || []).slice(), quickName: '', matchId: m.id, plenos: Object.fromEntries(Object.entries(m.plenosRetro || {}).map(([k, v]) => [k, String(v)])), qwirkles: Object.fromEntries(Object.entries(m.qwirklesRetro || {}).map(([k, v]) => [k, String(v)])), times: Object.fromEntries(Object.entries(m.times || {}).map(([k, v]) => [k, fmtTime(v).replace(/^0/, '')]))};
       renderRetroModal();
       modalRoot.hidden = false;
       return;
     }
   }
-  retroState = {gameId: gameId || (games[0] ? games[0].id : ''), date: todayDate(), selectedPlayerIds: [], scores: {}, winnerIds: [], quickName: '', matchId: null, plenos: {}, qwirkles: {}};
+  retroState = {gameId: gameId || (games[0] ? games[0].id : ''), date: todayDate(), selectedPlayerIds: [], scores: {}, winnerIds: [], quickName: '', matchId: null, plenos: {}, qwirkles: {}, times: {}};
   renderRetroModal();
   modalRoot.hidden = false;
 }
@@ -1564,7 +1719,8 @@ function openRetroModal(gameId, matchId){
 function renderRetroModal(){
   const s = retroState;
   const g = findGame(s.gameId);
-  const isFinish = !!g && g.winMode === 'finish';
+  const isFinish = !!g && noScore(g.winMode);
+  const isTime = !!g && g.winMode === 'time';
   let html = `<div class="modal-card">
     <h3 class="modal-title">${s.matchId ? 'Editar partida' : 'Añadir partida anterior'}</h3>`;
   if(games.length === 0){
@@ -1611,6 +1767,15 @@ function renderRetroModal(){
       html += `<button class="chip ${win ? 'selected' : ''}" data-action="retro-toggle-winner" data-id="${pid}"><span class="ic">${av(p)}</span>${esc(p.name)}${win ? ' 🏆' : ''}</button>`;
     });
     html += `</div>`;
+    if(isTime){
+      html += `<div class="hint" style="margin-top:12px;">Tiempos (m:ss, opcional; déjalo vacío si no acabó):</div>`;
+      s.selectedPlayerIds.forEach(pid => {
+        const p = findPlayer(pid);
+        if(!p) return;
+        html += `<div class="retro-player-row"><span class="ic">${av(p)}</span><span class="name">${esc(p.name)}</span>
+          <input type="text" inputmode="decimal" data-action="retro-time-input" data-id="${pid}" value="${esc(s.times[pid] ?? '')}" placeholder="1:23"></div>`;
+      });
+    }
   }else if(s.selectedPlayerIds.length){
     html += `<div style="margin-top:12px;">`;
     s.selectedPlayerIds.forEach(pid => {
@@ -1641,6 +1806,9 @@ function renderRetroModal(){
   document.getElementById('retro-date').addEventListener('change', e => { retroState.date = e.target.value; });
   const qn = document.getElementById('retro-quick-name');
   if(qn) qn.addEventListener('input', e => { retroState.quickName = e.target.value; });
+  modalRoot.querySelectorAll('[data-action="retro-time-input"]').forEach(inp => {
+    inp.addEventListener('input', e => { retroState.times[e.target.dataset.id] = e.target.value; });
+  });
   modalRoot.querySelectorAll('[data-action="retro-qwirkle-input"]').forEach(inp => {
     inp.addEventListener('input', e => { retroState.qwirkles[e.target.dataset.id] = e.target.value; });
   });
@@ -1665,7 +1833,7 @@ async function saveRetroMatch(){
   const s = retroState;
   const g = findGame(s.gameId);
   if(!g || !s.selectedPlayerIds.length) return;
-  const isFinish = g.winMode === 'finish';
+  const isFinish = noScore(g.winMode);
   if(isFinish && !s.winnerIds.length) return;
   const playerNames = {}, playerIcons = {}, totals = {};
   s.selectedPlayerIds.forEach(pid => {
@@ -1676,6 +1844,8 @@ async function saveRetroMatch(){
   const winnerIds = isFinish ? s.winnerIds.filter(pid => s.selectedPlayerIds.includes(pid)) : computeWinners(totals, g.winMode);
   const plenosRetro = {};
   if(isPlenoGame(g.name)) s.selectedPlayerIds.forEach(pid => { const n = parseInt(s.plenos[pid], 10); if(n > 0) plenosRetro[pid] = n; });
+  const times = {};
+  if(g.winMode === 'time') s.selectedPlayerIds.forEach(pid => { const ms = parseTime(s.times[pid]); if(ms != null) times[pid] = ms; });
   const qwirklesRetro = {};
   if(isQwirkleGame(g.name)) s.selectedPlayerIds.forEach(pid => { const n = parseInt(s.qwirkles[pid], 10); if(n > 0) qwirklesRetro[pid] = n; });
   if(s.matchId){
@@ -1684,7 +1854,7 @@ async function saveRetroMatch(){
       playerIds: s.selectedPlayerIds.slice(),
       playerNames, playerIcons,
       winMode: g.winMode,
-      totals, winnerIds, plenosRetro, qwirklesRetro,
+      totals, winnerIds, plenosRetro, qwirklesRetro, ...(g.winMode === 'time' ? {times} : {}),
       date: s.date,
     });
   }else{
@@ -1694,7 +1864,7 @@ async function saveRetroMatch(){
       playerNames, playerIcons,
       winMode: g.winMode,
       status: 'finished', retro: true,
-      totals, winnerIds, plenosRetro, qwirklesRetro,
+      totals, winnerIds, plenosRetro, qwirklesRetro, ...(g.winMode === 'time' ? {times} : {}),
       date: s.date, createdAt: nowISO(), finishedAt: nowISO(),
     });
   }
@@ -1773,7 +1943,11 @@ async function handleAction(action, el, ev){
       const id = el.dataset.id;
       const i = setupSelectedPlayerIds.indexOf(id);
       if(i >= 0) setupSelectedPlayerIds.splice(i, 1);
-      else setupSelectedPlayerIds.push(id);
+      else{
+        setupSelectedPlayerIds.push(id);
+        const gt = findGame(setupSelectedGameId);
+        if(gt && gt.winMode === 'time' && setupSelectedPlayerIds.length > 2) setupSelectedPlayerIds.shift();
+      }
       render();
       break;
     }
@@ -1792,7 +1966,8 @@ async function handleAction(action, el, ev){
     case 'start-match': {
       const g = findGame(setupSelectedGameId);
       if(!g || !setupSelectedPlayerIds.length) return;
-      const winMode = setupWinModeOverride || g.winMode || 'highest';
+      if(g.winMode === 'time' && setupSelectedPlayerIds.length !== 2) return;
+      const winMode = g.winMode === 'time' ? 'time' : (setupWinModeOverride || g.winMode || 'highest');
       const playerNames = {}, playerIcons = {};
       setupSelectedPlayerIds.forEach(pid => { const p = findPlayer(pid); if(p){ playerNames[pid] = p.name; playerIcons[pid] = p.icon; } });
       const newId = await Store.addMatch({
@@ -1800,6 +1975,7 @@ async function handleAction(action, el, ev){
         playerIds: setupSelectedPlayerIds.slice(), playerNames, playerIcons,
         winMode, targetScore: setupTargetScore ? Number(setupTargetScore) : null,
         status: 'live', entries: [],
+        ...(winMode === 'time' ? {timer: {state: 'ready', acc: 0, startedAt: null, first: null}} : {}),
         date: todayDate(), createdAt: nowISO(),
       });
       activeMatchId = newId; handleLiveMatchChange(); render();
@@ -1945,7 +2121,39 @@ async function handleAction(action, el, ev){
       await Store.updateMatch(m.id, {entries, plenos});
       break;
     }
+    case 'bt-start':
+      countdown = {until: Date.now() + 3000};
+      render();
+      break;
+    case 'bt-pause': {
+      const t = liveMatch.timer;
+      await setTimer({state: 'paused', acc: timerElapsed(t), startedAt: null});
+      break;
+    }
+    case 'bt-resume':
+      await setTimer({state: 'running', startedAt: Date.now()});
+      break;
+    case 'bt-done': {
+      const m = liveMatch, t = m.timer || {};
+      if(t.state !== 'running') break;
+      const pid = el.dataset.id, ms = timerElapsed(t);
+      if(!t.first) await setTimer({first: {pid, ms}});
+      else if(t.first.pid !== pid) await finishTimeMatch(t.first, {pid, ms}, null);
+      break;
+    }
+    case 'bt-giveup': {
+      const t = liveMatch.timer || {};
+      if(!t.first || t.state !== 'running') break;
+      if(!surrenderArmed){ surrenderArmed = Date.now(); render(); break; }
+      await finishTimeMatch(t.first, null, el.dataset.id);
+      break;
+    }
     case 'pause-match':
+      countdown = null;
+      if(liveMatch && liveMatch.winMode === 'time' && liveMatch.timer && liveMatch.timer.state === 'running'){
+        const t = liveMatch.timer;
+        Store.updateMatch(liveMatch.id, {timer: {...t, state: 'paused', acc: timerElapsed(t), startedAt: null}});
+      }
       activeMatchId = null; handleLiveMatchChange(); render();
       break;
     case 'resume-match':
