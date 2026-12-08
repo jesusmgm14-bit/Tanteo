@@ -88,7 +88,7 @@ button{font-family:inherit;}
 .tab .ti{font-size:22px; line-height:1; filter:grayscale(1); opacity:.7;}
 .tab.active{color:var(--accent-strong); background:var(--accent-soft);}
 .tab.active .ti{filter:none; opacity:1;}
-.app{padding-bottom:calc(84px + env(safe-area-inset-bottom));}
+
 
 .storage-banner{
   background:var(--gold-soft); color:var(--text); border:1px solid var(--gold);
@@ -679,6 +679,10 @@ function playSaveSound(){
 /* ---------- Render root ---------- */
 
 function render(){
+  // Mientras se puntúa una partida la barra inferior se oculta: más sitio y sin toques accidentales (se sale con ⏸ Pausa).
+  const scoring = currentView === 'partida' && !!liveMatch && !resultScreenMatchId;
+  tabsEl.hidden = scoring;
+  document.querySelector('.app').style.paddingBottom = scoring ? '' : 'calc(84px + env(safe-area-inset-bottom))';
   Array.from(tabsEl.children).forEach(btn => btn.classList.toggle('active', btn.dataset.view === currentView));
   if(currentView === 'partida') renderPartida();
   else renderRegistro();
