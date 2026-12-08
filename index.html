@@ -141,6 +141,12 @@ button{font-family:inherit;}
 .rules-text{white-space:pre-wrap; font-size:14px; line-height:1.5; color:var(--text); margin:0;}
 
 .emoji-grid{display:grid; grid-template-columns:repeat(8,1fr); gap:6px; margin-top:4px;}
+.av{width:1.35em; height:1.35em; border-radius:50%; object-fit:cover; vertical-align:-0.3em; background:var(--surface-2);}
+.av-big{width:64px; height:64px; border-radius:50%; object-fit:cover; background:var(--surface-2); display:flex; align-items:center; justify-content:center; font-size:34px; flex:none;}
+.seg{display:flex; gap:6px; margin-bottom:14px;}
+.seg button{flex:1; border:1.5px solid var(--border); background:var(--surface); border-radius:10px; padding:9px; font-size:14px; font-weight:600; color:var(--text-muted); cursor:pointer;}
+.seg button.active{border-color:var(--accent); background:var(--accent-soft); color:var(--text);}
+.photo-row{display:flex; align-items:center; gap:12px;}
 .emoji-opt{border:1.5px solid var(--border); background:var(--surface); border-radius:9px; font-size:19px; padding:6px 0; cursor:pointer;}
 .emoji-opt.selected{border-color:var(--accent); background:var(--accent-soft);}
 
@@ -343,6 +349,8 @@ let playersSeeded = false;
 let pendingSeedPromises = [];
 
 let registroSelectedGameId = null;
+let registroTab = 'juegos';
+let registroSelectedPlayerId = null;
 let historyExpanded = false;
 
 let modalState = null;
@@ -353,6 +361,9 @@ const viewEl = document.getElementById('view');
 const modalRoot = document.getElementById('modal-root');
 const tabsEl = document.getElementById('tabs');
 
+function av(p){
+  return p && p.photo ? `<img class="av" src="${p.photo}" alt="">` : (p ? p.icon : '');
+}
 function esc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -739,7 +750,7 @@ function renderSetup(){
   players.forEach(p => {
     const sel = setupSelectedPlayerIds.includes(p.id);
     html += `<button class="chip ${sel ? 'selected' : ''}" data-action="setup-toggle-player" data-id="${p.id}">
-      <span class="ic">${p.icon}</span>${esc(p.name)}
+      <span class="ic">${av(p)}</span>${esc(p.name)}
       <span class="edit-pencil" data-action="edit-player" data-id="${p.id}" title="Editar">✏️</span>
     </button>`;
   });
@@ -754,7 +765,7 @@ function renderSetup(){
       if(!p) return;
       html += `<li class="order-item">
         <span class="idx tabular">${idx + 1}</span>
-        <span class="ic">${p.icon}</span>
+        <span class="ic">${av(p)}</span>
         <span class="name">${esc(p.name)}</span>
         <button data-action="order-up" data-id="${pid}" ${idx === 0 ? 'disabled' : ''} title="Subir">↑</button>
         <button data-action="order-down" data-id="${pid}" ${idx === setupSelectedPlayerIds.length - 1 ? 'disabled' : ''} title="Bajar">↓</button>
@@ -840,14 +851,14 @@ function renderScoring(){
 
   html += `<div class="turn-card">
     <div class="round">Ronda ${curRound}</div>
-    <div class="who">${curPlayer.icon} ${esc(curPlayer.name)}</div>
+    <div class="who">${av(curPlayer)} ${esc(curPlayer.name)}</div>
   </div>`;
 
   const ranking = computeRanking(m, totals);
   html += `<div class="rank-strip">` + ranking.map(row => {
     const p = findPlayer(row.pid) || {name: m.playerNames?.[row.pid] || '?', icon: m.playerIcons?.[row.pid] || ''};
     return `<div class="rank-row ${row.rank === 1 ? 'lead' : ''}">
-      <span class="pos">${row.rank}º</span><span class="ic">${p.icon}</span>
+      <span class="pos">${row.rank}º</span><span class="ic">${av(p)}</span>
       <span class="name">${esc(p.name)}</span><span class="pts">${fmtNum(row.total)}</span>
     </div>`;
   }).join('') + `</div>`;
@@ -874,7 +885,7 @@ function renderScoring(){
     html += `<div class="score-table-wrap"><table class="score-table"><thead><tr><th>Ronda</th>`;
     m.playerIds.forEach(pid => {
       const p = findPlayer(pid) || {name: m.playerNames?.[pid] || '?', icon: m.playerIcons?.[pid] || ''};
-      html += `<th>${p.icon}<br>${esc(p.name)}</th>`;
+      html += `<th>${av(p)}<br>${esc(p.name)}</th>`;
     });
     html += `</tr></thead><tbody>`;
     for(let r = 0; r < numRounds; r++){
@@ -923,7 +934,7 @@ function renderFinishScreen(){
     const p = findPlayer(pid) || {name: m.playerNames?.[pid] || '?', icon: m.playerIcons?.[pid] || '🙂'};
     const sel = finishSelectedIds.includes(pid);
     html += `<button class="chip ${sel ? 'selected' : ''}" data-action="finish-toggle-winner" data-id="${pid}">
-      <span class="ic">${p.icon}</span>${esc(p.name)}${sel ? ' 🏆' : ''}
+      <span class="ic">${av(p)}</span>${esc(p.name)}${sel ? ' 🏆' : ''}
       <span class="edit-pencil" data-action="edit-player" data-id="${pid}" title="Editar">✏️</span>
     </button>`;
   });
@@ -953,7 +964,7 @@ function renderResultsScreen(){
     const p = findPlayer(pid) || {name: m.playerNames?.[pid] || '?', icon: m.playerIcons?.[pid] || ''};
     const isWin = winners.includes(pid);
     html += `<div class="standing-row ${isWin ? 'win' : ''}">
-      <span>${isWin ? '🏆 ' : ''}${p.icon} ${esc(p.name)}</span>
+      <span>${isWin ? '🏆 ' : ''}${av(p)} ${esc(p.name)}</span>
       ${m.winMode === 'finish' ? '' : `<span class="score">${fmtNum(totals[pid] || 0)}</span>`}
     </div>`;
   });
@@ -979,6 +990,7 @@ function computeLeaderboard(matchList){
       pid,
       name: p ? p.name : (fallback ? fallback.playerNames[pid] : '?'),
       icon: p ? p.icon : (fallback ? fallback.playerIcons[pid] : '🙂'),
+      photo: p ? p.photo : null,
       wins: stats[pid].wins,
       played: stats[pid].played,
       pct: stats[pid].played ? Math.round((stats[pid].wins / stats[pid].played) * 100) : 0,
@@ -1006,13 +1018,113 @@ function leaderboardTableHtml(list){
   if(!list.length) return `<p class="hint">Aún no hay partidas registradas.</p>`;
   let html = `<table class="leader-table"><thead><tr><th>Jugador</th><th class="num">Victorias</th><th class="num">Partidas</th><th class="num">% Victorias</th></tr></thead><tbody>`;
   list.forEach((row, i) => {
-    html += `<tr><td class="${i === 0 && row.wins > 0 ? 'rank-1' : ''}">${row.icon} ${esc(row.name)}</td><td class="num tabular">${row.wins}</td><td class="num tabular">${row.played}</td><td class="num tabular">${row.pct}%</td></tr>`;
+    html += `<tr><td class="${i === 0 && row.wins > 0 ? 'rank-1' : ''}">${av(row)} ${esc(row.name)}</td><td class="num tabular">${row.wins}</td><td class="num tabular">${row.played}</td><td class="num tabular">${row.pct}%</td></tr>`;
   });
   html += `</tbody></table>`;
   return html;
 }
 
+function registroTabsHtml(){
+  return `<div class="seg">
+    <button class="${registroTab === 'juegos' ? 'active' : ''}" data-action="registro-tab" data-tab="juegos">Juegos</button>
+    <button class="${registroTab === 'jugadores' ? 'active' : ''}" data-action="registro-tab" data-tab="jugadores">Jugadores</button>
+  </div>`;
+}
+
+function playerStatsFor(pid){
+  const finished = allMatches.filter(m => m.status === 'finished' && (m.playerIds || []).includes(pid))
+    .slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+  const wins = finished.filter(m => (m.winnerIds || []).includes(pid)).length;
+  let current = 0;
+  for(const m of finished){ if((m.winnerIds || []).includes(pid)) current++; else break; }
+  let best = 0, run = 0;
+  finished.slice().reverse().forEach(m => { if((m.winnerIds || []).includes(pid)){ run++; best = Math.max(best, run); } else run = 0; });
+  return {finished, played: finished.length, wins, pct: finished.length ? Math.round(wins / finished.length * 100) : 0, current, best};
+}
+
+function renderPlayerGrid(){
+  const rows = players.map(p => ({p, st: playerStatsFor(p.id)}))
+    .sort((a, b) => b.st.wins - a.st.wins || b.st.played - a.st.played || a.p.name.localeCompare(b.p.name));
+  let html = registroTabsHtml();
+  if(!rows.length){
+    html += `<div class="empty-state">Aún no hay jugadores.<br>Crea uno desde la pestaña Partida.</div>`;
+  }else{
+    html += `<div class="game-grid">`;
+    rows.forEach(({p, st}) => {
+      html += `<button class="card game-card" data-action="open-player-detail" data-id="${p.id}">
+        <span class="ic" style="font-size:30px;">${av(p)}</span>
+        <div class="name">${esc(p.name)}</div>
+        <div class="stat">${pluralize(st.played, 'partida', 'partidas')}</div>
+        <div class="${st.wins ? 'top' : 'stat'}">${st.played ? `🏆 ${pluralize(st.wins, 'victoria', 'victorias')} · ${st.pct}%` : 'Sin partidas'}</div>
+      </button>`;
+    });
+    html += `</div>`;
+  }
+  viewEl.innerHTML = html;
+}
+
+function renderPlayerDetail(pid){
+  const p = findPlayer(pid);
+  if(!p){ registroSelectedPlayerId = null; renderPlayerGrid(); return; }
+  const st = playerStatsFor(pid);
+  let html = `<div class="back-row">
+    <button class="btn ghost" data-action="back-to-players">◂</button>
+    <span class="av-big">${p.photo ? `<img class="av-big" src="${p.photo}" alt="">` : p.icon}</span>
+    <h2 style="flex:1;">${esc(p.name)}</h2>
+    <button class="btn ghost" data-action="edit-player" data-id="${p.id}" title="Editar">✏️</button>
+  </div>`;
+  html += `<div class="card section record-grid" style="grid-template-columns:repeat(auto-fit, minmax(90px, 1fr));">
+    <div class="record-tile"><div class="lbl">Partidas</div><div class="val tabular">${st.played}</div></div>
+    <div class="record-tile"><div class="lbl">Victorias</div><div class="val tabular">${st.wins}</div></div>
+    <div class="record-tile"><div class="lbl">% victorias</div><div class="val tabular">${st.pct}%</div></div>
+    <div class="record-tile"><div class="lbl">Racha actual</div><div class="val tabular">${st.current}</div></div>
+    <div class="record-tile"><div class="lbl">Mejor racha</div><div class="val tabular">${st.best}</div></div>
+  </div>`;
+
+  // Por juego
+  const byGame = {};
+  st.finished.forEach(m => {
+    const g = byGame[m.gameId] || (byGame[m.gameId] = {gid: m.gameId, name: m.gameName, icon: m.gameIcon, played: 0, wins: 0, best: null, winMode: m.winMode});
+    g.played++;
+    if((m.winnerIds || []).includes(pid)) g.wins++;
+    const v = (m.totals || {})[pid];
+    if(m.winMode !== 'finish' && v != null){
+      if(g.best == null || (m.winMode === 'lowest' ? v < g.best : v > g.best)) g.best = v;
+    }
+  });
+  const gl = Object.values(byGame).sort((a, b) => b.wins - a.wins || b.played - a.played);
+  html += `<div class="card section"><div class="section-title">Por juego</div>`;
+  if(!gl.length) html += `<p class="hint">Aún no ha jugado ninguna partida terminada.</p>`;
+  else{
+    html += `<table class="leader-table"><thead><tr><th>Juego</th><th class="num">Vict.</th><th class="num">Part.</th><th class="num">%</th><th class="num">Mejor</th></tr></thead><tbody>`;
+    gl.forEach(g => {
+      const cur = findGame(g.gid);
+      html += `<tr><td>${cur ? cur.icon : g.icon} ${esc(cur ? cur.name : g.name)}</td><td class="num tabular">${g.wins}</td><td class="num tabular">${g.played}</td><td class="num tabular">${Math.round(g.wins / g.played * 100)}%</td><td class="num tabular">${g.best == null ? '–' : fmtNum(g.best)}</td></tr>`;
+    });
+    html += `</tbody></table>`;
+  }
+  html += `</div>`;
+
+  // Últimas partidas
+  html += `<div class="card section"><div class="section-title">Últimas partidas</div>`;
+  if(!st.finished.length) html += `<p class="hint">Sin partidas registradas.</p>`;
+  st.finished.slice(0, 10).forEach(m => {
+    const win = (m.winnerIds || []).includes(pid);
+    const v = (m.totals || {})[pid];
+    const g = findGame(m.gameId);
+    html += `<div class="history-item"><div class="top-row"><span>${fmtDate(m.date)}</span><span class="tag">${g ? esc(g.name) : esc(m.gameName)}</span></div>
+      <div class="scores"><span class="${win ? 'win' : ''}">${win ? '🏆 Ganó' : 'No ganó'}${m.winMode !== 'finish' && v != null ? ' · ' + fmtNum(v) + ' pts' : ''}</span></div></div>`;
+  });
+  html += `</div>`;
+  viewEl.innerHTML = html;
+}
+
 function renderRegistro(){
+  if(registroTab === 'jugadores'){
+    if(registroSelectedPlayerId) renderPlayerDetail(registroSelectedPlayerId);
+    else renderPlayerGrid();
+    return;
+  }
   if(registroSelectedGameId){
     renderGameDetail(registroSelectedGameId);
   }else{
@@ -1021,7 +1133,8 @@ function renderRegistro(){
 }
 
 function renderGameGrid(){
-  let html = `<div class="section" style="display:flex; justify-content:flex-end;">
+  let html = registroTabsHtml();
+  html += `<div class="section" style="display:flex; justify-content:flex-end;">
     <button class="btn small" data-action="open-retro" data-gid="">+ Añadir partida anterior</button>
   </div>`;
 
@@ -1201,12 +1314,12 @@ async function saveRules(){
 /* ---------- Entity modal (game / player create+edit) ---------- */
 
 function openEntityModal(kind, id){
-  let name = '', icon = (kind === 'game' ? GAME_EMOJIS[0] : PLAYER_EMOJIS[0]), winMode = 'highest', targetScore = '';
+  let photo = null, name = '', icon = (kind === 'game' ? GAME_EMOJIS[0] : PLAYER_EMOJIS[0]), winMode = 'highest', targetScore = '';
   if(id){
     const rec = kind === 'game' ? findGame(id) : findPlayer(id);
-    if(rec){ name = rec.name; icon = rec.icon; winMode = rec.winMode || 'highest'; targetScore = (rec.targetScore != null) ? String(rec.targetScore) : ''; }
+    if(rec){ photo = rec.photo || null; name = rec.name; icon = rec.icon; winMode = rec.winMode || 'highest'; targetScore = (rec.targetScore != null) ? String(rec.targetScore) : ''; }
   }
-  modalState = {kind, id, name, icon, winMode, targetScore};
+  modalState = {kind, id, name, icon, photo, winMode, targetScore};
   renderEntityModal();
   modalRoot.hidden = false;
 }
@@ -1237,6 +1350,17 @@ function renderEntityModal(){
         ${emojis.map(e => `<button class="emoji-opt ${e === s.icon ? 'selected' : ''}" data-action="entity-pick-icon" data-e="${e}">${e}</button>`).join('')}
       </div>
     </div>`;
+  if(s.kind === 'player'){
+    html += `<div class="field">
+      <label>Foto (opcional)</label>
+      <div class="photo-row">
+        <span class="av-big">${s.photo ? `<img class="av-big" src="${s.photo}" alt="">` : s.icon}</span>
+        <label class="btn small" style="margin:0;">📷 Elegir foto<input type="file" id="entity-photo" accept="image/*" hidden></label>
+        ${s.photo ? `<button class="btn small ghost" data-action="entity-photo-remove">Quitar</button>` : ''}
+      </div>
+      <div class="hint">Se reduce a una miniatura. Si no hay foto, se usa el icono.</div>
+    </div>`;
+  }
   if(s.kind === 'game'){
     html += `<div class="field">
       <label>Condición de victoria</label>
@@ -1259,8 +1383,31 @@ function renderEntityModal(){
   const nameInput = document.getElementById('entity-name');
   nameInput.addEventListener('input', e => { modalState.name = e.target.value; });
   nameInput.focus();
+  const photoInput = document.getElementById('entity-photo');
+  if(photoInput) photoInput.addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0];
+    if(!f) return;
+    try{ modalState.photo = await resizePhoto(f, 96); }catch(err){ alert('No se ha podido leer la foto.'); }
+    renderEntityModal();
+  });
   const targetInput = document.getElementById('entity-target');
   if(targetInput) targetInput.addEventListener('input', e => { modalState.targetScore = e.target.value; });
+}
+
+function resizePhoto(file, size){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      const side = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('img')); };
+    img.src = url;
+  });
 }
 
 async function saveEntity(){
@@ -1275,7 +1422,7 @@ async function saveEntity(){
       setupSelectedGameId = id;
     }
   }else{
-    const data = {name, icon: s.icon};
+    const data = {name, icon: s.icon, photo: s.photo || null};
     if(s.id){ await Store.updatePlayer(s.id, data); }
     else{
       const id = await Store.addPlayer({...data, createdAt: nowISO()});
@@ -1337,7 +1484,7 @@ function renderRetroModal(){
     <div class="chip-row">`;
   players.forEach(p => {
     const sel = s.selectedPlayerIds.includes(p.id);
-    html += `<button class="chip ${sel ? 'selected' : ''}" data-action="retro-toggle-player" data-id="${p.id}"><span class="ic">${p.icon}</span>${esc(p.name)}<span class="edit-pencil" data-action="edit-player" data-id="${p.id}" title="Editar">✏️</span></button>`;
+    html += `<button class="chip ${sel ? 'selected' : ''}" data-action="retro-toggle-player" data-id="${p.id}"><span class="ic">${av(p)}</span>${esc(p.name)}<span class="edit-pencil" data-action="edit-player" data-id="${p.id}" title="Editar">✏️</span></button>`;
   });
   html += `</div>
     <div class="quick-add-row">
@@ -1351,7 +1498,7 @@ function renderRetroModal(){
       const p = findPlayer(pid);
       if(!p) return;
       const win = s.winnerIds.includes(pid);
-      html += `<button class="chip ${win ? 'selected' : ''}" data-action="retro-toggle-winner" data-id="${pid}"><span class="ic">${p.icon}</span>${esc(p.name)}${win ? ' 🏆' : ''}</button>`;
+      html += `<button class="chip ${win ? 'selected' : ''}" data-action="retro-toggle-winner" data-id="${pid}"><span class="ic">${av(p)}</span>${esc(p.name)}${win ? ' 🏆' : ''}</button>`;
     });
     html += `</div>`;
   }else if(s.selectedPlayerIds.length){
@@ -1360,7 +1507,7 @@ function renderRetroModal(){
       const p = findPlayer(pid);
       if(!p) return;
       html += `<div class="retro-player-row">
-        <span class="ic">${p.icon}</span><span class="name">${esc(p.name)}</span>
+        <span class="ic">${av(p)}</span><span class="name">${esc(p.name)}</span>
         <input type="number" inputmode="numeric" data-action="retro-score-input" data-id="${pid}" value="${s.scores[pid] ?? ''}" placeholder="0">
       </div>`;
     });
@@ -1578,7 +1725,7 @@ async function handleAction(action, el, ev){
       const body = order.map(pid => {
         const p = findPlayer(pid) || {name: m.playerNames?.[pid] || '?', icon: m.playerIcons?.[pid] || ''};
         const win = winnerIds.includes(pid);
-        return `<div class="standing-row ${win ? 'win' : ''}"><span>${win ? '🏆 ' : ''}${p.icon} ${esc(p.name)}</span><span class="score">${fmtNum(totals[pid] || 0)}</span></div>`;
+        return `<div class="standing-row ${win ? 'win' : ''}"><span>${win ? '🏆 ' : ''}${av(p)} ${esc(p.name)}</span><span class="score">${fmtNum(totals[pid] || 0)}</span></div>`;
       }).join('');
       openConfirm('Finalizar partida', body, 'Finalizar', false, async () => {
         await Store.updateMatch(m.id, {status: 'finished', totals, winnerIds, finishedAt: nowISO()});
@@ -1602,7 +1749,7 @@ async function handleAction(action, el, ev){
       const body = m.playerIds.map(pid => {
         const p = findPlayer(pid) || {name: m.playerNames?.[pid] || '?', icon: m.playerIcons?.[pid] || ''};
         const win = winnerIds.includes(pid);
-        return `<div class="standing-row ${win ? 'win' : ''}"><span>${win ? '🏆 ' : ''}${p.icon} ${esc(p.name)}</span></div>`;
+        return `<div class="standing-row ${win ? 'win' : ''}"><span>${win ? '🏆 ' : ''}${av(p)} ${esc(p.name)}</span></div>`;
       }).join('');
       openConfirm('Finalizar partida', body, 'Finalizar', false, async () => {
         await Store.updateMatch(m.id, {status: 'finished', totals: {}, winnerIds, finishedAt: nowISO()});
@@ -1631,11 +1778,25 @@ async function handleAction(action, el, ev){
       break;
     case 'results-view-registro':
       resultScreenMatchId = null;
+      registroTab = 'juegos';
       registroSelectedGameId = el.dataset.gid;
       currentView = 'registro';
       render();
       break;
 
+    case 'registro-tab':
+      registroTab = el.dataset.tab;
+      registroSelectedGameId = null; registroSelectedPlayerId = null;
+      render();
+      break;
+    case 'open-player-detail':
+      registroSelectedPlayerId = el.dataset.id;
+      render(); window.scrollTo(0, 0);
+      break;
+    case 'back-to-players':
+      registroSelectedPlayerId = null;
+      render();
+      break;
     case 'open-game-detail':
       registroSelectedGameId = el.dataset.id;
       historyExpanded = false;
@@ -1696,6 +1857,10 @@ async function handleAction(action, el, ev){
 
     case 'entity-pick-icon':
       modalState.icon = el.dataset.e;
+      renderEntityModal();
+      break;
+    case 'entity-photo-remove':
+      modalState.photo = null;
       renderEntityModal();
       break;
     case 'entity-winmode':
