@@ -244,8 +244,27 @@ table.score-table tr.total td{border-top:2px solid var(--text); border-bottom:no
 }
 
 .game-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px;}
-.game-card{cursor:pointer; text-align:left;}
-.game-card .ic{font-size:30px; display:block; margin-bottom:6px;}
+.game-card{cursor:pointer; text-align:center;}
+.gic{width:52px; height:52px; border-radius:16px; display:flex; align-items:center; justify-content:center; font-size:28px; margin:0 auto 6px; overflow:hidden;}
+.gic.round{border-radius:50%; background:var(--surface-2);}
+.gic .av{width:100%; height:100%; border-radius:50%; font-size:inherit; vertical-align:baseline;}
+.pick-grid{display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:6px;}
+.tile{position:relative; display:flex; flex-direction:column; align-items:center; border:1.5px solid var(--border); border-radius:16px; padding:12px 8px 9px; background:var(--surface); cursor:pointer; font:inherit; color:inherit; text-align:center;}
+.tile .n{font-size:14px; font-weight:700; line-height:1.2;} .tile .s{font-size:11.5px; color:var(--text-muted); margin-top:2px;}
+.tile.sel{border-color:var(--accent); background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent) inset;}
+.tile.sel::after{content:'✓'; position:absolute; top:6px; right:8px; width:20px; height:20px; border-radius:50%; background:var(--accent); color:#fff; font-size:12px; display:flex; align-items:center; justify-content:center;}
+.tile.new{border-style:dashed; color:var(--text-muted); justify-content:center; gap:4px; font-size:12.5px; font-weight:600; min-height:96px;}
+.tile.new b{font-size:26px; line-height:1; font-weight:400;}
+.tile-edit{position:absolute; top:4px; left:6px; font-size:11px; opacity:.5; padding:3px;}
+.pl-row{display:flex; flex-wrap:wrap; gap:10px;}
+.pl{width:62px; border:none; background:none; padding:0; text-align:center; font:inherit; font-size:12px; font-weight:600; color:inherit; cursor:pointer;}
+.pl .c{position:relative; width:52px; height:52px; border-radius:50%; margin:0 auto 4px; display:flex; align-items:center; justify-content:center; font-size:26px; background:var(--surface-2); border:2.5px solid transparent;}
+.pl .c .av{width:100%; height:100%; border-radius:50%; vertical-align:baseline;}
+.pl.sel .c{border-color:var(--accent); background:var(--accent-soft);}
+.pl .c .num{position:absolute; right:-5px; top:-5px; width:19px; height:19px; border-radius:50%; background:var(--accent); color:#fff; font-size:11px; font-style:normal; font-weight:700; display:flex; align-items:center; justify-content:center;}
+.pl .c.add{background:var(--surface); border:1.5px dashed var(--border); color:var(--text-muted); font-size:22px;}
+.pl-edit{position:absolute; right:-6px; bottom:-4px; font-size:10px; background:#fff; border:1px solid var(--border); border-radius:50%; width:18px; height:18px; display:flex; align-items:center; justify-content:center; opacity:.8;}
+
 .game-card .name{font-weight:700; font-size:15px;}
 .game-card .stat{font-size:12px; color:var(--text-muted); margin-top:4px;}
 .game-card .top{font-size:12px; margin-top:6px; color:var(--gold); font-weight:600;}
@@ -443,6 +462,17 @@ const viewEl = document.getElementById('view');
 const modalRoot = document.getElementById('modal-root');
 const tabsEl = document.getElementById('tabs');
 
+const GAME_COLORS = ['#eaf0d0', '#f6dede', '#e2e8f6', '#f6e9d2', '#ece3f4', '#dff0f2'];
+function gameColor(g){
+  const key = String((g && (g.name || g.gameName)) || '');
+  let h = 0; for(let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return GAME_COLORS[h % GAME_COLORS.length];
+}
+function gameStatLine(g){
+  if(g.winMode === 'time') return '⏱ contra reloj';
+  const n = allMatches.filter(m => m.gameId === g.id && m.status === 'finished').length;
+  return n ? pluralize(n, 'partida', 'partidas') : 'Sin partidas';
+}
 function av(p){
   return p && p.photo ? `<img class="av" src="${p.photo}" alt="">` : (p ? p.icon : '');
 }
@@ -804,15 +834,16 @@ function renderSetup(){
   if(games.length === 0){
     html += `<p class="hint">Aún no tienes ningún juego. Crea el primero.</p>`;
   }
-  html += `<div class="chip-row">`;
+  html += `<div class="pick-grid">`;
   games.forEach(g => {
     const sel = g.id === setupSelectedGameId;
-    html += `<button class="chip ${sel ? 'selected' : ''}" data-action="setup-select-game" data-id="${g.id}">
-      <span class="ic">${g.icon}</span>${esc(g.name)}
-      <span class="edit-pencil" data-action="edit-game" data-id="${g.id}" title="Editar">✏️</span>
+    html += `<button class="tile ${sel ? 'sel' : ''}" data-action="setup-select-game" data-id="${g.id}">
+      <span class="gic" style="background:${gameColor(g)}">${g.icon}</span>
+      <span class="n">${esc(g.name)}</span><span class="s">${gameStatLine(g)}</span>
+      <span class="tile-edit" data-action="edit-game" data-id="${g.id}" title="Editar">✏️</span>
     </button>`;
   });
-  html += `<button class="chip new" data-action="new-game">+ Nuevo juego</button>`;
+  html += `<button class="tile new" data-action="new-game"><b>+</b>Nuevo juego</button>`;
   html += `</div>`;
   if(game && game.winMode === 'time'){
     html += `<p class="hint">Contra reloj: siempre dos jugadores. Gana quien termina antes. Elige a los dos y pulsa Iniciar partida.</p>`;
@@ -836,15 +867,14 @@ function renderSetup(){
   if(players.length === 0){
     html += `<p class="hint">Añade a los jugadores habituales; quedarán guardados para la próxima vez.</p>`;
   }
-  html += `<div class="chip-row">`;
+  html += `<div class="pl-row">`;
   players.forEach(p => {
-    const sel = setupSelectedPlayerIds.includes(p.id);
-    html += `<button class="chip ${sel ? 'selected' : ''}" data-action="setup-toggle-player" data-id="${p.id}">
-      <span class="ic">${av(p)}</span>${esc(p.name)}
-      <span class="edit-pencil" data-action="edit-player" data-id="${p.id}" title="Editar">✏️</span>
+    const idx = setupSelectedPlayerIds.indexOf(p.id);
+    html += `<button class="pl ${idx >= 0 ? 'sel' : ''}" data-action="setup-toggle-player" data-id="${p.id}">
+      <span class="c">${av(p)}${idx >= 0 ? `<i class="num">${idx + 1}</i>` : ''}<span class="pl-edit" data-action="edit-player" data-id="${p.id}" title="Editar">✏️</span></span>${esc(p.name)}
     </button>`;
   });
-  html += `<button class="chip new" data-action="new-player">+ Nuevo jugador</button>`;
+  html += `<button class="pl" data-action="new-player"><span class="c add">+</span>Nuevo</button>`;
   html += `</div>`;
 
   if(setupSelectedPlayerIds.length > 0 && !(game && noScore(game.winMode))){
@@ -1245,7 +1275,7 @@ function renderPlayerGrid(){
     html += `<div class="game-grid">`;
     rows.forEach(({p, st}) => {
       html += `<button class="card game-card" data-action="open-player-detail" data-id="${p.id}">
-        <span class="ic" style="font-size:30px;">${av(p)}</span>
+        <span class="gic round">${av(p)}</span>
         <div class="name">${esc(p.name)}</div>
         <div class="stat">${pluralize(st.played, 'partida', 'partidas')}</div>
         <div class="${st.wins ? 'top' : 'stat'}">${st.played ? `🏆 ${pluralize(st.wins, 'victoria', 'victorias')} · ${st.pct}%` : 'Sin partidas'}</div>
@@ -1364,7 +1394,7 @@ function renderGameGrid(){
         }
       }
       html += `<button class="card game-card" data-action="open-game-detail" data-id="${g.id}">
-        <span class="ic">${g.icon}</span>
+        <span class="gic" style="background:${gameColor(g)}">${g.icon}</span>
         <div class="name">${esc(g.name)}</div>
         <div class="stat">${pluralize(finished.length, 'partida', 'partidas')}</div>
         <div class="${hasChampion ? 'top' : 'stat'}">${topLine}</div>
