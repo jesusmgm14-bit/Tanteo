@@ -174,6 +174,19 @@ button{font-family:inherit;}
 .bt-start{background:#1b1f1c; color:#fff; border-radius:999px; padding:16px 26px; font-weight:800; font-size:20px; border:4px solid #fff; box-shadow:0 3px 10px rgba(0,0,0,.25); cursor:pointer;}
 .bt-pause{background:#fff; color:var(--text); border:2px solid #1b1f1c; border-radius:999px; padding:12px 24px; font-weight:800; font-size:18px; box-shadow:0 3px 8px rgba(0,0,0,.18); cursor:pointer;}
 .bt-mini{display:flex; gap:8px;} .bt-mini button{background:#fff; border:1px solid var(--border); border-radius:999px; padding:6px 12px; font-size:12px; color:var(--text-muted); cursor:pointer;}
+.wheel-wrap{position:relative; margin:10px auto 14px;}
+.wheel-rot{width:100%; height:100%;}
+.wheel-pointer{position:absolute; top:-12px; left:50%; transform:translateX(-50%); font-size:28px; line-height:1; z-index:3; filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));}
+.wheel-hub{position:absolute; left:50%; top:50%; width:46px; height:46px; transform:translate(-50%,-50%); border-radius:50%; background:#fff; border:4px solid #1b1f1c; display:flex; align-items:center; justify-content:center; font-size:18px; z-index:2;}
+.big-pick{display:flex; align-items:center; gap:12px; width:100%; border:1.5px solid var(--border); border-radius:16px; padding:12px; margin-bottom:10px; background:var(--surface); cursor:pointer; text-align:left; font:inherit; color:inherit;}
+.big-pick .n{display:block; font-weight:700; font-size:15px;} .big-pick .s{display:block; font-size:12px; color:var(--text-muted);}
+.res-banner{background:var(--gold-soft); border:1.5px solid var(--gold); border-radius:14px; padding:12px; text-align:center; font-size:20px; font-weight:800; margin-bottom:12px;}
+.res-row{display:flex; align-items:center; gap:10px; padding:9px 10px; border:1.5px solid var(--border); border-radius:12px; margin-bottom:6px; font-size:15px; font-weight:600;}
+.res-row .pos{width:24px; height:24px; border-radius:50%; background:var(--accent); color:#fff; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; flex:none;}
+.mt-card{border:1.5px solid var(--border); border-radius:14px; padding:10px; margin-bottom:9px; background:var(--surface);}
+.mt-card.wait{opacity:.6;} .mt-card .lb{display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px; gap:8px;}
+.vs-row{display:flex; align-items:center; justify-content:space-between; font-weight:700; font-size:15px;} .vs-row i{font-style:normal; color:var(--text-muted); font-size:12px; font-weight:600;}
+.pill-w{background:var(--gold-soft); color:var(--gold); border-radius:999px; padding:3px 10px; font-size:12px; font-weight:700; text-transform:none;}
 .emoji-opt{border:1.5px solid var(--border); background:var(--surface); border-radius:9px; font-size:19px; padding:6px 0; cursor:pointer;}
 .emoji-opt.selected{border-color:var(--accent); background:var(--accent-soft);}
 
@@ -346,6 +359,7 @@ table.leader-table td.num, table.leader-table th.num{text-align:right; font-fami
 </div>
 <nav class="tabs" id="tabs">
   <button class="tab" data-action="set-view" data-view="partida"><span class="ti">🎲</span>Partida</button>
+  <button class="tab" data-action="set-view" data-view="sorteos"><span class="ti">🎡</span>Sorteos</button>
   <button class="tab" data-action="set-view" data-view="registro"><span class="ti">🏆</span>Registro</button>
 </nav>
 <div id="modal-root" class="modal-root" hidden></div>
@@ -432,6 +446,13 @@ let liveMatch = null;      // partida abierta ahora en pantalla
 let liveMatches = [];      // todas las partidas en curso (abiertas o en pausa)
 let activeMatchId = null;  // null = pantalla de inicio
 let liveInitDone = false;
+let tournaments = [];
+let sorteoScreen = 'home';      // home | juegos | orden | torneo
+let sorteoGameOff = [];         // juegos excluidos de la ruleta
+let sorteoGameResult = null;
+let orderSel = [], orderPicked = [], orderManual = false;
+let wheelRot = 0, spinning = false, pendingRender = false;
+let tournSel = [], tournThird = false, activeTournamentId = null, tournDrawing = null;
 let currentView = 'partida';
 let wakeLock = null;
 
@@ -502,17 +523,21 @@ function createLocalStore(){
     try{
       const raw = localStorage.getItem(KEY);
       const data = raw ? JSON.parse(raw) : {};
-      return {games: data.games || [], players: data.players || [], matches: data.matches || []};
-    }catch(e){ return {games: [], players: [], matches: []}; }
+      return {games: data.games || [], players: data.players || [], matches: data.matches || [], tournaments: data.tournaments || []};
+    }catch(e){ return {games: [], players: [], matches: [], tournaments: []}; }
   }
   function writeState(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
 
   let state = readState();
-  const listeners = {games: new Set(), players: new Set(), matches: new Set()};
+  const listeners = {games: new Set(), players: new Set(), matches: new Set(), tournaments: new Set()};
   function emit(key){ listeners[key].forEach(cb => cb(state[key].slice())); }
   function genId(){ return 'id' + Math.random().toString(36).slice(2, 10); }
 
   return {
+    onTournaments(cb){ listeners.tournaments.add(cb); cb(state.tournaments.slice()); return () => listeners.tournaments.delete(cb); },
+    async addTournament(data){ const id = genId(); state.tournaments.push({id, ...data}); emit('tournaments'); writeState(); return id; },
+    async updateTournament(id, data){ const t = state.tournaments.find(x => x.id === id); if(t) Object.assign(t, data); emit('tournaments'); writeState(); },
+    async deleteTournament(id){ state.tournaments = state.tournaments.filter(x => x.id !== id); emit('tournaments'); writeState(); },
     onGames(cb){ listeners.games.add(cb); cb(state.games.slice()); return () => listeners.games.delete(cb); },
     onPlayers(cb){ listeners.players.add(cb); cb(state.players.slice()); return () => listeners.players.delete(cb); },
     onMatches(cb){ listeners.matches.add(cb); cb(state.matches.slice()); return () => listeners.matches.delete(cb); },
@@ -533,7 +558,13 @@ function createDbStore(db){
   const playersCol = db.collection('players');
   const matchesCol = db.collection('matches');
   function toArr(snap){ return snap.docs.map(d => ({id:d.id, ...d.data()})); }
+  let tmem = [];
+  const tl = new Set();
   return {
+    onTournaments(cb){ tl.add(cb); cb(tmem.slice()); return () => tl.delete(cb); },
+    async addTournament(data){ const id = 'id' + Math.random().toString(36).slice(2, 10); tmem.push({id, ...data}); tl.forEach(cb => cb(tmem.slice())); return id; },
+    async updateTournament(id, data){ const t = tmem.find(x => x.id === id); if(t) Object.assign(t, data); tl.forEach(cb => cb(tmem.slice())); },
+    async deleteTournament(id){ tmem = tmem.filter(x => x.id !== id); tl.forEach(cb => cb(tmem.slice())); },
     onGames(cb){ return gamesCol.onSnapshot(snap => cb(toArr(snap)), () => {}); },
     onPlayers(cb){ return playersCol.onSnapshot(snap => cb(toArr(snap)), () => {}); },
     onMatches(cb){ return matchesCol.orderBy('createdAt', 'desc').limit(500).onSnapshot(snap => cb(toArr(snap)), () => {}); },
@@ -555,14 +586,14 @@ function createDbStore(db){
 function createBlobsStore(){
   const ENDPOINT = '/.netlify/functions/state';
   const POLL_MS = 4000;
-  let state = {games: [], players: [], matches: []};
+  let state = {games: [], players: [], matches: [], tournaments: []};
   let ready = false; // true una vez sabemos de verdad qué hay en la nube (tras el primer load())
-  const listeners = {games: new Set(), players: new Set(), matches: new Set()};
+  const listeners = {games: new Set(), players: new Set(), matches: new Set(), tournaments: new Set()};
   let saving = Promise.resolve();
   let pendingWrites = 0;
 
   function emit(key){ listeners[key].forEach(cb => cb(state[key].slice())); }
-  function emitAll(){ emit('games'); emit('players'); emit('matches'); }
+  function emitAll(){ emit('games'); emit('players'); emit('matches'); emit('tournaments'); }
   function genId(){ return 'id' + Math.random().toString(36).slice(2, 10); }
 
   async function load(){
@@ -574,7 +605,7 @@ function createBlobsStore(){
     if(!res.ok) throw new Error('load failed: ' + res.status);
     const data = await res.json();
     if(pendingWrites > 0) return;
-    state = {games: data.games || [], players: data.players || [], matches: data.matches || []};
+    state = {games: data.games || [], players: data.players || [], matches: data.matches || [], tournaments: data.tournaments || []};
     ready = true;
     emitAll();
   }
@@ -597,6 +628,10 @@ function createBlobsStore(){
   setInterval(() => { load().catch(() => {}); }, POLL_MS);
 
   return {
+    onTournaments(cb){ listeners.tournaments.add(cb); if(ready) cb(state.tournaments.slice()); return () => listeners.tournaments.delete(cb); },
+    async addTournament(data){ const id = genId(); state.tournaments.push({id, ...data}); emit('tournaments'); await save(); return id; },
+    async updateTournament(id, data){ const t = state.tournaments.find(x => x.id === id); if(t) Object.assign(t, data); emit('tournaments'); await save(); },
+    async deleteTournament(id){ state.tournaments = state.tournaments.filter(x => x.id !== id); emit('tournaments'); await save(); },
     onGames(cb){ listeners.games.add(cb); if(ready) cb(state.games.slice()); return () => listeners.games.delete(cb); },
     onPlayers(cb){ listeners.players.add(cb); if(ready) cb(state.players.slice()); return () => listeners.players.delete(cb); },
     onMatches(cb){ listeners.matches.add(cb); if(ready) cb(state.matches.slice()); return () => listeners.matches.delete(cb); },
@@ -693,6 +728,7 @@ async function init(){
     render();
   });
   Store.onMatches(arr => { allMatches = arr; handleLiveMatchChange(); render(); });
+  Store.onTournaments(arr => { tournaments = arr; render(); });
 }
 
 async function seedDefaultGames(){
@@ -783,12 +819,14 @@ function playSaveSound(){
 /* ---------- Render root ---------- */
 
 function render(){
+  if(spinning){ pendingRender = true; return; }
   // Mientras se puntúa una partida la barra inferior se oculta: más sitio y sin toques accidentales (se sale con ⏸ Pausa).
   const scoring = currentView === 'partida' && !!liveMatch && !resultScreenMatchId;
   tabsEl.hidden = scoring;
   document.querySelector('.app').style.paddingBottom = scoring ? '' : 'calc(84px + env(safe-area-inset-bottom))';
   Array.from(tabsEl.children).forEach(btn => btn.classList.toggle('active', btn.dataset.view === currentView));
   if(currentView === 'partida') renderPartida();
+  else if(currentView === 'sorteos') renderSorteos();
   else renderRegistro();
 }
 
@@ -821,7 +859,7 @@ function renderSetup(){
       const n = m.playerIds.length;
       const e = (m.entries || []).length;
       const names = m.playerIds.map(pid => (findPlayer(pid) || {name: m.playerNames?.[pid] || '?'}).name).join(', ');
-      const prog = m.winMode === 'time' ? 'cronómetro' : m.winMode === 'finish' ? 'sin puntuación' : (e ? `ronda ${Math.floor((e - 1) / n) + 1}` : 'sin empezar');
+      const prog = m.winMode === 'time' ? (m.tournamentLabel ? 'Torneo · ' + m.tournamentLabel : 'cronómetro') : m.winMode === 'finish' ? 'sin puntuación' : (e ? `ronda ${Math.floor((e - 1) / n) + 1}` : 'sin empezar');
       html += `<button class="chip" style="width:100%; justify-content:flex-start; margin-bottom:8px;" data-action="resume-match" data-id="${m.id}">
         <span class="ic">${m.gameIcon}</span><span style="text-align:left;"><strong>${esc(m.gameName)}</strong> · ${esc(prog)}<br><span class="muted" style="font-size:12px;">${esc(names)} · ${esc(fmtDate(m.date))}</span></span>
       </button>`;
@@ -1180,6 +1218,7 @@ function renderResultsScreen(){
     <h2>Partida finalizada</h2>
     <p class="muted">${m.gameIcon} ${esc(m.gameName)} · ${fmtDate(m.date)}</p>
     <div class="modal-actions" style="margin-top:14px;">
+      ${m.tournamentId ? `<button class="btn gold" data-action="results-to-tournament" data-id="${m.tournamentId}">Volver al torneo</button>` : ''}
       <button class="btn" data-action="results-new-match">Nueva partida</button>
       <button class="btn primary" data-action="results-view-registro" data-gid="${m.gameId}">Ver registro</button>
     </div>`;
@@ -1192,6 +1231,228 @@ function renderResultsScreen(){
     </div>`;
   });
   html += `</div>`;
+  viewEl.innerHTML = html;
+}
+
+/* ---------- Sorteos (ruletas) ---------- */
+
+const WHEEL_COLORS = ['#f6dede', '#e2e8f6', '#f6e9d2', '#e3ede7', '#ece3f4', '#dff0f2'];
+function plLabel(id){ const p = findPlayer(id); return p ? p.icon + ' ' + p.name : '?'; }
+function plHtml(id){ const p = findPlayer(id); return p ? `${av(p)} ${esc(p.name)}` : '?'; }
+function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+function wheelSvg(labels, size){
+  const n = labels.length, r = size / 2, R = r - 6;
+  let sv = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${r}" cy="${r}" r="${r - 1}" fill="#1b1f1c"/>`;
+  const fs = n > 6 ? 12 : 14;
+  const lab = t => esc(t.length > 13 ? t.slice(0, 12) + '…' : t);
+  if(n === 1){
+    sv += `<circle cx="${r}" cy="${r}" r="${R}" fill="${WHEEL_COLORS[0]}"/><text x="${r}" y="${r - R * 0.55}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="#1b1f1c">${lab(labels[0])}</text>`;
+  }else{
+    for(let i = 0; i < n; i++){
+      const a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2, am = (a0 + a1) / 2;
+      const x0 = r + R * Math.cos(a0), y0 = r + R * Math.sin(a0), x1 = r + R * Math.cos(a1), y1 = r + R * Math.sin(a1);
+      const col = WHEEL_COLORS[(i === n - 1 && i % 6 === 0) ? 2 : i % 6];
+      const tx = r + R * 0.64 * Math.cos(am), ty = r + R * 0.64 * Math.sin(am);
+      sv += `<path d="M${r},${r} L${x0},${y0} A${R},${R} 0 ${n === 2 ? 1 : 0} 1 ${x1},${y1} Z" fill="${col}" stroke="#fff" stroke-width="2"/>
+        <text x="${tx}" y="${ty}" font-size="${fs}" font-weight="700" text-anchor="middle" dominant-baseline="middle" transform="rotate(${am * 180 / Math.PI + 90},${tx},${ty})" fill="#1b1f1c">${lab(labels[i])}</text>`;
+    }
+  }
+  sv += `</svg>`;
+  return `<div class="wheel-wrap" style="width:${size}px;height:${size}px"><div class="wheel-pointer">▼</div><div id="wheel-rot" class="wheel-rot" style="transform:rotate(${wheelRot}deg)">${sv}</div><div class="wheel-hub">🎡</div></div>`;
+}
+
+function spinOnce(n){
+  return new Promise(resolve => {
+    const k = Math.floor(Math.random() * n), seg = 360 / n, jitter = (Math.random() - 0.5) * seg * 0.7;
+    const target = -(k + 0.5) * seg + jitter;
+    const delta = (((target - (wheelRot % 360)) % 360) + 360) % 360;
+    wheelRot += 360 * 5 + delta;
+    const el = document.getElementById('wheel-rot');
+    if(el){ el.style.transition = 'transform 4s cubic-bezier(.12,.6,.12,1)'; el.style.transform = `rotate(${wheelRot}deg)`; }
+    setTimeout(() => { if(el) el.style.transition = 'none'; playSaveSound(); resolve(k); }, el ? 4100 : 0);
+  });
+}
+async function runSpin(n, onDone){
+  if(spinning || n < 1) return;
+  spinning = true;
+  document.querySelectorAll('[data-spin]').forEach(b => b.disabled = true);
+  const k = await spinOnce(n);
+  spinning = false; pendingRender = false;
+  onDone(k);
+  render();
+}
+
+function sorteoBack(title){
+  return `<div class="back-row"><button class="btn ghost" data-action="sorteo-back">◂</button><h2 style="flex:1;">${title}</h2></div>`;
+}
+
+function renderSorteos(){
+  if(sorteoScreen === 'juegos') return renderSorteoJuegos();
+  if(sorteoScreen === 'orden') return renderSorteoOrden();
+  if(sorteoScreen === 'torneo') return renderSorteoTorneo();
+  viewEl.innerHTML = `<div class="hint" style="margin:0 0 12px;">Que decida la suerte 🎡</div>
+    <button class="big-pick" data-action="sorteo-go" data-s="juegos"><span class="gic" style="background:#f6e9d2;margin:0;">🎲</span><span><span class="n">¿A qué jugamos?</span><span class="s">Ruleta con tus juegos</span></span></button>
+    <button class="big-pick" data-action="sorteo-go" data-s="orden"><span class="gic" style="background:#e2e8f6;margin:0;">🔀</span><span><span class="n">Orden de jugadores</span><span class="s">Quién empieza y el orden de turno</span></span></button>
+    <button class="big-pick" data-action="sorteo-go" data-s="torneo"><span class="gic" style="background:#dff0f2;margin:0;">🧠</span><span><span class="n">Torneo Batalla de genios</span><span class="s">Semifinales (4) o triangular (3)</span></span></button>`;
+}
+
+function renderSorteoJuegos(){
+  const pool = games.filter(g => !sorteoGameOff.includes(g.id));
+  const res = sorteoGameResult ? findGame(sorteoGameResult) : null;
+  let html = sorteoBack('¿A qué jugamos?');
+  html += pool.length ? wheelSvg(pool.map(g => g.icon + ' ' + g.name), 250) : `<p class="hint">Marca al menos un juego.</p>`;
+  if(res) html += `<div class="res-banner">${res.icon} ¡${esc(res.name)}!</div>`;
+  html += `<button class="btn primary block" style="margin-bottom:8px;" data-spin data-action="sorteo-spin-game" ${pool.length < 2 ? 'disabled' : ''}>🎡 ${res ? 'Girar otra vez' : 'Girar'}</button>`;
+  if(res) html += `<button class="btn block" style="margin-bottom:12px;" data-action="sorteo-play-game" data-id="${res.id}">Jugar a ${esc(res.name)} ▸</button>`;
+  html += `<div class="card section"><div class="section-title">Entran en la ruleta</div><div class="chip-row">`;
+  games.forEach(g => {
+    html += `<button class="chip ${sorteoGameOff.includes(g.id) ? '' : 'selected'}" data-action="sorteo-toggle-game" data-id="${g.id}"><span class="ic">${g.icon}</span>${esc(g.name)}</button>`;
+  });
+  html += `</div></div>`;
+  viewEl.innerHTML = html;
+}
+
+function renderSorteoOrden(){
+  const rem = orderSel.filter(id => !orderPicked.includes(id));
+  const started = orderPicked.length > 0;
+  let html = sorteoBack('Orden de jugadores');
+  if(!started){
+    html += `<div class="card section"><div class="section-title">¿Quién juega?</div><div class="chip-row">`;
+    players.forEach(p => { html += `<button class="chip ${orderSel.includes(p.id) ? 'selected' : ''}" data-action="sorteo-toggle-order" data-id="${p.id}"><span class="ic">${av(p)}</span>${esc(p.name)}</button>`; });
+    html += `</div></div>`;
+  }
+  if(rem.length >= 1 && !(started && orderManual)) html += wheelSvg(rem.map(plLabel), 230);
+  if(!started && orderSel.length < 2) html += `<p class="hint">Marca al menos dos jugadores.</p>`;
+  if(started){
+    html += `<div class="card section"><div class="section-title">Orden</div>`;
+    orderPicked.forEach((id, i) => { html += `<div class="res-row"><span class="pos">${i + 1}</span>${plHtml(id)}</div>`; });
+    rem.forEach((id, i) => { html += `<div class="res-row" style="opacity:.4"><span class="pos" style="background:#ccc">${orderPicked.length + i + 1}</span>—</div>`; });
+    html += `</div>`;
+  }
+  if(rem.length >= 1 && !orderManual){
+    html += `<button class="btn primary block" style="margin-bottom:8px;" data-spin data-action="sorteo-spin-order" ${orderSel.length < 2 ? 'disabled' : ''}>🎡 ${started ? 'Seguir sorteando' : 'Girar'}</button>`;
+  }
+  if(started && rem.length >= 1){
+    if(orderManual){
+      html += `<div class="hint" style="margin-bottom:6px;">Toca en el orden que quieras (el siguiente puesto):</div><div class="chip-row" style="margin-bottom:10px;">`;
+      rem.forEach(id => { const p = findPlayer(id); html += `<button class="chip" data-action="sorteo-pick-order" data-id="${id}"><span class="ic">${av(p)}</span>${esc(p.name)}</button>`; });
+      html += `</div>`;
+    }
+    html += `<button class="btn block" style="margin-bottom:8px;" data-action="sorteo-order-mode">${orderManual ? '🎡 Volver a sortear' : '✋ Elegir yo el resto'}</button>`;
+  }
+  if(started && rem.length === 0) html += `<button class="btn primary block" style="margin-bottom:8px;" data-action="sorteo-use-order">Usar en la partida ▸</button>`;
+  if(started) html += `<button class="btn ghost block" data-action="sorteo-order-reset">↺ Empezar de nuevo</button>`;
+  viewEl.innerHTML = html;
+}
+
+/* --- Torneo --- */
+function tournamentPlan(t){
+  const rec = key => allMatches.find(m => m.tournamentId === t.id && m.tournamentKey === key) || null;
+  const outcome = m => (m && m.status === 'finished' && (m.winnerIds || [])[0]) ? {w: m.winnerIds[0], l: m.playerIds.find(x => x !== m.winnerIds[0])} : null;
+  const mk = (key, label, a, b) => { const m = rec(key), r = outcome(m); return {key, label, a, b, m, r, state: r ? 'done' : m ? 'live' : (a && b ? 'ready' : 'wait')}; };
+  if(t.mode === 'triangular') return t.pairs.map((pr, i) => mk('M' + (i + 1), 'Partido ' + (i + 1), pr[0], pr[1]));
+  const s1 = mk('S1', 'Semifinal 1', t.pairs[0][0], t.pairs[0][1]);
+  const s2 = mk('S2', 'Semifinal 2', t.pairs[1][0], t.pairs[1][1]);
+  const out = [s1, s2, mk('F', 'Final', s1.r && s1.r.w, s2.r && s2.r.w)];
+  if(t.third) out.push(mk('T', 'Tercer puesto', s1.r && s1.r.l, s2.r && s2.r.l));
+  return out;
+}
+function tournamentStandings(t, plan){
+  const st = {}; t.playerIds.forEach(id => st[id] = {id, w: 0, l: 0, wt: 0});
+  plan.forEach(row => { if(row.r){ st[row.r.w].w++; st[row.r.l].l++; const tv = timeOf(row.m, row.r.w); if(tv != null) st[row.r.w].wt += tv; } });
+  return Object.values(st).sort((a, b) => b.w - a.w || a.wt - b.wt);
+}
+function tournamentChampion(t, plan){
+  if(!plan.every(r => r.state === 'done')) return null;
+  if(t.mode === 'triangular') return tournamentStandings(t, plan)[0].id;
+  return plan.find(r => r.key === 'F').r.w;
+}
+
+function paintDraw(){
+  if(currentView !== 'sorteos' || !tournDrawing) return;
+  const d = tournDrawing;
+  let html = sorteoBack('Sorteando…');
+  if(d.rem.length > 1) html += wheelSvg(d.rem, 250);
+  html += `<div class="card section"><div class="section-title">${d.title}</div>`;
+  d.picked.forEach((l, i) => { html += `<div class="res-row"><span class="pos">${i + 1}</span>${esc(l)}</div>`; });
+  html += `</div>`;
+  viewEl.innerHTML = html;
+}
+
+async function drawTournament(){
+  if(spinning) return;
+  const ids = tournSel.slice();
+  if(ids.length < 3 || ids.length > 4) return;
+  let items;
+  if(ids.length === 4) items = ids.map(id => ({label: plLabel(id), v: id}));
+  else items = [[0, 1], [0, 2], [1, 2]].map(([i, j]) => ({label: plLabel(ids[i]) + ' vs ' + plLabel(ids[j]), v: [ids[i], ids[j]]}));
+  spinning = true;
+  const rem = items.slice(), picked = [];
+  tournDrawing = {title: ids.length === 4 ? 'Cuadro (parejas de semifinal por orden)' : 'Orden de los partidos', rem: [], picked: []};
+  while(rem.length > 1){
+    tournDrawing.rem = rem.map(x => x.label);
+    wheelRot = 0;
+    paintDraw(); await sleep(350);
+    const k = await spinOnce(rem.length);
+    picked.push(rem.splice(k, 1)[0]);
+    tournDrawing.picked = picked.map(x => x.label);
+    tournDrawing.rem = rem.map(x => x.label);
+    paintDraw(); await sleep(900);
+  }
+  picked.push(rem[0]);
+  const t = ids.length === 4
+    ? {mode: 'semis', playerIds: ids, pairs: [[picked[0].v, picked[1].v], [picked[2].v, picked[3].v]], third: tournThird, createdAt: nowISO()}
+    : {mode: 'triangular', playerIds: ids, pairs: picked.map(x => x.v), third: false, createdAt: nowISO()};
+  tournDrawing = null; spinning = false; pendingRender = false;
+  activeTournamentId = await Store.addTournament(t);
+  tournSel = [];
+  render();
+}
+
+function renderSorteoTorneo(){
+  const t = activeTournamentId ? tournaments.find(x => x.id === activeTournamentId) : null;
+  if(!t){
+    let html = sorteoBack('Torneo Batalla de genios');
+    const hasGame = games.some(g => g.winMode === 'time');
+    if(!hasGame) html += `<p class="hint" style="color:var(--danger);">Primero crea el juego Batalla de genios (modo contra reloj) desde Partida → + Nuevo juego.</p>`;
+    html += `<div class="card section"><div class="section-title">Nuevo torneo · elige 3 o 4 jugadores</div><div class="chip-row">`;
+    players.forEach(p => { html += `<button class="chip ${tournSel.includes(p.id) ? 'selected' : ''}" data-action="sorteo-toggle-tourn" data-id="${p.id}"><span class="ic">${av(p)}</span>${esc(p.name)}</button>`; });
+    html += `</div>`;
+    html += tournSel.length === 3 ? `<p class="hint">Triangular: se sortea el orden de los tres partidos (todos contra todos).</p>`
+      : tournSel.length === 4 ? `<p class="hint">Semifinales: se sortean las parejas, después final.</p><label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:8px;"><input type="checkbox" id="tourn-third" ${tournThird ? 'checked' : ''}> Jugar también el tercer puesto</label>`
+      : `<p class="hint">Marca 3 jugadores (triangular) o 4 (semifinales).</p>`;
+    html += `</div><button class="btn primary block" style="margin-bottom:14px;" data-action="sorteo-draw-tourn" ${(tournSel.length < 3 || tournSel.length > 4 || !hasGame) ? 'disabled' : ''}>🎡 Sortear</button>`;
+    if(tournaments.length){
+      html += `<div class="card section"><div class="section-title">Torneos</div>`;
+      tournaments.slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).forEach(tt => {
+        const plan = tournamentPlan(tt), champ = tournamentChampion(tt, plan), done = plan.filter(r => r.state === 'done').length;
+        html += `<button class="res-row" style="width:100%;background:none;cursor:pointer;" data-action="torn-open" data-id="${tt.id}"><span>${tt.mode === 'triangular' ? 'Triangular' : 'Semifinales'} · ${fmtDate(tt.createdAt)}</span><span style="margin-left:auto;font-size:13px;">${champ ? '🏆 ' + plHtml(champ) : done + '/' + plan.length + ' jugados'}</span></button>`;
+      });
+      html += `</div>`;
+    }
+    viewEl.innerHTML = html;
+    const cb = document.getElementById('tourn-third');
+    if(cb) cb.addEventListener('change', e => { tournThird = e.target.checked; });
+    return;
+  }
+  const plan = tournamentPlan(t), champ = tournamentChampion(t, plan);
+  let html = `<div class="back-row"><button class="btn ghost" data-action="torn-back">◂</button><h2 style="flex:1;">${t.mode === 'triangular' ? 'Triangular' : 'Semifinales'}</h2><button class="btn ghost" data-action="torn-delete" title="Borrar torneo">🗑️</button></div>`;
+  if(champ) html += `<div class="res-banner">🏆 Campeón: ${plHtml(champ)}</div>`;
+  plan.forEach(row => {
+    const side = (id, ph) => id ? `<span class="pl-inline">${plHtml(id)}</span>` : `<span class="muted">${ph}</span>`;
+    let right = '';
+    if(row.state === 'done') right = `<span class="pill-w">🏆 ${esc((findPlayer(row.r.w) || {name: '?'}).name)} · ${fmtTime(timeOf(row.m, row.r.w) || 0)}</span>`;
+    else if(row.state === 'live') right = `<button class="btn small gold" data-action="torn-continue" data-id="${row.m.id}">▶ Continuar</button>`;
+    else if(row.state === 'ready') right = `<button class="btn small primary" data-action="torn-play" data-key="${row.key}">▶ Jugar</button>`;
+    html += `<div class="mt-card ${row.state === 'wait' ? 'wait' : ''}"><div class="lb"><span>${row.label}</span>${right}</div>
+      <div class="vs-row">${side(row.a, row.key === 'F' ? 'Ganador S' + 'emi 1' : 'Perdedor S1')}<i>vs</i>${side(row.b, row.key === 'F' ? 'Ganador Semi 2' : 'Perdedor S2')}</div></div>`;
+  });
+  if(t.mode === 'triangular'){
+    html += `<div class="card section"><div class="section-title">Clasificación</div><table class="leader-table"><thead><tr><th>Jugador</th><th class="num">V</th><th class="num">D</th><th class="num">T. victorias</th></tr></thead><tbody>`;
+    tournamentStandings(t, plan).forEach(r => { html += `<tr><td>${plHtml(r.id)}</td><td class="num tabular">${r.w}</td><td class="num tabular">${r.l}</td><td class="num tabular">${r.wt ? fmtTime(r.wt) : '–'}</td></tr>`; });
+    html += `</tbody></table><p class="hint">Si hay empate a victorias, gana quien suma menos tiempo en sus victorias.</p></div>`;
+  }
   viewEl.innerHTML = html;
 }
 
@@ -1554,7 +1815,7 @@ function renderGameDetail(gameId){
           ? `<span class="${isWin ? 'win' : ''}">${isWin ? '🏆 ' : ''}${esc(name)}${plTag}</span>`
           : `<span class="${isWin ? 'win' : ''}">${esc(name)} ${fmtNum((m.totals || {})[pid] || 0)}${plTag}</span>`;
       }).join(', ');
-      const tag = isFinishMode ? (m.retro ? 'Añadida a posteriori' : (m.winMode === 'time' ? 'Contra reloj' : 'Sin puntuación')) : (m.retro ? 'Añadida a posteriori' : `${Math.ceil((m.entries || []).length / m.playerIds.length)} rondas`);
+      const tag = isFinishMode ? (m.retro ? 'Añadida a posteriori' : (m.winMode === 'time' ? (m.tournamentLabel ? 'Torneo · ' + m.tournamentLabel : 'Contra reloj') : 'Sin puntuación')) : (m.retro ? 'Añadida a posteriori' : `${Math.ceil((m.entries || []).length / m.playerIds.length)} rondas`);
       html += `<div class="history-item">
         <div class="top-row">
           <span>${fmtDate(m.date)}</span>
@@ -2153,6 +2414,111 @@ async function handleAction(action, el, ev){
       playSaveSound();
       renderScoring();
       await Store.updateMatch(m.id, {entries, plenos});
+      break;
+    }
+    case 'sorteo-go':
+      sorteoScreen = el.dataset.s; render(); window.scrollTo(0, 0);
+      break;
+    case 'sorteo-back':
+      if(spinning) break;
+      sorteoScreen = 'home'; render();
+      break;
+    case 'sorteo-toggle-game': {
+      const id = el.dataset.id, i = sorteoGameOff.indexOf(id);
+      if(i >= 0) sorteoGameOff.splice(i, 1); else sorteoGameOff.push(id);
+      sorteoGameResult = null; wheelRot = 0; render();
+      break;
+    }
+    case 'sorteo-spin-game': {
+      const pool = games.filter(g => !sorteoGameOff.includes(g.id));
+      await runSpin(pool.length, k => { sorteoGameResult = pool[k].id; });
+      break;
+    }
+    case 'sorteo-play-game': {
+      setupSelectedGameId = el.dataset.id; setupWinModeOverride = null;
+      const sg = findGame(setupSelectedGameId);
+      setupTargetScore = (sg && sg.targetScore != null) ? String(sg.targetScore) : '';
+      currentView = 'partida'; render(); window.scrollTo(0, 0);
+      break;
+    }
+    case 'sorteo-toggle-order': {
+      const id = el.dataset.id, i = orderSel.indexOf(id);
+      if(i >= 0) orderSel.splice(i, 1); else orderSel.push(id);
+      wheelRot = 0; render();
+      break;
+    }
+    case 'sorteo-spin-order': {
+      const rem = orderSel.filter(id => !orderPicked.includes(id));
+      await runSpin(rem.length, k => {
+        orderPicked.push(rem[k]);
+        const left = orderSel.filter(id => !orderPicked.includes(id));
+        if(left.length === 1) orderPicked.push(left[0]);
+        wheelRot = 0;
+      });
+      break;
+    }
+    case 'sorteo-order-mode':
+      orderManual = !orderManual; wheelRot = 0; render();
+      break;
+    case 'sorteo-pick-order': {
+      orderPicked.push(el.dataset.id);
+      const left = orderSel.filter(id => !orderPicked.includes(id));
+      if(left.length === 1) orderPicked.push(left[0]);
+      render();
+      break;
+    }
+    case 'sorteo-order-reset':
+      orderPicked = []; orderManual = false; wheelRot = 0; render();
+      break;
+    case 'sorteo-use-order': {
+      const g = findGame(setupSelectedGameId);
+      setupSelectedPlayerIds = orderPicked.slice(0, g && g.winMode === 'time' ? 2 : orderPicked.length);
+      currentView = 'partida'; render(); window.scrollTo(0, 0);
+      break;
+    }
+    case 'sorteo-toggle-tourn': {
+      const id = el.dataset.id, i = tournSel.indexOf(id);
+      if(i >= 0) tournSel.splice(i, 1); else if(tournSel.length < 4) tournSel.push(id);
+      render();
+      break;
+    }
+    case 'sorteo-draw-tourn':
+      await drawTournament();
+      break;
+    case 'torn-open':
+      activeTournamentId = el.dataset.id; render();
+      break;
+    case 'torn-back':
+      activeTournamentId = null; render();
+      break;
+    case 'results-to-tournament':
+      resultScreenMatchId = null; activeTournamentId = el.dataset.id; sorteoScreen = 'torneo'; currentView = 'sorteos'; render();
+      break;
+    case 'torn-delete':
+      openConfirm('Borrar torneo', '<p class="muted">Se borra el cuadro del torneo. Las partidas ya jugadas se quedan en el historial.</p>', 'Borrar', true, async () => {
+        const id = activeTournamentId; activeTournamentId = null;
+        await Store.deleteTournament(id); closeModal(); render();
+      });
+      break;
+    case 'torn-continue':
+      activeMatchId = el.dataset.id; currentView = 'partida'; handleLiveMatchChange(); render(); window.scrollTo(0, 0);
+      break;
+    case 'torn-play': {
+      const t = tournaments.find(x => x.id === activeTournamentId);
+      const row = t && tournamentPlan(t).find(r => r.key === el.dataset.key);
+      if(!row || row.state !== 'ready') break;
+      const g = games.find(x => x.winMode === 'time' && /batalla/i.test(x.name)) || games.find(x => x.winMode === 'time');
+      if(!g){ alert('Primero crea el juego Batalla de genios (modo contra reloj).'); break; }
+      const ids = [row.a, row.b], playerNames = {}, playerIcons = {};
+      ids.forEach(pid => { const p = findPlayer(pid); if(p){ playerNames[pid] = p.name; playerIcons[pid] = p.icon; } });
+      const newId = await Store.addMatch({
+        gameId: g.id, gameName: g.name, gameIcon: g.icon, playerIds: ids, playerNames, playerIcons,
+        winMode: 'time', targetScore: null, status: 'live', entries: [],
+        timer: {state: 'ready', acc: 0, startedAt: null, first: null},
+        tournamentId: t.id, tournamentKey: row.key, tournamentLabel: row.label,
+        date: todayDate(), createdAt: nowISO(),
+      });
+      activeMatchId = newId; currentView = 'partida'; handleLiveMatchChange(); render(); window.scrollTo(0, 0);
       break;
     }
     case 'bt-start':

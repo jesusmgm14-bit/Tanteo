@@ -1,6 +1,6 @@
 const { getStore } = require('@netlify/blobs');
 
-const EMPTY_STATE = { games: [], players: [], matches: [] };
+const EMPTY_STATE = { games: [], players: [], matches: [], tournaments: [] };
 
 function getBlobsStore() {
   const siteID = process.env.BLOBS_SITE_ID;
@@ -40,6 +40,7 @@ exports.handler = async (event) => {
         games: Array.isArray(body.games) ? body.games : [],
         players: Array.isArray(body.players) ? body.players : [],
         matches: Array.isArray(body.matches) ? body.matches : [],
+        tournaments: Array.isArray(body.tournaments) ? body.tournaments : [],
       };
       await store.setJSON('state', safe);
       return {
