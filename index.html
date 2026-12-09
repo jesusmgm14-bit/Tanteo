@@ -1305,7 +1305,8 @@ function renderSorteoJuegos(){
   if(res) html += `<div class="res-banner">${res.icon} ¡${esc(res.name)}!</div>`;
   html += `<button class="btn primary block" style="margin-bottom:8px;" data-spin data-action="sorteo-spin-game" ${pool.length < 2 ? 'disabled' : ''}>🎡 ${res ? 'Girar otra vez' : 'Girar'}</button>`;
   if(res) html += `<button class="btn block" style="margin-bottom:12px;" data-action="sorteo-play-game" data-id="${res.id}">Jugar a ${esc(res.name)} ▸</button>`;
-  html += `<div class="card section"><div class="section-title">Entran en la ruleta</div><div class="chip-row">`;
+  html += `<div class="card section"><div class="section-title" style="display:flex; justify-content:space-between; align-items:center;"><span>Entran en la ruleta (${pool.length}/${games.length})</span>
+    <span><button class="btn small ghost" data-action="sorteo-games-all">Todos</button> <button class="btn small ghost" data-action="sorteo-games-none">Ninguno</button></span></div><div class="chip-row">`;
   games.forEach(g => {
     html += `<button class="chip ${sorteoGameOff.includes(g.id) ? '' : 'selected'}" data-action="sorteo-toggle-game" data-id="${g.id}"><span class="ic">${g.icon}</span>${esc(g.name)}</button>`;
   });
@@ -1318,7 +1319,8 @@ function renderSorteoOrden(){
   const started = orderPicked.length > 0;
   let html = sorteoBack('Orden de jugadores');
   if(!started){
-    html += `<div class="card section"><div class="section-title">¿Quién juega?</div><div class="chip-row">`;
+    html += `<div class="card section"><div class="section-title" style="display:flex; justify-content:space-between; align-items:center;"><span>¿Quién juega? (${orderSel.length}/${players.length})</span>
+      <span><button class="btn small ghost" data-action="sorteo-order-all">Todos</button> <button class="btn small ghost" data-action="sorteo-order-none">Ninguno</button></span></div><div class="chip-row">`;
     players.forEach(p => { html += `<button class="chip ${orderSel.includes(p.id) ? 'selected' : ''}" data-action="sorteo-toggle-order" data-id="${p.id}"><span class="ic">${av(p)}</span>${esc(p.name)}</button>`; });
     html += `</div></div>`;
   }
@@ -2416,7 +2418,20 @@ async function handleAction(action, el, ev){
       await Store.updateMatch(m.id, {entries, plenos});
       break;
     }
+    case 'sorteo-games-all':
+      sorteoGameOff = []; sorteoGameResult = null; wheelRot = 0; render();
+      break;
+    case 'sorteo-games-none':
+      sorteoGameOff = games.map(g => g.id); sorteoGameResult = null; wheelRot = 0; render();
+      break;
+    case 'sorteo-order-all':
+      orderSel = players.map(pl => pl.id); wheelRot = 0; render();
+      break;
+    case 'sorteo-order-none':
+      orderSel = []; wheelRot = 0; render();
+      break;
     case 'sorteo-go':
+      if(el.dataset.s === 'orden' && !orderSel.length && !orderPicked.length) orderSel = players.map(pl => pl.id);
       sorteoScreen = el.dataset.s; render(); window.scrollTo(0, 0);
       break;
     case 'sorteo-back':
