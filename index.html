@@ -1742,7 +1742,8 @@ function renderPlayerDetail(pid){
 
   // Por juego
   const byGame = {};
-  st.finished.forEach(m => {
+  // Por juego cuentan todas las partidas jugadas (también las de torneo): es el detalle de cada juego.
+  allMatches.filter(m => m.status === 'finished' && (m.playerIds || []).includes(pid)).forEach(m => {
     const g = byGame[m.gameId] || (byGame[m.gameId] = {gid: m.gameId, name: m.gameName, icon: m.gameIcon, played: 0, wins: 0, best: null, winMode: m.winMode});
     g.played++;
     if((m.winnerIds || []).includes(pid)) g.wins++;
@@ -1782,7 +1783,8 @@ function renderPlayerDetail(pid){
 
   // Cara a cara
   const h2h = players.filter(o => o.id !== pid).map(o => {
-    const tog = st.finished.filter(m => (m.playerIds || []).includes(o.id));
+    // Solo partidas de uno contra uno (2 jugadores), también las de torneo.
+    const tog = allMatches.filter(m => m.status === 'finished' && (m.playerIds || []).length === 2 && m.playerIds.includes(pid) && m.playerIds.includes(o.id));
     const a = tog.filter(m => (m.winnerIds || []).includes(pid) && !(m.winnerIds || []).includes(o.id)).length;
     const b = tog.filter(m => (m.winnerIds || []).includes(o.id) && !(m.winnerIds || []).includes(pid)).length;
     return {o, n: tog.length, a, b};
@@ -1790,7 +1792,7 @@ function renderPlayerDetail(pid){
   if(h2h.length){
     html += `<div class="card section"><div class="section-title">Cara a cara</div><table class="leader-table"><thead><tr><th>Rival</th><th class="num">${esc(p.name)} – rival</th><th class="num">Partidas</th></tr></thead><tbody>`;
     h2h.forEach(r => { html += `<tr><td>${av(r.o)} ${esc(r.o.name)}</td><td class="num tabular">${r.a} – ${r.b}</td><td class="num tabular">${r.n}</td></tr>`; });
-    html += `</tbody></table><p class="hint">Victorias de cada uno en las partidas que han jugado juntos.</p></div>`;
+    html += `</tbody></table><p class="hint">Solo cuentan las partidas de uno contra uno (2 jugadores). Victorias de cada uno.</p></div>`;
   }
 
   // Últimas partidas
