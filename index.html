@@ -1519,6 +1519,20 @@ function statMatches(){
   return allMatches.filter(m => m.status === 'finished' && !(m.tournamentId && ids.has(m.tournamentId))).concat(tournamentEntries());
 }
 
+function tournamentResultFor(t, pid){
+  const plan = tournamentPlan(t), champ = tournamentChampion(t, plan);
+  const mine = plan.filter(r => r.m && r.state === 'done' && (r.m.playerIds || []).includes(pid));
+  const w = mine.filter(r => r.r.w === pid).length, l = mine.length - w;
+  let label;
+  if(!champ) label = 'En curso';
+  else if(t.mode === 'triangular'){ const i = tournamentStandings(t, plan).findIndex(x => x.id === pid); label = champ === pid ? '🏆 Campeón' : (i + 1) + 'º de ' + t.playerIds.length; }
+  else{
+    const f = plan.find(r => r.key === 'F');
+    label = champ === pid ? '🏆 Campeón' : (f.a === pid || f.b === pid) ? 'Finalista' : 'Semifinalista';
+  }
+  return {label, w, l};
+}
+
 function tournamentChampion(t, plan){
   if(!plan.every(r => r.state === 'done')) return null;
   if(t.mode === 'triangular') return tournamentStandings(t, plan)[0].id;
@@ -1754,6 +1768,18 @@ function renderPlayerDetail(pid){
   }
   html += `</div>`;
 
+  // Torneos
+  const myT = tournaments.filter(t => (t.playerIds || []).includes(pid)).slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  if(myT.length){
+    const titles = myT.filter(t => tournamentChampion(t, tournamentPlan(t)) === pid).length;
+    html += `<div class="card section"><div class="section-title">🏆 Torneos · ${titles} título${titles === 1 ? '' : 's'} de ${myT.length}</div>`;
+    myT.slice(0, 8).forEach(t => {
+      const r = tournamentResultFor(t, pid);
+      html += `<div class="history-item"><div class="top-row"><span>${fmtDate(t.createdAt)}</span><span class="tag">${t.mode === 'triangular' ? 'Triangular' : 'Semifinales'}</span></div><div class="scores"><span class="${r.label.startsWith('🏆') ? 'win' : ''}">${r.label}</span> · ${r.w} ganada${r.w === 1 ? '' : 's'}, ${r.l} perdida${r.l === 1 ? '' : 's'}</div></div>`;
+    });
+    html += `</div>`;
+  }
+
   // Cara a cara
   const h2h = players.filter(o => o.id !== pid).map(o => {
     const tog = st.finished.filter(m => (m.playerIds || []).includes(o.id));
@@ -1853,7 +1879,7 @@ function renderGameDetail(gameId){
   const finished = allMatches.filter(m => m.gameId === gameId && m.status === 'finished')
     .slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
 
-  const leaderboard = computeLeaderboard(statMatches().filter(m => m.gameId === gameId));
+  const leaderboard = computeLeaderboard(finished);
 
   const recordsByCount = {};
   finished.forEach(m => {
@@ -1915,8 +1941,8 @@ function renderGameDetail(gameId){
   const htmlBeforeHitos = html; html = '';
   if(g.winMode === 'time'){
     const champs = tournamentEntries().filter(e => e.gameId === gameId).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    html += `<div class="card section"><div class="section-title">🏆 Campeonatos</div>`;
-    if(!champs.length) html += `<p class="hint">Aún no hay campeonatos terminados. Se organizan en la pestaña Sorteos → Torneo.</p>`;
+    html += `<div class="card section"><div class="section-title">🏆 Torneos</div>`;
+    if(!champs.length) html += `<p class="hint">Aún no hay torneos terminados. Se organizan en la pestaña Sorteos → Torneo.</p>`;
     else{
       const cs = {};
       champs.forEach(e => e.playerIds.forEach(pid => { const r = cs[pid] || (cs[pid] = {pid, titles: 0, played: 0, e}); r.played++; if((e.winnerIds || [])[0] === pid) r.titles++; }));
@@ -1986,7 +2012,7 @@ function renderGameDetail(gameId){
   html += `<div class="card section">
     <div class="section-title">Clasificación</div>
     ${leaderboard.length === 0 ? '<p class="hint">Aún no hay partidas de este juego.</p>' : leaderboardTableHtml(leaderboard)}
-    ${g.winMode === 'time' && tournaments.length ? '<p class="hint">En los torneos cuenta el campeonato (una victoria para el campeón), no cada partido.</p>' : ''}
+    ${g.winMode === 'time' && tournaments.length ? '<p class="hint">Aquí cuentan todas las partidas, también las de torneo. Fuera de este juego, un torneo cuenta como una victoria para su campeón.</p>' : ''}
   </div>`;
   html += hitosHtml;
 
