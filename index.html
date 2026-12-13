@@ -1493,8 +1493,7 @@ function tournamentStandings(t, plan){
   plan.forEach(row => { if(row.r){ st[row.r.w].w++; st[row.r.l].l++; const tv = timeOf(row.m, row.r.w); if(tv != null) st[row.r.w].wt += tv; } });
   return Object.values(st).sort((a, b) => b.w - a.w || a.wt - b.wt);
 }
-/* Campeonatos: para las estadísticas, un torneo terminado cuenta como UNA partida
-   (la gana el campeón); sus partidas sueltas no cuentan como victorias aparte. */
+/* Torneos: se cuentan aparte (campeón, torneos jugados). Sus partidas suman como cualquier otra. */
 function tournamentEntries(){
   return tournaments.map(t => {
     const plan = tournamentPlan(t), champ = tournamentChampion(t, plan);
@@ -1513,10 +1512,6 @@ function tournamentEntries(){
       playerIds: t.playerIds.slice(), playerNames, playerIcons, winnerIds: [champ], totals: {}, times,
       date: last.slice(0, 10), createdAt: last, finishedAt: last};
   }).filter(Boolean);
-}
-function statMatches(){
-  const ids = new Set(tournaments.map(t => t.id));
-  return allMatches.filter(m => m.status === 'finished' && !(m.tournamentId && ids.has(m.tournamentId))).concat(tournamentEntries());
 }
 
 function tournamentResultFor(t, pid){
@@ -1687,7 +1682,7 @@ function registroTabsHtml(){
 }
 
 function playerStatsFor(pid){
-  const finished = statMatches().filter(m => (m.playerIds || []).includes(pid))
+  const finished = allMatches.filter(m => m.status === 'finished' && (m.playerIds || []).includes(pid))
     .slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
   const wins = finished.filter(m => (m.winnerIds || []).includes(pid)).length;
   let current = 0;
@@ -1828,7 +1823,7 @@ function renderGameGrid(){
     <button class="btn small" data-action="open-retro" data-gid="">+ Añadir partida anterior</button>
   </div>`;
 
-  const globalBoard = computeLeaderboard(statMatches());
+  const globalBoard = computeLeaderboard(allMatches.filter(m => m.status === 'finished'));
   html += `<div class="card section">
     <div class="section-title">Clasificación general</div>
     ${globalBoard.length ? leaderboardTableHtml(globalBoard) : '<p class="hint">Aquí verás las victorias totales de cada jugador en cuanto termines alguna partida.</p>'}
@@ -1840,13 +1835,19 @@ function renderGameGrid(){
     html += `<div class="game-grid">`;
     games.forEach(g => {
       const finished = allMatches.filter(m => m.gameId === g.id && m.status === 'finished');
-      const finishedStat = statMatches().filter(m => m.gameId === g.id);
       let topLine = 'Sin partidas registradas';
       let hasChampion = false;
       if(finished.length){
-        const finishedDesc = finishedStat.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
-        const streak = finishedDesc.length ? computeCurrentStreak(finishedDesc) : null;
-        if(streak){
+        const finishedDesc = finished.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+        const streak = computeCurrentStreak(finishedDesc);
+        // Batalla de genios: si el último torneo es más reciente que la última partida suelta, la tarjeta muestra al ganador del torneo.
+        const lastT = tournamentEntries().filter(e => e.gameId === g.id).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))[0];
+        const lastCasual = finishedDesc.filter(m => !m.tournamentId).map(m => m.finishedAt || m.createdAt || '').sort().pop() || '';
+        if(lastT && (lastT.createdAt || '') >= lastCasual){
+          hasChampion = true;
+          const cp = findPlayer(lastT.winnerIds[0]);
+          topLine = `🏆 ${esc(cp ? cp.name : (lastT.playerNames[lastT.winnerIds[0]] || '?'))} · ganó el último torneo`;
+        }else if(streak){
           hasChampion = true;
           const names = streak.pids.map(pid => {
             const p = findPlayer(pid);
@@ -2014,7 +2015,7 @@ function renderGameDetail(gameId){
   html += `<div class="card section">
     <div class="section-title">Clasificación</div>
     ${leaderboard.length === 0 ? '<p class="hint">Aún no hay partidas de este juego.</p>' : leaderboardTableHtml(leaderboard)}
-    ${g.winMode === 'time' && tournaments.length ? '<p class="hint">Aquí cuentan todas las partidas, también las de torneo. Fuera de este juego, un torneo cuenta como una victoria para su campeón.</p>' : ''}
+    ${g.winMode === 'time' && tournaments.length ? '<p class="hint">Las partidas de torneo suman aquí como cualquier otra. Los torneos se cuentan aparte, en el bloque Torneos.</p>' : ''}
   </div>`;
   html += hitosHtml;
 
