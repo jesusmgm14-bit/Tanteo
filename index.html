@@ -932,6 +932,7 @@ function qwirkleBestTurn(matchList){
 function applyOrderToSetup(order){
   const g = findGame(setupSelectedGameId);
   setupSelectedPlayerIds = order.slice(0, g && g.winMode === 'time' ? 2 : order.length);
+  resultScreenMatchId = null;
   currentView = 'partida'; render(); window.scrollTo(0, 0);
 }
 
@@ -1492,6 +1493,32 @@ function tournamentStandings(t, plan){
   plan.forEach(row => { if(row.r){ st[row.r.w].w++; st[row.r.l].l++; const tv = timeOf(row.m, row.r.w); if(tv != null) st[row.r.w].wt += tv; } });
   return Object.values(st).sort((a, b) => b.w - a.w || a.wt - b.wt);
 }
+/* Campeonatos: para las estadísticas, un torneo terminado cuenta como UNA partida
+   (la gana el campeón); sus partidas sueltas no cuentan como victorias aparte. */
+function tournamentEntries(){
+  return tournaments.map(t => {
+    const plan = tournamentPlan(t), champ = tournamentChampion(t, plan);
+    if(!champ) return null;
+    const real = plan.map(r => r.m).filter(Boolean);
+    if(!real.length) return null;
+    const times = {}, playerNames = {}, playerIcons = {};
+    real.forEach(m => {
+      Object.entries(m.times || {}).forEach(([pid, ms]) => { if(times[pid] == null || Number(ms) < times[pid]) times[pid] = Number(ms); });
+      Object.assign(playerNames, m.playerNames || {}); Object.assign(playerIcons, m.playerIcons || {});
+    });
+    const last = real.map(m => m.finishedAt || m.createdAt || m.date || '').sort().pop() || '';
+    const b = real[0];
+    return {id: 't:' + t.id, status: 'finished', championship: true, tournamentId: t.id, tournamentMode: t.mode,
+      gameId: b.gameId, gameName: b.gameName, gameIcon: b.gameIcon, winMode: 'time',
+      playerIds: t.playerIds.slice(), playerNames, playerIcons, winnerIds: [champ], totals: {}, times,
+      date: last.slice(0, 10), createdAt: last, finishedAt: last};
+  }).filter(Boolean);
+}
+function statMatches(){
+  const ids = new Set(tournaments.map(t => t.id));
+  return allMatches.filter(m => m.status === 'finished' && !(m.tournamentId && ids.has(m.tournamentId))).concat(tournamentEntries());
+}
+
 function tournamentChampion(t, plan){
   if(!plan.every(r => r.state === 'done')) return null;
   if(t.mode === 'triangular') return tournamentStandings(t, plan)[0].id;
@@ -1646,7 +1673,7 @@ function registroTabsHtml(){
 }
 
 function playerStatsFor(pid){
-  const finished = allMatches.filter(m => m.status === 'finished' && (m.playerIds || []).includes(pid))
+  const finished = statMatches().filter(m => (m.playerIds || []).includes(pid))
     .slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
   const wins = finished.filter(m => (m.winnerIds || []).includes(pid)).length;
   let current = 0;
@@ -1694,6 +1721,7 @@ function renderPlayerDetail(pid){
     <div class="record-tile"><div class="lbl">Racha actual</div><div class="val tabular">${st.current}</div></div>
     <div class="record-tile"><div class="lbl">Mejor racha</div><div class="val tabular">${st.best}</div></div>
     ${(qwirkleStats(st.finished)[pid] || {total: 0}).total ? `<div class="record-tile"><div class="lbl">🧩 Qwirkles</div><div class="val tabular">${qwirkleStats(st.finished)[pid].total}</div></div><div class="record-tile"><div class="lbl">🧩 Mejor partida</div><div class="val tabular">${qwirkleStats(st.finished)[pid].best}</div></div>` : ''}
+    ${(() => { const c = st.finished.filter(m => m.championship); if(!c.length) return ''; const w = c.filter(m => (m.winnerIds || [])[0] === pid).length; return `<div class="record-tile"><div class="lbl">🏆 Campeonatos</div><div class="val tabular">${w}<span style="font-size:14px;color:var(--text-muted)"> / ${c.length}</span></div></div>`; })()}
     ${(() => { const b = qwirkleBestTurn(st.finished.filter(m => isQwirkleGame(m.gameName))).byPid[pid]; return b ? `<div class="record-tile"><div class="lbl">🧩 Mayor turno</div><div class="val tabular">${b.val}</div></div>` : ''; })()}
     ${(plenoCounts(st.finished)[pid] || 0) ? `<div class="record-tile"><div class="lbl">🎯 Plenos</div><div class="val tabular">${plenoCounts(st.finished)[pid]}</div></div>` : ''}
   </div>`;
@@ -1746,8 +1774,8 @@ function renderPlayerDetail(pid){
     const win = (m.winnerIds || []).includes(pid);
     const v = (m.totals || {})[pid];
     const g = findGame(m.gameId);
-    html += `<div class="history-item"><div class="top-row"><span>${fmtDate(m.date)}</span><span class="tag">${g ? esc(g.name) : esc(m.gameName)}</span></div>
-      <div class="scores"><span class="${win ? 'win' : ''}">${win ? '🏆 Ganó' : 'No ganó'}${m.winMode === 'time' ? (timeOf(m, pid) != null ? ' · ' + fmtTime(timeOf(m, pid)) : (m.surrender === pid ? ' · se rindió' : '')) : (m.winMode !== 'finish' && v != null ? ' · ' + fmtNum(v) + ' pts' : '')}</span></div></div>`;
+    html += `<div class="history-item"><div class="top-row"><span>${fmtDate(m.date)}</span><span class="tag">${g ? esc(g.name) : esc(m.gameName)}${m.championship ? ' · Campeonato' : ''}</span></div>
+      <div class="scores"><span class="${win ? 'win' : ''}">${m.championship ? (win ? '🏆 Campeón del torneo' : 'No ganó el torneo') : (win ? '🏆 Ganó' : 'No ganó')}${m.championship ? '' : m.winMode === 'time' ? (timeOf(m, pid) != null ? ' · ' + fmtTime(timeOf(m, pid)) : (m.surrender === pid ? ' · se rindió' : '')) : (m.winMode !== 'finish' && v != null ? ' · ' + fmtNum(v) + ' pts' : '')}</span></div></div>`;
   });
   html += `</div>`;
   viewEl.innerHTML = html;
@@ -1772,7 +1800,7 @@ function renderGameGrid(){
     <button class="btn small" data-action="open-retro" data-gid="">+ Añadir partida anterior</button>
   </div>`;
 
-  const globalBoard = computeLeaderboard(allMatches.filter(m => m.status === 'finished'));
+  const globalBoard = computeLeaderboard(statMatches());
   html += `<div class="card section">
     <div class="section-title">Clasificación general</div>
     ${globalBoard.length ? leaderboardTableHtml(globalBoard) : '<p class="hint">Aquí verás las victorias totales de cada jugador en cuanto termines alguna partida.</p>'}
@@ -1784,11 +1812,12 @@ function renderGameGrid(){
     html += `<div class="game-grid">`;
     games.forEach(g => {
       const finished = allMatches.filter(m => m.gameId === g.id && m.status === 'finished');
+      const finishedStat = statMatches().filter(m => m.gameId === g.id);
       let topLine = 'Sin partidas registradas';
       let hasChampion = false;
       if(finished.length){
-        const finishedDesc = finished.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
-        const streak = computeCurrentStreak(finishedDesc);
+        const finishedDesc = finishedStat.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+        const streak = finishedDesc.length ? computeCurrentStreak(finishedDesc) : null;
         if(streak){
           hasChampion = true;
           const names = streak.pids.map(pid => {
@@ -1824,7 +1853,7 @@ function renderGameDetail(gameId){
   const finished = allMatches.filter(m => m.gameId === gameId && m.status === 'finished')
     .slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
 
-  const leaderboard = computeLeaderboard(finished);
+  const leaderboard = computeLeaderboard(statMatches().filter(m => m.gameId === gameId));
 
   const recordsByCount = {};
   finished.forEach(m => {
@@ -1884,6 +1913,26 @@ function renderGameDetail(gameId){
   }
 
   const htmlBeforeHitos = html; html = '';
+  if(g.winMode === 'time'){
+    const champs = tournamentEntries().filter(e => e.gameId === gameId).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    html += `<div class="card section"><div class="section-title">🏆 Campeonatos</div>`;
+    if(!champs.length) html += `<p class="hint">Aún no hay campeonatos terminados. Se organizan en la pestaña Sorteos → Torneo.</p>`;
+    else{
+      const cs = {};
+      champs.forEach(e => e.playerIds.forEach(pid => { const r = cs[pid] || (cs[pid] = {pid, titles: 0, played: 0, e}); r.played++; if((e.winnerIds || [])[0] === pid) r.titles++; }));
+      const who = (pid, e) => { const p = findPlayer(pid); return p || {name: e.playerNames?.[pid] || '?', icon: e.playerIcons?.[pid] || '🙂'}; };
+      html += `<table class="leader-table"><thead><tr><th>Jugador</th><th class="num">Títulos</th><th class="num">Torneos</th></tr></thead><tbody>`;
+      Object.values(cs).sort((a, b) => b.titles - a.titles || b.played - a.played).forEach((r, i) => {
+        const pl = who(r.pid, r.e);
+        html += `<tr><td class="${i === 0 && r.titles > 0 ? 'rank-1' : ''}">${av(pl)} ${esc(pl.name)}</td><td class="num tabular">${r.titles}</td><td class="num tabular">${r.played}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+      champs.slice(0, 8).forEach(e => {
+        html += `<div class="history-item"><div class="top-row"><span>${fmtDate(e.date)}</span><span class="tag">${e.tournamentMode === 'triangular' ? 'Triangular' : 'Semifinales'}</span></div><div class="scores"><span class="win">🏆 ${esc(who(e.winnerIds[0], e).name)}</span> · ${e.playerIds.length} jugadores</div></div>`;
+      });
+    }
+    html += `</div>`;
+  }
   if(isQwirkleGame(g.name)){
     const qs = qwirkleStats(finished);
     const rows = Object.entries(qs).filter(([, r]) => r.total > 0).sort((a, b) => b[1].total - a[1].total || b[1].best - a[1].best);
@@ -1937,6 +1986,7 @@ function renderGameDetail(gameId){
   html += `<div class="card section">
     <div class="section-title">Clasificación</div>
     ${leaderboard.length === 0 ? '<p class="hint">Aún no hay partidas de este juego.</p>' : leaderboardTableHtml(leaderboard)}
+    ${g.winMode === 'time' && tournaments.length ? '<p class="hint">En los torneos cuenta el campeonato (una victoria para el campeón), no cada partido.</p>' : ''}
   </div>`;
   html += hitosHtml;
 
@@ -2606,6 +2656,7 @@ async function handleAction(action, el, ev){
       setupSelectedGameId = el.dataset.id; setupWinModeOverride = null;
       const sg = findGame(setupSelectedGameId);
       setupTargetScore = (sg && sg.targetScore != null) ? String(sg.targetScore) : '';
+      resultScreenMatchId = null;
       currentView = 'partida'; render(); window.scrollTo(0, 0);
       break;
     }
@@ -2682,6 +2733,7 @@ async function handleAction(action, el, ev){
       });
       break;
     case 'torn-continue':
+      resultScreenMatchId = null;
       activeMatchId = el.dataset.id; currentView = 'partida'; handleLiveMatchChange(); render(); window.scrollTo(0, 0);
       break;
     case 'torn-play': {
@@ -2699,6 +2751,7 @@ async function handleAction(action, el, ev){
         tournamentId: t.id, tournamentKey: row.key, tournamentLabel: row.label,
         date: todayDate(), createdAt: nowISO(),
       });
+      resultScreenMatchId = null;
       activeMatchId = newId; currentView = 'partida'; handleLiveMatchChange(); render(); window.scrollTo(0, 0);
       break;
     }
