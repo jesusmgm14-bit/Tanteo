@@ -85,7 +85,7 @@ button{font-family:inherit;}
   border:none; background:transparent; color:var(--text-muted); font-weight:600; font-size:12px;
   padding:6px 8px; border-radius:12px; cursor:pointer;
 }
-.tab .ti{font-size:22px; line-height:1; filter:grayscale(1); opacity:.7;}
+.tab .ti{height:22px; font-size:22px; line-height:1; filter:grayscale(1); opacity:.7;}
 .tab.active{color:var(--accent-strong); background:var(--accent-soft);}
 .tab.active .ti{filter:none; opacity:1;}
 
@@ -388,7 +388,7 @@ body.bplay .topbar, body.bplay .storage-banner{display:none !important;}
 <nav class="tabs" id="tabs">
   <button class="tab" data-action="set-view" data-view="partida"><span class="ti">🎲</span>Partida</button>
   <button class="tab" data-action="set-view" data-view="sorteos"><span class="ti">🎡</span>Sorteos</button>
-  <button class="tab" data-action="set-view" data-view="bot"><span class="ti">🤖</span>Bot</button>
+  <button class="tab" data-action="set-view" data-view="bot"><span class="ti"><svg viewBox="0 0 48 48" width="24" height="24" style="display:block;margin:-1px auto"><line x1="24" y1="4" x2="24" y2="11" stroke="#5b6b66" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="5" r="3.2" fill="#e5533d"/><rect x="4" y="22" width="5" height="10" rx="2.5" fill="#5b6b66"/><rect x="39" y="22" width="5" height="10" rx="2.5" fill="#5b6b66"/><rect x="8" y="11" width="32" height="30" rx="9" fill="#2f7d5b"/><rect x="12" y="17" width="24" height="15" rx="6" fill="#e9f3ee"/><circle cx="19" cy="24.5" r="3.4" fill="#1d3a2e"/><circle cx="29" cy="24.5" r="3.4" fill="#1d3a2e"/><rect x="17" y="35" width="14" height="3" rx="1.5" fill="#e9f3ee"/></svg></span>Bot</button>
   <button class="tab" data-action="set-view" data-view="registro"><span class="ti">🏆</span>Registro</button>
 </nav>
 <div id="modal-root" class="modal-root" hidden></div>
