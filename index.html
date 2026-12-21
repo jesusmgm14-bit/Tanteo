@@ -1941,6 +1941,7 @@ function renderC4Play(){
   let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display);">${BOT_SVG.conecta4} Conecta 4${b.opp.type === 'bot' ? ' · ' + BOT_LEVELS[b.level].ic + ' ' + BOT_LEVELS[b.level].n : ''}</b><button class="btn small" data-action="bot-exit">⏸ Salir</button></div>`;
   const disc = (d, n) => `<span style="display:inline-block; width:${n}px; height:${n}px; border-radius:50%; background:${C4_COL[d]}; border:2px solid rgba(0,0,0,.25); vertical-align:-3px;"></span>`;
   html += `<div class="bscores"><div class="bsc ${!st.over && st.turn === 1 ? 'turn' : ''}"><span>${disc(sd[1].disc, 11)} ${esc(sd[1].name)}</span><b>${b.totals[0]}</b></div><div class="bsc ${!st.over && st.turn === 2 ? 'turn' : ''}"><span>${disc(sd[2].disc, 11)} ${esc(sd[2].name)}</span><b>${b.totals[1]}</b></div><div class="bsc"><span>Partida</span><b>${b.round}/${b.rounds}</b></div></div>`;
+  html += `<div class="hint" style="text-align:center; margin:-2px 0 6px;">Jugadas en esta partida: <b>${st.moves}</b></div>`;
   if(st.over){
     const win = st.winner;
     html += `<div class="res-banner" style="margin-bottom:8px;">${win ? '🏆 Gana ' + disc(sd[win].disc, 16) + ' ' + esc(sd[win].name) + ' en ' + st.mv[win] + ' jugadas' : '🤝 Empate: tablero lleno'}</div>`;
@@ -1963,7 +1964,8 @@ function renderC4End(b){
   const disc = d => `<span style="display:inline-block; width:18px; height:18px; border-radius:50%; background:${C4_COL[d]}; border:2px solid rgba(0,0,0,.25); vertical-align:-3px;"></span>`;
   viewEl.innerHTML = `<div class="card section" style="text-align:center;"><div class="section-title">Fin · Conecta 4 · mejor de ${b.rounds}</div>
     <div style="font-size:26px; font-weight:800; margin:6px 0;">${w ? '🏆 ' + esc(sd[w].name) : '🤝 Empate'}</div>
-    <div style="display:flex; justify-content:space-around; font-size:18px; margin:8px 0;"><span>${disc(sd[1].disc)} ${esc(sd[1].name)} <b>${b.totals[0]}</b></span><span>${disc(sd[2].disc)} ${esc(sd[2].name)} <b>${b.totals[1]}</b></span></div></div>
+    <div style="display:flex; justify-content:space-around; font-size:18px; margin:8px 0;"><span>${disc(sd[1].disc)} ${esc(sd[1].name)} <b>${b.totals[0]}</b></span><span>${disc(sd[2].disc)} ${esc(sd[2].name)} <b>${b.totals[1]}</b></span></div>
+    <div style="text-align:left; margin-top:10px;">${(b.roundLog || []).map((r, k) => `<div style="display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-top:1px solid var(--border); font-size:14px;"><span>Partida ${k + 1} · ${r.w ? disc(sd[r.w].disc) + ' gana ' + esc(sd[r.w].name) : '🤝 empate'}</span><b style="font-family:var(--font-mono);">${(r.mv[0] || 0) + (r.mv[1] || 0)} jugadas</b></div>`).join('')}</div></div>
     <button class="btn primary block" style="margin-bottom:8px;" data-action="bot-new" data-kind="conecta4">Otra serie</button><button class="btn block" data-action="bot-record" data-kind="conecta4">Ver el registro</button>`;
 }
 function c4Records(){
