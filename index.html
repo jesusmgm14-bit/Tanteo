@@ -1899,7 +1899,7 @@ const C4 = (function(){
     }
     return best;
   }
-  const CFG = {facil: {depth: 0, noise: 0, winP: 1, blockP: 0.5}, normal: {depth: 2, noise: 1.5, randP: 0.15, winP: 1}, dificil: {depth: 6, noise: 0.05, randP: 0, winP: 1}};
+  const CFG = {facil: {depth: 0, noise: 0, winP: 1, blockP: 0.5}, normal: {depth: 2, noise: 1.5, randP: 0.15, winP: 1}, dificil: {depth: 8, noise: 0.05, randP: 0, winP: 1}};
   function pick(st, level, rnd){
     const cf = CFG[level], b = st.b.slice(), me = st.turn, cols = legal(b);
     const wins = (p, c) => { const r = rowFor(b, c), idx = r * C + c; b[idx] = p; const w = lineAt(b, idx, p); b[idx] = 0; return !!w; };
