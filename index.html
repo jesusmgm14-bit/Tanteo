@@ -1117,7 +1117,7 @@ const TriEngine=(function(){
 const BOT_LEVELS = {facil: {ic: '😊', n: 'Fácil', d: 'Juega cualquier ficha que encaje.'}, normal: {ic: '🙂', n: 'Normal', d: 'Elige la jugada que más puntos da.'}, dificil: {ic: '😈', n: 'Difícil', d: 'Puntos, fichas altas fuera y no te regala hexágonos.'}};
 let botGames = [];
 let botScreen = 'home'; // home | setup | play | roundend | end
-let botSetup = {playerId: null, level: 'normal', rounds: 2, kind: 'triominos', rules: 'oficial'};
+let botSetup = {playerId: null, level: 'normal', rounds: 2, kind: 'triominos', rules: 'oficial', opp: 'bot', color: 'azul', best: 1};
 let botLive = null;     // partida en juego (copia de trabajo)
 let botHelp = false, botSel = null, botPend = null, botBusy = false, botMsg = '', botZoom = 1, botForce = false, botRoundInfo = null, botEndId = null;
 
@@ -1203,7 +1203,7 @@ function botRecordFor(pid, kind){
 function renderBot(){
   if(botScreen === 'setup') return renderBotSetup();
   if(botScreen === 'record') return renderBotRecord();
-  if(botScreen === 'play' && botLive) return botLive.kind === 'qwirkle' ? renderQwPlay() : renderBotPlay();
+  if(botScreen === 'play' && botLive) return botLive.kind === 'qwirkle' ? renderQwPlay() : (botLive.kind === 'conecta4' ? renderC4Play() : renderBotPlay());
   if(botScreen === 'roundend') return renderBotRoundEnd();
   if(botScreen === 'end') return renderBotEnd();
   const live = botGames.filter(b => b.status === 'live').sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
@@ -1211,22 +1211,23 @@ function renderBot(){
   live.forEach(b => {
     const lv = BOT_LEVELS[b.level];
     html += `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);"><div class="section-title" style="color:var(--gold);">Partida a medias</div>
-      <div style="font-weight:700;">${BOT_GAMES[b.kind || 'triominos'].ic} ${BOT_GAMES[b.kind || 'triominos'].n} · ${lv.ic} ${lv.n} · ${esc(b.playerName)}</div>
-      <div class="hint" style="margin:2px 0 8px;">Ronda ${b.round}/${b.rounds} · ${esc(b.playerName)} ${b.totals[0]} · Bot ${b.totals[1]}</div>
+      <div style="font-weight:700;">${BOT_GAMES[b.kind || 'triominos'].ic} ${BOT_GAMES[b.kind || 'triominos'].n} · ${(b.kind === 'conecta4' && b.opp.type !== 'bot') ? '👤 2 jugadores' : lv.ic + ' ' + lv.n} · ${esc(b.playerName)}</div>
+      <div class="hint" style="margin:2px 0 8px;">${b.kind === 'conecta4' ? 'Partida' : 'Ronda'} ${b.round}/${b.rounds} · ${esc(b.playerName)} ${b.totals[0]} · ${esc(botOppName(b))} ${b.totals[1]}</div>
       <div style="display:flex; gap:8px;"><button class="btn primary" style="flex:1;" data-action="bot-resume" data-id="${b.id}">▶ Continuar</button><button class="btn danger" data-action="bot-discard" data-id="${b.id}">Descartar</button></div></div>`;
   });
-  Object.keys(BOT_GAMES).forEach(k => { html += `<button class="big-pick" data-action="bot-new" data-kind="${k}"><span class="gic" style="background:${BOT_GAMES[k].bg};margin:0;">${BOT_GAMES[k].ic}</span><span><span class="n">${BOT_GAMES[k].n}</span><span class="s">Tú contra la IA · 3 niveles · 1, 2 o 3 rondas</span></span></button>`; });
+  Object.keys(BOT_GAMES).forEach(k => { html += `<button class="big-pick" data-action="bot-new" data-kind="${k}"><span class="gic" style="background:${BOT_GAMES[k].bg};margin:0;">${BOT_GAMES[k].ic}</span><span><span class="n">${BOT_GAMES[k].n}</span><span class="s">${k === 'conecta4' ? 'Contra el bot u otro jugador · mejor de 1, 3 o 5' : 'Tú contra la IA · 3 niveles · 1, 2 o 3 rondas'}</span></span></button>`; });
   const nFin = botGames.filter(x => x.status === 'finished').length;
   html += `<button class="big-pick" data-action="bot-record"><span class="gic" style="background:#f6e9d2;margin:0;">🏆</span><span><span class="n">Registros</span><span class="s">${nFin ? pluralize(nFin, 'partida terminada', 'partidas terminadas') : 'Récords y victorias contra el bot'}</span></span></button>`;
   viewEl.innerHTML = html;
 }
 
 let botRecGame = 'triominos';
-const BOT_GAMES = {triominos: {ic: '🔺', n: 'Triominos', bg: '#ece3f4'}, qwirkle: {ic: '🔷', n: 'Qwirkle', bg: '#e2e8f6'}};
-const BOT_REC = {triominos: {ic: '🔺', n: 'Triominos'}, qwirkle: {ic: '🔷', n: 'Qwirkle'}, 'qwirkle:casa': {ic: '🔷', n: 'Qwirkle · mi regla'}};
+const BOT_GAMES = {triominos: {ic: '🔺', n: 'Triominos', bg: '#ece3f4'}, qwirkle: {ic: '🔷', n: 'Qwirkle', bg: '#e2e8f6'}, conecta4: {ic: '🔴', n: 'Conecta 4', bg: '#f6dede'}};
+const BOT_REC = {triominos: {ic: '🔺', n: 'Triominos'}, qwirkle: {ic: '🔷', n: 'Qwirkle'}, 'qwirkle:casa': {ic: '🔷', n: 'Qwirkle · mi regla'}, conecta4: {ic: '🔴', n: 'Conecta 4'}};
 function renderBotRecord(){
   let html = `<button class="btn ghost" data-action="bot-home" style="margin-bottom:6px;">◂ Bot</button><h2 style="margin:0 0 10px; font-family:var(--font-display);">🏆 Registros contra el bot</h2>`;
   html += `<div class="chip-row" style="margin-bottom:10px;">${Object.keys(BOT_REC).map(k => `<button class="chip ${botRecGame === k ? 'selected' : ''}" data-action="bot-rec-game" data-v="${k}"><span class="ic">${BOT_REC[k].ic}</span>${BOT_REC[k].n}</button>`).join('')}</div>`;
+  if(botRecGame === 'conecta4'){ viewEl.innerHTML = html + c4RecordHtml(); return; }
   const fin = botGames.filter(x => botKey(x) === botRecGame && x.status === 'finished');
   html += `<div class="card section"><div class="section-title">Por jugador</div>`;
   const recs = players.map(p => ({p, r: botRecordFor(p.id, botRecGame)})).filter(x => x.r.n);
@@ -1246,6 +1247,7 @@ function renderBotRecord(){
   viewEl.innerHTML = html;
 }
 function renderBotSetup(){
+  if(botSetup.kind === 'conecta4') return renderC4Setup();
   if(!botSetup.playerId || !findPlayer(botSetup.playerId)) botSetup.playerId = players[0] ? players[0].id : null;
   let html = `<button class="btn ghost" data-action="bot-home" style="margin-bottom:6px;">◂ Bot</button><h2 style="margin:0 0 10px; font-family:var(--font-display);">${BOT_GAMES[botSetup.kind || 'triominos'].ic} Nueva partida de ${BOT_GAMES[botSetup.kind || 'triominos'].n}</h2>`;
   html += `<div class="card section"><div class="section-title">¿Quién juega contra el bot?</div><div class="pl-row">`;
@@ -1328,6 +1330,7 @@ function botCenter(el, bd){
   el.scrollLeft = sx - el.clientWidth / 2; el.scrollTop = sy - el.clientHeight / 2;
 }
 function renderBotRoundEnd(){
+  if(botLive && botLive.kind === 'conecta4'){ botScreen = 'play'; return renderC4Play(); }
   const i = botRoundInfo, b = botLive, me = b.playerName;
   const last = b.round >= b.rounds;
   const wname = i.winner == null ? 'Nadie (empate)' : (i.winner === 0 ? me : '🤖 Bot');
@@ -1342,6 +1345,7 @@ function renderBotRoundEnd(){
 }
 function renderBotEnd(){
   const b = botGames.find(x => x.id === botEndId) || botLive; if(!b){ botScreen = 'home'; return renderBot(); }
+  if(b.kind === 'conecta4') return renderC4End(b);
   const win = b.totals[0] > b.totals[1], tie = b.totals[0] === b.totals[1];
   const rec = botRecordFor(b.playerId, botKey(b));
   const best = rec.best[b.rounds];
@@ -1397,7 +1401,7 @@ async function botAfterHuman(){
   botSave(); botRedraw();
 }
 function botGoRoundEnd(){ botSave(); botScreen = 'roundend'; botSel = null; botPend = null; botRedraw(); }
-async function botStartRoundIfBot(){ if(botLive.kind === 'qwirkle') return qwStart(); const st = botLive.st; if(st.turn === 1 && st.first){ botForce_center = true; await botAfterHuman(); } else { botForce_center = true; botRedraw(); } }
+async function botStartRoundIfBot(){ if(botLive.kind === 'conecta4') return c4Start(); if(botLive.kind === 'qwirkle') return qwStart(); const st = botLive.st; if(st.turn === 1 && st.first){ botForce_center = true; await botAfterHuman(); } else { botForce_center = true; botRedraw(); } }
 
 async function botAction(action, el){
   const E = TriEngine;
@@ -1417,7 +1421,8 @@ async function botAction(action, el){
         openConfirm('Ya tiene una partida abierta', `<p class="muted">${esc(p.name)} ya tiene una partida de ${BOT_GAMES[botSetup.kind].n} a medias (ronda ${dup.round}/${dup.rounds}, ${dup.totals[0]}–${dup.totals[1]}). Cada jugador puede tener una abierta por juego. ¿La descartas y empiezas otra? Si no, vuelve atrás y pulsa «Continuar».</p>`, 'Descartar y empezar', true, async () => { await Store.deleteBotGame(dup.id); closeModal(); botAction('bot-start', el); });
         return;
       }
-      const obj = botSetup.kind === 'qwirkle' ? qwNewGameObj(p, botSetup.level, botSetup.rounds, botSetup.rules) : botNewGameObj(p, botSetup.level, botSetup.rounds);
+      if(botSetup.kind === 'conecta4' && botSetup.opp !== 'bot' && !findPlayer(botSetup.opp)) return;
+      const obj = botSetup.kind === 'conecta4' ? c4NewGameObj(p, botSetup) : botSetup.kind === 'qwirkle' ? qwNewGameObj(p, botSetup.level, botSetup.rounds, botSetup.rules) : botNewGameObj(p, botSetup.level, botSetup.rounds);
       const id = await Store.addBotGame(obj);
       botBusy = false; botHelp = false; botLive = {id, ...obj}; botScreen = 'play'; botSel = null; botPend = null; botMsg = ''; botZoom = 1;
       botStartRoundIfBot(); break;
@@ -1485,11 +1490,11 @@ async function botAction(action, el){
     }
     case 'bot-next': {
       const b = botLive;
-      if(b.round >= b.rounds){
+      if(b.kind === 'conecta4' ? c4Series(b) : b.round >= b.rounds){
         b.status = 'finished'; b.finishedAt = nowISO(); b.winner = b.totals[0] > b.totals[1] ? 0 : (b.totals[0] < b.totals[1] ? 1 : null);
         botSave(); botEndId = b.id; botScreen = 'end'; render();
       } else {
-        b.round++; b.lastBot = ''; b.roundPts = [0, 0]; b.st = b.kind === 'qwirkle' ? QwEngine.newRound(Math.random) : E.newRound(Math.random, null); if(b.kind === 'qwirkle') b.st.house = b.rules === 'casa'; b.lastBotCells = []; botMsg = ''; botSel = null; botPend = null;
+        b.round++; b.lastBot = ''; b.roundPts = [0, 0]; b.st = b.kind === 'conecta4' ? C4.newGame(b.round % 2 === 1 ? 1 : 2) : (b.kind === 'qwirkle' ? QwEngine.newRound(Math.random) : E.newRound(Math.random, null)); if(b.kind === 'qwirkle') b.st.house = b.rules === 'casa'; b.lastBotCells = []; botMsg = ''; botSel = null; botPend = null;
         botSave(); botScreen = 'play'; botStartRoundIfBot();
       }
       break;
@@ -1797,6 +1802,205 @@ async function qwAction(action, el){
     case 'qw-pass': {
       if(E.genMoves(st, st.hands[0]).length){ botMsg = 'Todavía tienes alguna jugada: no puedes pasar. Si no la ves, pulsa 💡.'; botRedraw(); break; }
       const r = E.actPass(st); qwApply(0, r, 'pass'); await qwAfterHuman(); break;
+    }
+  }
+}
+
+/* ---------- Conecta 4 + motor ---------- */
+/* ---------- Conecta 4 ---------- */
+const C4 = (function(){
+  const R = 6, C = 7;
+  const newGame = starter => ({b: new Array(42).fill(0), turn: starter || 1, moves: 0, mv: [0, 0, 0], over: false, winner: 0, line: [], last: -1, hist: []});
+  const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  function lineAt(b, idx, p){
+    const r0 = Math.floor(idx / C), c0 = idx % C;
+    for(const [dr, dc] of DIRS){
+      const cells = [idx];
+      for(const s of [1, -1]){ let r = r0 + dr * s, c = c0 + dc * s; while(r >= 0 && r < R && c >= 0 && c < C && b[r * C + c] === p){ cells.push(r * C + c); r += dr * s; c += dc * s; } }
+      if(cells.length >= 4) return cells;
+    }
+    return null;
+  }
+  function rowFor(b, col){ for(let r = R - 1; r >= 0; r--) if(!b[r * C + col]) return r; return -1; }
+  function legal(b){ const o = []; for(const c of [3, 2, 4, 1, 5, 0, 6]) if(!b[c]) o.push(c); return o; }
+  function drop(st, col){
+    if(st.over) return -1; const r = rowFor(st.b, col); if(r < 0) return -1;
+    const idx = r * C + col, p = st.turn; st.b[idx] = p; st.hist.push(idx); st.moves++; st.mv[p]++; st.last = idx;
+    const ln = lineAt(st.b, idx, p);
+    if(ln){ st.over = true; st.winner = p; st.line = ln; }
+    else if(st.moves === 42){ st.over = true; st.winner = 0; }
+    else st.turn = 3 - p;
+    return idx;
+  }
+  function undo(st){
+    if(!st.hist.length) return false;
+    const idx = st.hist.pop(), p = st.b[idx]; st.b[idx] = 0; st.moves--; st.mv[p]--; st.over = false; st.winner = 0; st.line = []; st.turn = p;
+    st.last = st.hist.length ? st.hist[st.hist.length - 1] : -1; return true;
+  }
+  function evalBoard(b, me){
+    const opp = 3 - me; let sc = 0;
+    for(let r = 0; r < R; r++) if(b[r * C + 3] === me) sc += 3; else if(b[r * C + 3] === opp) sc -= 3;
+    const wins = [];
+    for(let r = 0; r < R; r++) for(let c = 0; c < C; c++) for(const [dr, dc] of DIRS){
+      const er = r + dr * 3, ec = c + dc * 3; if(er < 0 || er >= R || ec < 0 || ec >= C) continue;
+      let m = 0, o = 0; for(let k = 0; k < 4; k++){ const v = b[(r + dr * k) * C + c + dc * k]; if(v === me) m++; else if(v === opp) o++; }
+      if(m && o) continue;
+      if(m === 3) sc += 6; else if(m === 2) sc += 2; if(o === 3) sc -= 7; else if(o === 2) sc -= 2;
+    }
+    return sc;
+  }
+  function negamax(b, turn, me, depth, alpha, beta){
+    const cols = legal(b);
+    if(!cols.length) return 0;
+    for(const c of cols){ const r = rowFor(b, c), idx = r * C + c; b[idx] = turn; const w = lineAt(b, idx, turn); b[idx] = 0; if(w) return 1000 + depth; }
+    if(depth === 0) return evalBoard(b, me) * (turn === me ? 1 : -1);
+    let best = -1e9;
+    for(const c of cols){
+      const r = rowFor(b, c), idx = r * C + c; b[idx] = turn;
+      const v = -negamax(b, 3 - turn, me, depth - 1, -beta, -alpha); b[idx] = 0;
+      if(v > best) best = v; if(best > alpha) alpha = best; if(alpha >= beta) break;
+    }
+    return best;
+  }
+  function pick(st, level, rnd){
+    const b = st.b.slice(), me = st.turn, cols = legal(b);
+    const wins = (p, c) => { const r = rowFor(b, c), idx = r * C + c; b[idx] = p; const w = lineAt(b, idx, p); b[idx] = 0; return !!w; };
+    for(const c of cols) if(wins(me, c)) return c;
+    if(level === 'facil'){ if(rnd() < 0.25) for(const c of cols) if(wins(3 - me, c)) return c; return cols[Math.floor(rnd() * cols.length)]; }
+    const depth = level === 'dificil' ? 7 : 3;
+    let best = -1e9, pickC = cols[0];
+    for(const c of cols){
+      const r = rowFor(b, c), idx = r * C + c; b[idx] = me;
+      const v = -negamax(b, 3 - me, me, depth - 1, -1e9, 1e9) + rnd() * (level === 'dificil' ? 0.05 : 1.2); b[idx] = 0;
+      if(v > best){ best = v; pickC = c; }
+    }
+    return pickC;
+  }
+  return {R, C, newGame, drop, undo, pick, legal};
+})();
+const C4_COL = {1: '#2f6fdb', 2: '#f5c518'};
+function c4Sides(b){ // lado 1 = jugador, lado 2 = rival; color de cada lado
+  const c1 = b.c1 === 'amarillo' ? 2 : 1;
+  return {1: {name: b.playerName, ic: b.playerIcon, disc: c1}, 2: {name: b.opp.type === 'bot' ? '🤖 Bot' : b.opp.name, ic: b.opp.type === 'bot' ? '🤖' : b.opp.icon, disc: 3 - c1}};
+}
+function c4NewGameObj(p, setup){
+  const opp = setup.opp === 'bot' ? {type: 'bot'} : (() => { const q = findPlayer(setup.opp); return {type: 'player', id: q.id, name: q.name, icon: q.icon}; })();
+  const best = setup.best || 1;
+  return {kind: 'conecta4', playerId: p.id, playerName: p.name, playerIcon: p.icon, opp, level: setup.level, rounds: best, round: 1, status: 'live', totals: [0, 0], roundLog: [], stats: {fast: [0, 0]},
+    c1: setup.color === 'amarillo' ? 'amarillo' : 'azul', st: C4.newGame(1), createdAt: nowISO(), finishedAt: null, winner: null};
+}
+function botOppName(b){ return b.kind === 'conecta4' ? (b.opp.type === 'bot' ? 'Bot' : b.opp.name) : 'Bot'; }
+function c4IsBotTurn(b){ return b.opp.type === 'bot' && b.st.turn === 2 && !b.st.over; }
+function c4Series(b){ return b.round >= b.rounds || Math.max(b.totals[0], b.totals[1]) > b.rounds / 2; }
+function renderC4Play(){
+  const b = botLive, st = b.st, sd = c4Sides(b), W = Math.min(Math.floor((viewEl.clientWidth || 340) / 7), 52), CW = W * 7, CH = W * 6;
+  const tn = sd[st.turn];
+  let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display);">🔴 Conecta 4${b.opp.type === 'bot' ? ' · ' + BOT_LEVELS[b.level].ic + ' ' + BOT_LEVELS[b.level].n : ''}</b><button class="btn small" data-action="bot-exit">⏸ Salir</button></div>`;
+  const disc = (d, n) => `<span style="display:inline-block; width:${n}px; height:${n}px; border-radius:50%; background:${C4_COL[d]}; border:2px solid rgba(0,0,0,.25); vertical-align:-3px;"></span>`;
+  html += `<div class="bscores"><div class="bsc ${!st.over && st.turn === 1 ? 'turn' : ''}"><span>${disc(sd[1].disc, 11)} ${esc(sd[1].name)}</span><b>${b.totals[0]}</b></div><div class="bsc ${!st.over && st.turn === 2 ? 'turn' : ''}"><span>${disc(sd[2].disc, 11)} ${esc(sd[2].name)}</span><b>${b.totals[1]}</b></div><div class="bsc"><span>Partida</span><b>${b.round}/${b.rounds}</b></div></div>`;
+  if(st.over){
+    const win = st.winner;
+    html += `<div class="res-banner" style="margin-bottom:8px;">${win ? '🏆 Gana ' + disc(sd[win].disc, 16) + ' ' + esc(sd[win].name) + ' en ' + st.mv[win] + ' jugadas' : '🤝 Empate: tablero lleno'}</div>`;
+  } else html += `<div class="bmsg" style="text-align:center; font-weight:700;">${botBusy ? '🤖 El bot está pensando…' : 'Turno de ' + disc(tn.disc, 16) + ' ' + esc(tn.name)}</div>`;
+  let g = `<rect x="0" y="0" width="${CW}" height="${CH}" rx="10" fill="#2d3a3a"/>`;
+  const wl = new Set(st.line);
+  for(let i = 0; i < 42; i++){
+    const r = Math.floor(i / 7), c = i % 7, v = st.b[i], cx = c * W + W / 2, cy = r * W + W / 2;
+    g += `<circle cx="${cx}" cy="${cy}" r="${W * 0.4}" fill="${v ? C4_COL[sd[v].disc] : '#f3f4ef'}" stroke="${wl.has(i) ? '#ffffff' : (i === st.last ? '#e08a00' : 'rgba(0,0,0,.3)')}" stroke-width="${wl.has(i) ? 4 : (i === st.last ? 3.5 : 1.5)}" ${wl.has(i) ? 'class="blastpulse"' : ''}/>`;
+  }
+  if(!st.over && !botBusy) for(let c = 0; c < 7; c++) g += `<rect x="${c * W}" y="0" width="${W}" height="${CH}" fill="transparent" data-action="c4-drop" data-c="${c}" style="cursor:pointer"/>`;
+  html += `<div style="display:flex; justify-content:center;"><svg width="${CW}" height="${CH}" viewBox="0 0 ${CW} ${CH}" style="touch-action:manipulation;">${g}</svg></div>`;
+  html += `<div class="bacts" style="margin-top:10px;"><button class="btn" data-action="c4-undo" ${st.hist.length && !botBusy && !st.over ? '' : 'disabled'}>↩ Deshacer</button>${st.over ? `<button class="btn primary" data-action="bot-next">${c4Series(b) ? 'Ver resultado final ▸' : 'Siguiente partida ▸'}</button>` : ''}</div>`;
+  if(b.opp.type !== 'bot' && !st.over) html += `<div class="hint" style="text-align:center; margin-top:8px;">Pasad el móvil en cada turno. Toca una columna para soltar la ficha.</div>`;
+  viewEl.innerHTML = html;
+}
+function renderC4End(b){
+  const sd = c4Sides(b), w = b.totals[0] > b.totals[1] ? 1 : (b.totals[0] < b.totals[1] ? 2 : 0);
+  const disc = d => `<span style="display:inline-block; width:18px; height:18px; border-radius:50%; background:${C4_COL[d]}; border:2px solid rgba(0,0,0,.25); vertical-align:-3px;"></span>`;
+  viewEl.innerHTML = `<div class="card section" style="text-align:center;"><div class="section-title">Fin · Conecta 4 · mejor de ${b.rounds}</div>
+    <div style="font-size:26px; font-weight:800; margin:6px 0;">${w ? '🏆 ' + esc(sd[w].name) : '🤝 Empate'}</div>
+    <div style="display:flex; justify-content:space-around; font-size:18px; margin:8px 0;"><span>${disc(sd[1].disc)} ${esc(sd[1].name)} <b>${b.totals[0]}</b></span><span>${disc(sd[2].disc)} ${esc(sd[2].name)} <b>${b.totals[1]}</b></span></div></div>
+    <button class="btn primary block" style="margin-bottom:8px;" data-action="bot-new" data-kind="conecta4">Otra serie</button><button class="btn block" data-action="bot-record" data-kind="conecta4">Ver el registro</button>`;
+}
+function c4Records(){
+  const fin = botGames.filter(x => x.kind === 'conecta4' && x.status === 'finished');
+  const per = {};
+  const get = (id, nm, ic) => per[id] = per[id] || {id, name: nm, ic, w: 0, l: 0, d: 0, fast: null, vs: {}};
+  fin.forEach(b => {
+    const sides = [{id: b.playerId, nm: b.playerName, ic: b.playerIcon}];
+    if(b.opp.type === 'player') sides.push({id: b.opp.id, nm: b.opp.name, ic: b.opp.icon}); else sides.push(null);
+    [0, 1].forEach(i => {
+      const s = sides[i]; if(!s) return; const o = sides[1 - i];
+      const r = get(s.id, s.nm, s.ic), mine = b.totals[i], their = b.totals[1 - i];
+      if(mine > their) r.w++; else if(mine < their) r.l++; else r.d++;
+      const key = o ? o.nm : BOT_LEVELS[b.level].ic + ' Bot'; const v = r.vs[key] = r.vs[key] || {w: 0, l: 0};
+      if(mine > their) v.w++; else if(mine < their) v.l++;
+      const f = b.stats && b.stats.fast ? b.stats.fast[i] : 0; if(f && (!r.fast || f < r.fast)) r.fast = f;
+    });
+  });
+  return {per, fin};
+}
+function c4RecordHtml(){
+  const {per, fin} = c4Records(); let html = '';
+  const rows = Object.values(per).sort((a, b) => b.w - a.w);
+  html += `<div class="card section"><div class="section-title">Por jugador (series)</div>`;
+  if(!rows.length) html += `<p class="hint" style="margin:0;">Aún no hay series terminadas.</p>`;
+  rows.forEach(r => { html += `<div style="padding:10px 0; border-top:1px solid var(--border);"><b>${esc(r.ic)} ${esc(r.name)}</b> <span class="muted">· ${r.w} ganadas, ${r.l} perdidas${r.d ? ', ' + r.d + ' empates' : ''}</span>${r.fast ? `<div class="hint" style="margin:3px 0 0;">⚡ Victoria más rápida: ${r.fast} jugadas</div>` : ''}<div class="hint" style="margin:2px 0 0;">${Object.keys(r.vs).map(k => `contra ${esc(k)}: ${r.vs[k].w}-${r.vs[k].l}`).join(' · ')}</div></div>`; });
+  html += `</div>`;
+  const hist = fin.sort((a, b) => (b.finishedAt || '').localeCompare(a.finishedAt || '')).slice(0, 15);
+  if(hist.length){ html += `<div class="card section"><div class="section-title">Últimas series</div>`; hist.forEach(b => { html += `<div style="display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-top:1px solid var(--border); font-size:14px;"><span>${esc(b.playerName)} vs ${esc(botOppName(b))} <span class="muted">· mejor de ${b.rounds} · ${fmtDate(b.finishedAt)}</span></span><b style="font-family:var(--font-mono);">${b.totals[0]}–${b.totals[1]}</b></div>`; }); html += `</div>`; }
+  return html;
+}
+function renderC4Setup(){
+  if(!botSetup.playerId || !findPlayer(botSetup.playerId)) botSetup.playerId = players[0] ? players[0].id : null;
+  const others = players.filter(p => p.id !== botSetup.playerId);
+  if(botSetup.opp !== 'bot' && !others.some(p => p.id === botSetup.opp)) botSetup.opp = 'bot';
+  const chip = (act, v, on, lbl) => `<button class="${on ? 'active' : ''}" data-action="${act}" data-v="${v}">${lbl}</button>`;
+  let html = `<button class="btn ghost" data-action="bot-home" style="margin-bottom:6px;">◂ Bot</button><h2 style="margin:0 0 10px; font-family:var(--font-display);">🔴 Nueva partida de Conecta 4</h2>`;
+  html += `<div class="card section"><div class="section-title">¿Quién juega?</div><div class="pl-row">${players.map(p => `<button class="pl ${p.id === botSetup.playerId ? 'sel' : ''}" data-action="bot-setup-player" data-id="${p.id}"><span class="c">${av(p)}</span>${esc(p.name)}</button>`).join('')}</div></div>`;
+  html += `<div class="card section"><div class="section-title">¿Contra quién?</div><div class="seg" style="margin-bottom:8px;">${chip('c4-opp', 'bot', botSetup.opp === 'bot', '🤖 Bot')}${chip('c4-opp', 'player', botSetup.opp !== 'bot', '👤 Otro jugador')}</div>`;
+  if(botSetup.opp !== 'bot' || false) html += `<div class="pl-row">${others.map(p => `<button class="pl ${p.id === botSetup.opp ? 'sel' : ''}" data-action="c4-opp" data-v="${p.id}"><span class="c">${av(p)}</span>${esc(p.name)}</button>`).join('') || '<p class="hint">Crea otro jugador en la pestaña Partida.</p>'}</div>`;
+  else html += `<div class="seg" style="margin-bottom:6px;">${Object.keys(BOT_LEVELS).map(k => `<button class="${botSetup.level === k ? 'active' : ''}" data-action="bot-setup-level" data-v="${k}">${BOT_LEVELS[k].ic} ${BOT_LEVELS[k].n}</button>`).join('')}</div>`;
+  html += `</div><div class="card section"><div class="section-title">Tu color</div><div class="seg" style="margin-bottom:0;">${chip('c4-color', 'azul', botSetup.color !== 'amarillo', '🔵 Azul')}${chip('c4-color', 'amarillo', botSetup.color === 'amarillo', '🟡 Amarillo')}</div></div>`;
+  html += `<div class="card section"><div class="section-title">Serie</div><div class="seg" style="margin-bottom:6px;">${[1, 3, 5].map(n => `<button class="${(botSetup.best || 1) === n ? 'active' : ''}" data-action="c4-best" data-v="${n}">${n === 1 ? 'Una partida' : 'Mejor de ' + n}</button>`).join('')}</div><div class="hint" style="margin:0;">Se alterna quién empieza. El récord cuenta victorias y la victoria más rápida (en jugadas).</div></div>`;
+  html += `<button class="btn primary block" data-action="bot-start" ${botSetup.playerId && (botSetup.opp === 'bot' || findPlayer(botSetup.opp)) ? '' : 'disabled'}>Jugar ▸</button>`;
+  viewEl.innerHTML = html;
+}
+function c4Apply(res){ /* nada que sumar: la serie se decide al acabar cada partida */ }
+function c4FinishGame(){
+  const b = botLive, st = b.st;
+  if(st.winner === 1) b.totals[0]++; else if(st.winner === 2) b.totals[1]++;
+  b.roundLog.push({w: st.winner, mv: st.mv.slice(1)});
+  [1, 2].forEach(s => { if(st.winner === s){ const f = st.mv[s], cur = b.stats.fast[s - 1]; if(!cur || f < cur) b.stats.fast[s - 1] = f; } });
+  b.roundInfo = {winner: st.winner};
+}
+async function c4AfterMove(){
+  const b = botLive, st = b.st;
+  if(st.over){ c4FinishGame(); botSave(); botRedraw(); return; }
+  if(c4IsBotTurn(b)){
+    botBusy = true; botRedraw(); await sleep(650);
+    if(!botLive || botLive !== b){ botBusy = false; return; }
+    const col = C4.pick(st, b.level, Math.random); C4.drop(st, col); botBusy = false;
+    if(st.over) c4FinishGame();
+  }
+  botSave(); botRedraw();
+}
+async function c4Start(){ botBusy = false; if(botLive.st.over){ botRedraw(); return; } await c4AfterMove(); }
+async function c4Action(action, el){
+  const b = botLive;
+  switch(action){
+    case 'c4-opp': botSetup.opp = el.dataset.v === 'player' ? (players.find(p => p.id !== botSetup.playerId) || {}).id || 'bot' : el.dataset.v; render(); break;
+    case 'c4-color': botSetup.color = el.dataset.v; render(); break;
+    case 'c4-best': botSetup.best = Number(el.dataset.v); render(); break;
+    case 'c4-drop': {
+      if(!b || botBusy || b.st.over || c4IsBotTurn(b)) return;
+      const col = Number(el.dataset.c); if(C4.drop(b.st, col) < 0){ return; }
+      await c4AfterMove(); break;
+    }
+    case 'c4-undo': {
+      if(!b || botBusy || b.st.over) return;
+      C4.undo(b.st); if(b.opp.type === 'bot' && b.st.turn === 2 && b.st.hist.length) C4.undo(b.st);
+      botSave(); if(c4IsBotTurn(b)) await c4AfterMove(); else botRedraw(); break;
     }
   }
 }
@@ -3301,6 +3505,7 @@ function closeModal(){
 async function handleAction(action, el, ev){
   if(action.indexOf('bot-') === 0) return botAction(action, el);
   if(action.indexOf('qw-') === 0) return qwAction(action, el);
+  if(action.indexOf('c4-') === 0) return c4Action(action, el);
   switch(action){
     case 'set-view':
       currentView = el.dataset.view;
