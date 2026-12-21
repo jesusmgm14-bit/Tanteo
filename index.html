@@ -351,6 +351,7 @@ table.leader-table td.num, table.leader-table th.num{text-align:right; font-fami
 .bback{display:flex; align-items:center; gap:6px; margin-bottom:6px;}
 .bbt{display:flex; flex-wrap:wrap; gap:1px;}
 .blast{font-size:12.5px; background:#dbe7fa; border:1.5px solid #3b6fb6; border-radius:10px; padding:5px 9px; margin-bottom:6px;}
+@keyframes c4fall{0%{transform:translateY(var(--dy)); animation-timing-function:ease-in;}72%{transform:translateY(0);}84%{transform:translateY(-7px);}100%{transform:translateY(0);}}
 @keyframes blp{0%,100%{stroke-opacity:1;}50%{stroke-opacity:.25;}}
 .blastpulse{animation:blp 1.1s ease-in-out 4;}
 body.bplay .bboard{height:calc(100vh - 330px); min-height:260px;}
@@ -1215,7 +1216,7 @@ function renderBot(){
       <div class="hint" style="margin:2px 0 8px;">${b.kind === 'conecta4' ? 'Partida' : 'Ronda'} ${b.round}/${b.rounds} · ${esc(b.playerName)} ${b.totals[0]} · ${esc(botOppName(b))} ${b.totals[1]}</div>
       <div style="display:flex; gap:8px;"><button class="btn primary" style="flex:1;" data-action="bot-resume" data-id="${b.id}">▶ Continuar</button><button class="btn danger" data-action="bot-discard" data-id="${b.id}">Descartar</button></div></div>`;
   });
-  Object.keys(BOT_GAMES).forEach(k => { html += `<button class="big-pick" data-action="bot-new" data-kind="${k}"><span class="gic" style="background:${BOT_GAMES[k].bg};margin:0;">${BOT_GAMES[k].ic}</span><span><span class="n">${BOT_GAMES[k].n}</span><span class="s">${k === 'conecta4' ? 'Contra el bot u otro jugador · mejor de 1, 3 o 5' : 'Tú contra la IA · 3 niveles · 1, 2 o 3 rondas'}</span></span></button>`; });
+  Object.keys(BOT_GAMES).forEach(k => { html += `<button class="big-pick" data-action="bot-new" data-kind="${k}"><span class="gic" style="background:${BOT_GAMES[k].bg};margin:0;">${BOT_GAMES[k].ic}</span><span><span class="n">${BOT_GAMES[k].n}</span><span class="s">${k === 'conecta4' ? 'Contra el bot u otro jugador · mejor de 1, 3 o 5' : (k === 'qwirkle' ? 'Tú contra la IA · 3 niveles · una partida' : 'Tú contra la IA · 3 niveles · 1, 2 o 3 rondas')}</span></span></button>`; });
   const nFin = botGames.filter(x => x.status === 'finished').length;
   html += `<button class="big-pick" data-action="bot-record"><span class="gic" style="background:#f6e9d2;margin:0;">🏆</span><span><span class="n">Registros</span><span class="s">${nFin ? pluralize(nFin, 'partida terminada', 'partidas terminadas') : 'Récords y victorias contra el bot'}</span></span></button>`;
   viewEl.innerHTML = html;
@@ -1234,14 +1235,14 @@ function renderBotRecord(){
   if(!recs.length) html += `<p class="hint" style="margin:0;">Aún no hay partidas terminadas. Aquí saldrán las victorias y el mejor total de puntos de cada jugador.</p>`;
   recs.sort((a, b) => b.r.w - a.r.w || b.r.n - a.r.n).forEach(({p, r}) => {
     html += `<div style="display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-top:1px solid var(--border);"><span class="gic" style="margin:0; width:40px; height:40px;">${av(p)}</span><div style="flex:1; min-width:0;"><b>${esc(p.name)}</b> <span class="muted">· ${r.w} ganadas, ${r.l} perdidas${r.d ? ', ' + r.d + ' empates' : ''}</span>
-      <div class="hint" style="margin:3px 0;">${[1, 2, 3].filter(k => r.best[k]).map(k => `<b>${k} ronda${k > 1 ? 's' : ''}:</b> récord ${r.best[k].val} pts (${BOT_LEVELS[r.best[k].level].ic})`).join(' · ')}</div>
+      <div class="hint" style="margin:3px 0;">${[1, 2, 3].filter(k => r.best[k]).map(k => `<b>${botRecGame.indexOf('qwirkle') === 0 ? 'Mejor partida' : k + ' ronda' + (k > 1 ? 's' : '')}:</b> récord ${r.best[k].val} pts (${BOT_LEVELS[r.best[k].level].ic})`).join(' · ')}</div>
       <div class="hint" style="margin:0;">${Object.keys(BOT_LEVELS).filter(k => r.byLevel[k]).map(k => `${BOT_LEVELS[k].ic} ${r.byLevel[k].w}-${r.byLevel[k].l}`).join(' · ')}${botRecGame.indexOf('qwirkle') === 0 ? (r.qw ? ` · 🔷 ${r.qw} Qwirkles` : '') : (r.bridges || r.hexes ? ` · 🌉 ${r.bridges} · ⬡ ${r.hexes}` : '')}</div></div></div>`;
   });
   html += `</div>`;
   const hist = fin.sort((a, b) => (b.finishedAt || '').localeCompare(a.finishedAt || '')).slice(0, 15);
   if(hist.length){
     html += `<div class="card section"><div class="section-title">Últimas partidas</div>`;
-    hist.forEach(b => { const win = b.totals[0] > b.totals[1]; html += `<div style="display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-top:1px solid var(--border); font-size:14px;"><span>${win ? '🏆' : (b.totals[0] === b.totals[1] ? '🤝' : '🤖')} ${esc(b.playerName)} <span class="muted">· ${BOT_LEVELS[b.level].ic} · ${b.rounds} ronda${b.rounds > 1 ? 's' : ''} · ${fmtDate(b.finishedAt)}</span></span><b style="font-family:var(--font-mono);">${b.totals[0]}–${b.totals[1]}</b></div>`; });
+    hist.forEach(b => { const win = b.totals[0] > b.totals[1]; html += `<div style="display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-top:1px solid var(--border); font-size:14px;"><span>${win ? '🏆' : (b.totals[0] === b.totals[1] ? '🤝' : '🤖')} ${esc(b.playerName)} <span class="muted">· ${BOT_LEVELS[b.level].ic}${b.kind === 'qwirkle' ? '' : ' · ' + b.rounds + ' ronda' + (b.rounds > 1 ? 's' : '')} · ${fmtDate(b.finishedAt)}</span></span><b style="font-family:var(--font-mono);">${b.totals[0]}–${b.totals[1]}</b></div>`; });
     html += `</div>`;
   }
   viewEl.innerHTML = html;
@@ -1255,7 +1256,7 @@ function renderBotSetup(){
   html += `</div>${players.length ? '' : '<p class="hint">Crea primero un jugador en la pestaña Partida.</p>'}</div>`;
   html += `<div class="card section"><div class="section-title">Nivel del bot</div><div class="seg" style="margin-bottom:6px;">${Object.keys(BOT_LEVELS).map(k => `<button class="${botSetup.level === k ? 'active' : ''}" data-action="bot-setup-level" data-v="${k}">${BOT_LEVELS[k].ic} ${BOT_LEVELS[k].n}</button>`).join('')}</div><div class="hint" style="margin:0;">${BOT_LEVELS[botSetup.level].d}</div></div>`;
   if(botSetup.kind === 'qwirkle') html += `<div class="card section"><div class="section-title">Reglas</div><div class="seg" style="margin-bottom:6px;"><button class="${botSetup.rules !== 'casa' ? 'active' : ''}" data-action="bot-setup-rules" data-v="oficial">Oficiales</button><button class="${botSetup.rules === 'casa' ? 'active' : ''}" data-action="bot-setup-rules" data-v="casa">Mi regla (difícil)</button></div><div class="hint" style="margin:0;">${botSetup.rules === 'casa' ? 'En cada ficha donde se cruzan una fila y una columna, una tiene que ser de color (mismo color, formas distintas) y la otra de forma (misma forma, colores distintos). Tiene su propio registro.' : 'Cada fila y cada columna: mismo color con formas distintas, o misma forma con colores distintos.'}</div></div>`;
-  html += `<div class="card section"><div class="section-title">¿Cuántas rondas?</div><div class="seg" style="margin-bottom:6px;">${[1, 2, 3].map(n => `<button class="${botSetup.rounds === n ? 'active' : ''}" data-action="bot-setup-rounds" data-v="${n}">${n} ronda${n > 1 ? 's' : ''}</button>`).join('')}</div><div class="hint" style="margin:0;">${botSetup.kind === 'qwirkle' ? 'Una ronda termina cuando alguien se queda sin fichas con la bolsa vacía (o nadie puede jugar).' : 'Una ronda termina cuando alguien se queda sin fichas (o nadie puede jugar).'} Gana quien sume más puntos al acabar la última. Tu total cuenta para el récord. Puedes salir y seguir luego.</div></div>`;
+  if(botSetup.kind !== 'qwirkle') html += `<div class="card section"><div class="section-title">¿Cuántas rondas?</div><div class="seg" style="margin-bottom:6px;">${[1, 2, 3].map(n => `<button class="${botSetup.rounds === n ? 'active' : ''}" data-action="bot-setup-rounds" data-v="${n}">${n} ronda${n > 1 ? 's' : ''}</button>`).join('')}</div><div class="hint" style="margin:0;">${botSetup.kind === 'qwirkle' ? 'Una ronda termina cuando alguien se queda sin fichas con la bolsa vacía (o nadie puede jugar).' : 'Una ronda termina cuando alguien se queda sin fichas (o nadie puede jugar).'} Gana quien sume más puntos al acabar la última. Tu total cuenta para el récord. Puedes salir y seguir luego.</div></div>`;
   html += `<button class="btn primary block" data-action="bot-start" ${botSetup.playerId ? '' : 'disabled'}>Repartir y jugar ▸</button>`;
   viewEl.innerHTML = html;
 }
@@ -1334,7 +1335,7 @@ function renderBotRoundEnd(){
   const i = botRoundInfo, b = botLive, me = b.playerName;
   const last = b.round >= b.rounds;
   const wname = i.winner == null ? 'Nadie (empate)' : (i.winner === 0 ? me : '🤖 Bot');
-  let html = `<div class="card section" style="text-align:center;"><div class="section-title">Fin de la ronda ${b.round}/${b.rounds}</div>
+  let html = `<div class="card section" style="text-align:center;"><div class="section-title">${b.kind === 'qwirkle' ? 'Fin de la partida' : 'Fin de la ronda ' + b.round + '/' + b.rounds}</div>
     <div style="font-size:20px; font-weight:800; margin:4px 0;">${i.outBy != null ? (i.outBy === 0 ? '¡Te quedaste sin fichas!' : 'El bot se quedó sin fichas') : 'Nadie puede jugar'}</div>
     <div class="hint">${i.winner == null ? 'Empate en fichas.' : esc(wname) + ' se lleva ' + i.bonus + ' puntos extra' + (b.kind === 'qwirkle' ? ' (por quedarse sin fichas)' : (i.outBy != null ? ' (25 + fichas del rival)' : ' (diferencia de fichas)'))}</div>
     <table style="width:100%; margin:10px 0; font-size:15px;"><tr><th></th><th style="text-align:right;">Ronda</th><th style="text-align:right;">Total</th></tr>
@@ -1350,10 +1351,10 @@ function renderBotEnd(){
   const rec = botRecordFor(b.playerId, botKey(b));
   const best = rec.best[b.rounds];
   const isRecord = best && best.val === b.totals[0] && rec.n > 0 && botGames.filter(x => x.playerId === b.playerId && botKey(x) === botKey(b) && x.status === 'finished' && x.rounds === b.rounds && x.id !== b.id && x.totals[0] >= b.totals[0]).length === 0;
-  let html = `<div class="card section" style="text-align:center;"><div class="section-title">Fin de la partida · ${BOT_LEVELS[b.level].ic} ${BOT_LEVELS[b.level].n} · ${b.rounds} ronda${b.rounds > 1 ? 's' : ''}</div>
+  let html = `<div class="card section" style="text-align:center;"><div class="section-title">Fin de la partida · ${BOT_LEVELS[b.level].ic} ${BOT_LEVELS[b.level].n}${b.kind === 'qwirkle' ? '' : ' · ' + b.rounds + ' ronda' + (b.rounds > 1 ? 's' : '')}</div>
     <div style="font-size:26px; font-weight:800; margin:6px 0;">${tie ? '🤝 Empate' : (win ? '🏆 ¡Ganaste!' : '🤖 Ganó el bot')}</div>
     <div class="res-row" style="display:flex; justify-content:space-around; font-size:18px; margin:8px 0;"><span>${esc(b.playerName)} <b style="font-family:var(--font-mono);">${b.totals[0]}</b></span><span>🤖 <b style="font-family:var(--font-mono);">${b.totals[1]}</b></span></div>
-    ${isRecord ? `<div class="res-banner">⭐ ¡Nuevo récord en ${b.rounds} ronda${b.rounds > 1 ? 's' : ''}!</div>` : ''}
+    ${isRecord ? `<div class="res-banner">⭐ ¡Nuevo récord${b.kind === 'qwirkle' ? '' : ' en ' + b.rounds + ' ronda' + (b.rounds > 1 ? 's' : '')}!</div>` : ''}
     <div class="hint">${b.kind === 'qwirkle' ? 'Tus Qwirkles: 🔷 ' + b.stats.qw[0] : 'Tus bonificaciones: 🌉 ' + b.stats.bridges[0] + ' puentes · ⬡ ' + b.stats.hexes[0] + ' hexágonos'}</div></div>
     <button class="btn primary block" style="margin-bottom:8px;" data-action="bot-new" data-kind="${b.kind || 'triominos'}">Otra partida</button><button class="btn block" data-action="bot-record" data-kind="${botKey(b)}">Ver el registro</button>`;
   viewEl.innerHTML = html;
@@ -1422,7 +1423,7 @@ async function botAction(action, el){
         return;
       }
       if(botSetup.kind === 'conecta4' && botSetup.opp !== 'bot' && !findPlayer(botSetup.opp)) return;
-      const obj = botSetup.kind === 'conecta4' ? c4NewGameObj(p, botSetup) : botSetup.kind === 'qwirkle' ? qwNewGameObj(p, botSetup.level, botSetup.rounds, botSetup.rules) : botNewGameObj(p, botSetup.level, botSetup.rounds);
+      const obj = botSetup.kind === 'conecta4' ? c4NewGameObj(p, botSetup) : botSetup.kind === 'qwirkle' ? qwNewGameObj(p, botSetup.level, 1, botSetup.rules) : botNewGameObj(p, botSetup.level, botSetup.rounds);
       const id = await Store.addBotGame(obj);
       botBusy = false; botHelp = false; botLive = {id, ...obj}; botScreen = 'play'; botSel = null; botPend = null; botMsg = ''; botZoom = 1;
       botStartRoundIfBot(); break;
@@ -1721,7 +1722,7 @@ function renderQwPlay(){
   const bd = qwBoardSvg(st, CS, taps, b.lastBotCells);
   let msg = botMsg; if(botBusy) msg = '🤖 El bot está pensando…'; else if(humanTurn && st.first && !msg) msg = 'Empiezas tú: forma una línea de fichas del mismo color (o de la misma forma) y pulsa «Terminar turno».';
   let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display);">🔷 Qwirkle${b.rules === 'casa' ? ' (mi regla)' : ''} · ${lv.ic} ${lv.n}</b><button class="btn small" data-action="bot-exit">⏸ Salir</button></div>`;
-  html += `<div class="bscores"><div class="bsc ${st.turn === 0 ? 'turn' : ''}"><span>${esc(me.name)}</span><b>${b.totals[0]}</b></div><div class="bsc ${st.turn === 1 ? 'turn' : ''}"><span>🤖 Bot</span><b>${b.totals[1]}</b></div><div class="bsc"><span>Ronda</span><b>${b.round}/${b.rounds}</b></div><div class="bsc"><span>Bolsa</span><b>${st.bag.length}</b></div></div>`;
+  html += `<div class="bscores"><div class="bsc ${st.turn === 0 ? 'turn' : ''}"><span>${esc(me.name)}</span><b>${b.totals[0]}</b></div><div class="bsc ${st.turn === 1 ? 'turn' : ''}"><span>🤖 Bot</span><b>${b.totals[1]}</b></div><div class="bsc"><span>Bolsa</span><b>${st.bag.length}</b></div></div>`;
   const backs = st.hands[1].map(() => `<svg width="24" height="24" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="4" fill="#6f8fc4" stroke="#3b6fb6" stroke-width="2"/><text x="12" y="17" font-size="12" font-weight="800" text-anchor="middle" fill="#fff">?</text></svg>`).join('');
   html += `<div class="bback"><span class="muted" style="font-size:12px; white-space:nowrap;">🤖 Fichas del bot (${st.hands[1].length}):</span><span class="bbt" style="gap:3px;">${backs || '—'}</span></div>`;
   if(msg) html += `<div class="bmsg">${esc(msg)}</div>`;
@@ -1879,6 +1880,7 @@ const C4 = (function(){
   return {R, C, newGame, drop, undo, pick, legal};
 })();
 const C4_COL = {1: '#2f6fdb', 2: '#f5c518'};
+let c4Anim = -1;
 function c4Sides(b){ // lado 1 = jugador, lado 2 = rival; color de cada lado
   const c1 = b.c1 === 'amarillo' ? 2 : 1;
   return {1: {name: b.playerName, ic: b.playerIcon, disc: c1}, 2: {name: b.opp.type === 'bot' ? '🤖 Bot' : b.opp.name, ic: b.opp.type === 'bot' ? '🤖' : b.opp.icon, disc: 3 - c1}};
@@ -1906,8 +1908,9 @@ function renderC4Play(){
   const wl = new Set(st.line);
   for(let i = 0; i < 42; i++){
     const r = Math.floor(i / 7), c = i % 7, v = st.b[i], cx = c * W + W / 2, cy = r * W + W / 2;
-    g += `<circle cx="${cx}" cy="${cy}" r="${W * 0.4}" fill="${v ? C4_COL[sd[v].disc] : '#f3f4ef'}" stroke="${wl.has(i) ? '#ffffff' : (i === st.last ? '#e08a00' : 'rgba(0,0,0,.3)')}" stroke-width="${wl.has(i) ? 4 : (i === st.last ? 3.5 : 1.5)}" ${wl.has(i) ? 'class="blastpulse"' : ''}/>`;
+    g += `<circle cx="${cx}" cy="${cy}" r="${W * 0.4}" fill="${v ? C4_COL[sd[v].disc] : '#f3f4ef'}" stroke="${wl.has(i) ? '#ffffff' : (i === st.last ? '#e08a00' : 'rgba(0,0,0,.3)')}" stroke-width="${wl.has(i) ? 4 : (i === st.last ? 3.5 : 1.5)}" ${wl.has(i) ? 'class="blastpulse"' : ''} ${i === c4Anim ? `style="animation:c4fall .55s cubic-bezier(.35,0,.9,.6) both; --dy:-${(r + 1) * W}px;"` : ''}/>`;
   }
+  c4Anim = -1;
   if(!st.over && !botBusy) for(let c = 0; c < 7; c++) g += `<rect x="${c * W}" y="0" width="${W}" height="${CH}" fill="transparent" data-action="c4-drop" data-c="${c}" style="cursor:pointer"/>`;
   html += `<div style="display:flex; justify-content:center;"><svg width="${CW}" height="${CH}" viewBox="0 0 ${CW} ${CH}" style="touch-action:manipulation;">${g}</svg></div>`;
   html += `<div class="bacts" style="margin-top:10px;"><button class="btn" data-action="c4-undo" ${st.hist.length && !botBusy && !st.over ? '' : 'disabled'}>↩ Deshacer</button>${st.over ? `<button class="btn primary" data-action="bot-next">${c4Series(b) ? 'Ver resultado final ▸' : 'Siguiente partida ▸'}</button>` : ''}</div>`;
@@ -1980,7 +1983,7 @@ async function c4AfterMove(){
   if(c4IsBotTurn(b)){
     botBusy = true; botRedraw(); await sleep(650);
     if(!botLive || botLive !== b){ botBusy = false; return; }
-    const col = C4.pick(st, b.level, Math.random); C4.drop(st, col); botBusy = false;
+    const col = C4.pick(st, b.level, Math.random); c4Anim = C4.drop(st, col); botBusy = false;
     if(st.over) c4FinishGame();
   }
   botSave(); botRedraw();
@@ -1994,7 +1997,7 @@ async function c4Action(action, el){
     case 'c4-best': botSetup.best = Number(el.dataset.v); render(); break;
     case 'c4-drop': {
       if(!b || botBusy || b.st.over || c4IsBotTurn(b)) return;
-      const col = Number(el.dataset.c); if(C4.drop(b.st, col) < 0){ return; }
+      const col = Number(el.dataset.c); const di = C4.drop(b.st, col); if(di < 0){ return; } c4Anim = di;
       await c4AfterMove(); break;
     }
     case 'c4-undo': {
