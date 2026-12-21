@@ -1102,7 +1102,7 @@ const TriEngine=(function(){
     }
     return out;
   }
-  return {actPlace,actDraw,actPass,currentMoves,handValue,botTurn,pickMove,endRound,BONUS,makeTiles,sum,newRound,legalMoves,place,vOrder,neigh,key,vertexCells,rotations,fits,score,shuffle};
+  return {candidateCells,actPlace,actDraw,actPass,currentMoves,handValue,botTurn,pickMove,endRound,BONUS,makeTiles,sum,newRound,legalMoves,place,vOrder,neigh,key,vertexCells,rotations,fits,score,shuffle};
 })();
 
 
@@ -1112,7 +1112,7 @@ let botGames = [];
 let botScreen = 'home'; // home | setup | play | roundend | end
 let botSetup = {playerId: null, level: 'normal', rounds: 2};
 let botLive = null;     // partida en juego (copia de trabajo)
-let botSel = null, botPend = null, botBusy = false, botMsg = '', botZoom = 1, botForce = false, botRoundInfo = null, botEndId = null;
+let botHelp = false, botSel = null, botPend = null, botBusy = false, botMsg = '', botZoom = 1, botForce = false, botRoundInfo = null, botEndId = null;
 
 function botRedraw(){ botForce = true; try{ render(); } finally { botForce = false; } }
 function botSave(){ if(botLive) Store.updateBotGame(botLive.id, JSON.parse(JSON.stringify(botLive))); }
@@ -1137,7 +1137,7 @@ function botTriSvg(size, nums, up, o){
   P.forEach((p, i) => { const x = p[0] + (cx - p[0]) * 0.52, y = p[1] + (cy - p[1]) * 0.52; s += `<text x="${x}" y="${y + fs * 0.36}" font-size="${fs}" font-weight="900" text-anchor="middle" fill="#1b1f1c">${nums[i]}</text>`; });
   return s + '</svg>';
 }
-function botBoardSvg(st, S, hi, pend){
+function botBoardSvg(st, S, hi, pend, taps){
   const E = TriEngine, H = S * 0.866;
   const keys = Object.keys(st.cells).map(k => k.split(',').map(Number));
   if(!keys.length) keys.push([0, 0]);
@@ -1157,6 +1157,10 @@ function botBoardSvg(st, S, hi, pend){
     const fill = isLast ? '#fff1c9' : (cell.by === 1 ? '#e8edf6' : '#f6e9d2');
     g += `<polygon points="${poly(r, c).join(' ')}" fill="${fill}" stroke="${isLast ? '#b9791f' : '#8a5a14'}" stroke-width="${isLast ? 3 : 1.8}" stroke-linejoin="round"/>` + numbers(r, c, cell.nums);
   });
+  (taps || []).forEach(([r, c]) => {
+    const on = pend && pend.r === r && pend.c === c;
+    g += `<polygon points="${poly(r, c).join(' ')}" fill="${on ? '#e8edf6' : 'rgba(0,0,0,.025)'}" stroke="#b9bdb2" stroke-width="1.2" stroke-dasharray="3 4" data-action="bot-cell" data-r="${r}" data-c="${c}" style="cursor:pointer"/>`;
+  });
   (hi || []).forEach(([r, c]) => {
     const on = pend && pend.r === r && pend.c === c;
     g += `<polygon points="${poly(r, c).join(' ')}" fill="${on ? '#9fd1b5' : '#cfe6d8'}" stroke="#2f6f52" stroke-width="2.6" stroke-dasharray="6 4" data-action="bot-cell" data-r="${r}" data-c="${c}" style="cursor:pointer"/>`;
@@ -1164,6 +1168,7 @@ function botBoardSvg(st, S, hi, pend){
   if(pend) g += `<polygon points="${poly(pend.r, pend.c).join(' ')}" fill="#cfe6d8" stroke="#2f6f52" stroke-width="3" pointer-events="none"/>` + numbers(pend.r, pend.c, pend.nums);
   return {svg: `<svg width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}">${g}</svg>`, W, Hh, X, Y, minR, minC, keys};
 }
+function botAllRots(tile){ const out = []; TriEngine.rotations(tile).forEach((nums, rot) => { if(!out.some(o => o.nums.join() === nums.join())) out.push({rot, nums}); }); return out; }
 function botFitRots(st, r, c, tile){
   const E = TriEngine, out = [];
   E.rotations(tile).forEach((nums, rot) => { if(E.fits(st, r, c, nums) && !out.some(o => o.nums.join() === nums.join())) out.push({rot, nums}); });
@@ -1222,7 +1227,7 @@ function renderBotSetup(){
   players.forEach(p => { html += `<button class="pl ${p.id === botSetup.playerId ? 'sel' : ''}" data-action="bot-setup-player" data-id="${p.id}"><span class="c">${av(p)}</span>${esc(p.name)}</button>`; });
   html += `</div>${players.length ? '' : '<p class="hint">Crea primero un jugador en la pestaña Partida.</p>'}</div>`;
   html += `<div class="card section"><div class="section-title">Nivel del bot</div><div class="seg" style="margin-bottom:6px;">${Object.keys(BOT_LEVELS).map(k => `<button class="${botSetup.level === k ? 'active' : ''}" data-action="bot-setup-level" data-v="${k}">${BOT_LEVELS[k].ic} ${BOT_LEVELS[k].n}</button>`).join('')}</div><div class="hint" style="margin:0;">${BOT_LEVELS[botSetup.level].d}</div></div>`;
-  html += `<div class="card section"><div class="section-title">¿Cuántas rondas?</div><div class="seg" style="margin-bottom:6px;">${[1, 2, 3].map(n => `<button class="${botSetup.rounds === n ? 'active' : ''}" data-action="bot-setup-rounds" data-v="${n}">${n} ronda${n > 1 ? 's' : ''}</button>`).join('')}</div><div class="hint" style="margin:0;">Gana quien sume más puntos al acabar. Tu total de puntos cuenta para el récord. Puedes salir y seguir luego.</div></div>`;
+  html += `<div class="card section"><div class="section-title">¿Cuántas rondas?</div><div class="seg" style="margin-bottom:6px;">${[1, 2, 3].map(n => `<button class="${botSetup.rounds === n ? 'active' : ''}" data-action="bot-setup-rounds" data-v="${n}">${n} ronda${n > 1 ? 's' : ''}</button>`).join('')}</div><div class="hint" style="margin:0;">Una ronda termina cuando alguien se queda sin fichas (o nadie puede jugar). Gana quien sume más puntos al acabar la última. Tu total cuenta para el récord. Puedes salir y seguir luego.</div></div>`;
   html += `<button class="btn primary block" data-action="bot-start" ${botSetup.playerId ? '' : 'disabled'}>Repartir y jugar ▸</button>`;
   viewEl.innerHTML = html;
 }
@@ -1240,18 +1245,19 @@ function renderBotPlay(){
   const humanTurn = st.turn === 0 && !st.over && !botBusy;
   const info = botHandInfo();
   let hi = [];
-  if(humanTurn && botSel != null && st.hands[0][botSel]){
+  if(botHelp && humanTurn && botSel != null && st.hands[0][botSel]){
     const t = st.hands[0][botSel];
     TriEngine.legalMoves(st, st.hands[0]).filter(m => m.ti === botSel).forEach(m => { if(!hi.some(h => h[0] === m.r && h[1] === m.c)) hi.push([m.r, m.c]); });
   }
   const S = Math.round(80 * botZoom);
-  const bd = botBoardSvg(st, S, hi, botPend);
+  const taps = (humanTurn && botSel != null && !botHelp && !st.first) ? TriEngine.candidateCells(st) : [];
+  const bd = botBoardSvg(st, S, hi, botPend, taps);
   const stuck = humanTurn && info.mv.length === 0;
   const canDraw = stuck && st.pile.length > 0 && st.drawn < 3;
   const canPass = stuck && !canDraw;
   let msg = botMsg;
   if(botBusy) msg = '🤖 El bot está pensando…';
-  else if(humanTurn && stuck) msg = (botMsg ? botMsg + ' · ' : '') + (canDraw ? 'No tienes jugada: roba una ficha (−5).' : 'No puedes jugar ni robar: pasa (−10).');
+  else if(humanTurn && stuck && botHelp) msg = (botMsg ? botMsg + ' · ' : '') + (canDraw ? 'No tienes jugada: roba una ficha (−5).' : 'No puedes jugar ni robar: pasa (−10).');
   else if(humanTurn && st.first) msg = 'Empiezas tú: pon tu ficha más alta.';
   let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display);">🔺 Triominos · ${lv.ic} ${lv.n}</b><button class="btn small" data-action="bot-exit">⏸ Salir</button></div>`;
   html += `<div class="bscores"><div class="bsc ${st.turn === 0 && !st.over ? 'turn' : ''}"><span>${esc(me.name)}</span><b>${b.totals[0]}</b></div><div class="bsc ${st.turn === 1 && !st.over ? 'turn' : ''}"><span>🤖 Bot</span><b>${b.totals[1]}</b></div><div class="bsc"><span>Ronda</span><b>${b.round}/${b.rounds}</b></div><div class="bsc"><span>Montón</span><b>${st.pile.length}</b></div></div>`;
@@ -1260,17 +1266,19 @@ function renderBotPlay(){
   html += `<div class="bhand">`;
   if(botPend){
     const t = st.hands[0][botSel];
-    const pts = TriEngine.score(st, botPend.r, botPend.c, botPend.nums, t); const tags = TriEngine.score.tags.slice();
+    const fitsNow = TriEngine.fits(st, botPend.r, botPend.c, botPend.nums);
+    let extra = '';
+    if(botHelp){ if(fitsNow){ const pts = TriEngine.score(st, botPend.r, botPend.c, botPend.nums, t); const tags = TriEngine.score.tags.slice(); extra = `Suma <b>${pts}</b>${botTagText(tags) ? ' · <b>' + botTagText(tags) + '</b>' : ''}`; } else extra = '<span style="color:var(--danger);">Así no encaja</span>'; }
     const up = (botPend.r + botPend.c) % 2 === 0;
-    html += `<div style="text-align:center;">${botTriSvg(110, botPend.nums, up, {fill: '#cfe6d8', stroke: '#2f6f52', sw: 3, fs: 30})}<div style="font-size:13px; margin:0 0 6px;">Suma <b>${pts}</b>${botTagText(tags) ? ' · <b>' + botTagText(tags) + '</b>' : ''}</div></div>`;
-    html += `<div class="bacts"><button class="btn" data-action="bot-rot" ${botPend.rots.length < 2 ? 'disabled' : ''}>↻ Girar</button><button class="btn" data-action="bot-unpick">Cancelar</button><button class="btn primary" data-action="bot-place">✓ Poner</button></div>`;
+    html += `<div style="text-align:center;">${botTriSvg(110, botPend.nums, up, {fill: '#cfe6d8', stroke: '#2f6f52', sw: 3, fs: 30})}<div style="font-size:13px; margin:0 0 6px; min-height:18px;">${extra}</div></div>`;
+    html += `<div class="bacts"><button class="btn" data-action="bot-rot">↻ Girar</button><button class="btn" data-action="bot-unpick">Cancelar</button><button class="btn primary" data-action="bot-place">✓ Poner</button></div>`;
   } else {
-    html += `<div class="hint" style="margin:0 0 3px; text-align:center;">${humanTurn ? (botSel != null ? 'Toca un hueco verde del tablero' : 'Tu mano: toca una ficha') : 'Tu mano'}</div><div class="btiles">`;
+    html += `<div class="hint" style="margin:0 0 3px; text-align:center;">${humanTurn ? (botSel != null ? 'Toca el sitio del tablero donde la quieres poner' : 'Tu mano: toca una ficha') : 'Tu mano'}</div><div class="btiles">`;
     info.hand.forEach((t, i) => {
       const ok = info.playable.has(i), sel = botSel === i;
-      html += `<button class="btile ${sel ? 'sel' : ''} ${humanTurn && !ok && !stuck ? 'off' : ''}" data-action="bot-pick" data-i="${i}">${botTriSvg(56, t, true, {fill: sel ? '#cfe6d8' : '#f6e9d2', stroke: sel ? '#2f6f52' : '#8a5a14', sw: sel ? 3 : 2, fs: 16})}</button>`;
+      html += `<button class="btile ${sel ? 'sel' : ''} ${botHelp && humanTurn && !ok && !stuck ? 'off' : ''}" data-action="bot-pick" data-i="${i}">${botTriSvg(56, t, true, {fill: sel ? '#cfe6d8' : '#f6e9d2', stroke: sel ? '#2f6f52' : '#8a5a14', sw: sel ? 3 : 2, fs: 16})}</button>`;
     });
-    html += `</div><div class="bacts"><button class="btn" data-action="bot-draw" ${canDraw ? '' : 'disabled'}>📥 Robar (−5)</button><button class="btn" data-action="bot-pass" ${canPass ? '' : 'disabled'}>⏭ Pasar (−10)</button></div>`;
+    html += `</div><div class="bacts"><button class="btn" data-action="bot-draw" ${humanTurn ? '' : 'disabled'}>📥 Robar (−5)</button><button class="btn" data-action="bot-pass" ${humanTurn ? '' : 'disabled'}>⏭ Pasar (−10)</button><button class="btn ${botHelp ? 'gold' : ''}" data-action="bot-help">💡 Ayuda</button></div>`;
   }
   html += `</div>`;
   viewEl.innerHTML = html;
@@ -1371,12 +1379,12 @@ async function botAction(action, el){
       const p = findPlayer(botSetup.playerId); if(!p) return;
       const obj = botNewGameObj(p, botSetup.level, botSetup.rounds);
       const id = await Store.addBotGame(obj);
-      botLive = {id, ...obj}; botScreen = 'play'; botSel = null; botPend = null; botMsg = ''; botZoom = 1;
+      botHelp = false; botLive = {id, ...obj}; botScreen = 'play'; botSel = null; botPend = null; botMsg = ''; botZoom = 1;
       botStartRoundIfBot(); break;
     }
     case 'bot-resume': {
       const g = botGames.find(x => x.id === el.dataset.id); if(!g) return;
-      botLive = JSON.parse(JSON.stringify(g)); botScreen = 'play'; botSel = null; botPend = null; botMsg = ''; botZoom = 1;
+      botHelp = false; botLive = JSON.parse(JSON.stringify(g)); botScreen = 'play'; botSel = null; botPend = null; botMsg = ''; botZoom = 1;
       botStartRoundIfBot(); break;
     }
     case 'bot-discard': {
@@ -1386,20 +1394,21 @@ async function botAction(action, el){
     }
     case 'bot-exit': botSave(); botScreen = 'home'; botLive = null; botSel = null; botPend = null; render(); break;
     case 'bot-zoom': botZoom = Math.max(0.6, Math.min(1.7, botZoom + Number(el.dataset.v) * 0.2)); botForce_center = false; botRedraw(); break;
+    case 'bot-help': botHelp = !botHelp; if(botHelp && botLive) botLive.stats.helps = (botLive.stats.helps || 0) + 1; botRedraw(); break;
     case 'bot-center': { const bd = document.getElementById('bboard'); if(bd) botCenter(bd); break; }
     case 'bot-pick': {
       if(!botLive || botBusy || botLive.st.turn !== 0) return;
       const i = Number(el.dataset.i), st = botLive.st;
       if(botSel === i && !botPend){ botSel = null; botRedraw(); break; }
-      const ok = E.legalMoves(st, st.hands[0]).some(m => m.ti === i);
-      if(!ok){ botMsg = 'Esa ficha no encaja en ningún sitio.'; botRedraw(); break; }
+      if(st.first){ const only = E.legalMoves(st, st.hands[0]).some(m => m.ti === i); if(!only){ botMsg = 'Para empezar hay que poner la ficha más alta (el triple mayor o, si no, la de más puntos).'; botRedraw(); break; } }
       botSel = i; botPend = null; botMsg = '';
-      if(st.first){ const rots = botFitRots(st, 0, 0, st.hands[0][i]); botPend = {r: 0, c: 0, rots, i: 0, nums: rots[0].nums}; }
+      if(st.first){ const rots = botAllRots(st.hands[0][i]); botPend = {r: 0, c: 0, rots, i: 0, nums: rots[0].nums}; }
       botRedraw(); break;
     }
     case 'bot-cell': {
       const st = botLive.st, r = Number(el.dataset.r), c = Number(el.dataset.c);
-      const rots = botFitRots(st, r, c, st.hands[0][botSel]); if(!rots.length) return;
+      const rots = botAllRots(st.hands[0][botSel]);
+      const k = rots.findIndex(o => E.fits(st, r, c, o.nums)); if(k > 0){ const f = rots.splice(k, 1)[0]; rots.unshift(f); }
       botPend = {r, c, rots, i: 0, nums: rots[0].nums}; botRedraw(); break;
     }
     case 'bot-rot': botPend.i = (botPend.i + 1) % botPend.rots.length; botPend.nums = botPend.rots[botPend.i].nums; botRedraw(); break;
@@ -1407,6 +1416,7 @@ async function botAction(action, el){
     case 'bot-place': {
       if(!botPend || botBusy) return;
       const st = botLive.st, t = st.hands[0][botSel];
+      if(!E.fits(st, botPend.r, botPend.c, botPend.nums) || (!st.first && !E.candidateCells(st).some(([a, b]) => a === botPend.r && b === botPend.c))){ botMsg = 'Esa ficha no encaja ahí. Prueba a girarla o a ponerla en otro sitio.'; botRedraw(); break; }
       const pts = E.score(st, botPend.r, botPend.c, botPend.nums, t);
       const mv = {ti: botSel, r: botPend.r, c: botPend.c, rot: botPend.rots[botPend.i].rot, nums: botPend.nums, pts};
       const res = E.actPlace(st, mv); botSel = null; botPend = null;
@@ -1415,12 +1425,20 @@ async function botAction(action, el){
       await botAfterHuman(); break;
     }
     case 'bot-draw': {
-      const st = botLive.st; const d = E.actDraw(st);
+      const st = botLive.st;
+      if(!botBusy && st.turn === 0){
+        if(E.legalMoves(st, st.hands[0]).length){ botMsg = 'Todavía tienes alguna jugada: no puedes robar.'; botRedraw(); break; }
+        if(!st.pile.length || st.drawn >= 3){ botMsg = 'Ya no puedes robar más: tienes que pasar.'; botRedraw(); break; }
+      }
+      const d = E.actDraw(st);
       if(d) botApplyEvents([{type: 'draw', who: 0, res: d}]);
       botSave(); botRedraw(); break;
     }
     case 'bot-pass': {
-      const st = botLive.st; const res = E.actPass(st);
+      const st = botLive.st;
+      if(E.legalMoves(st, st.hands[0]).length){ botMsg = 'Todavía tienes alguna jugada: no puedes pasar.'; botRedraw(); break; }
+      if(st.pile.length && st.drawn < 3){ botMsg = 'Antes de pasar tienes que robar (hasta 3 fichas).'; botRedraw(); break; }
+      const res = E.actPass(st);
       botApplyEvents([{type: 'pass', who: 0, res}]);
       botSel = null; botPend = null; await botAfterHuman(); break;
     }
