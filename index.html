@@ -1117,7 +1117,7 @@ const TriEngine=(function(){
 const BOT_LEVELS = {facil: {ic: '😊', n: 'Fácil', d: 'Juega cualquier ficha que encaje.'}, normal: {ic: '🙂', n: 'Normal', d: 'Elige la jugada que más puntos da.'}, dificil: {ic: '😈', n: 'Difícil', d: 'Puntos, fichas altas fuera y no te regala hexágonos.'}};
 let botGames = [];
 let botScreen = 'home'; // home | setup | play | roundend | end
-let botSetup = {playerId: null, level: 'normal', rounds: 2, kind: 'triominos'};
+let botSetup = {playerId: null, level: 'normal', rounds: 2, kind: 'triominos', rules: 'oficial'};
 let botLive = null;     // partida en juego (copia de trabajo)
 let botHelp = false, botSel = null, botPend = null, botBusy = false, botMsg = '', botZoom = 1, botForce = false, botRoundInfo = null, botEndId = null;
 
@@ -1185,9 +1185,10 @@ function botFitRots(st, r, c, tile){
 }
 
 /* --- pantallas --- */
+function botKey(b){ return (b.kind || 'triominos') + (b.kind === 'qwirkle' && b.rules === 'casa' ? ':casa' : ''); }
 function botRecordFor(pid, kind){
   kind = kind || 'triominos';
-  const fin = botGames.filter(b => (b.kind || 'triominos') === kind && b.status === 'finished' && b.playerId === pid);
+  const fin = botGames.filter(b => botKey(b) === kind && b.status === 'finished' && b.playerId === pid);
   const r = {n: fin.length, w: 0, l: 0, d: 0, best: {}, byLevel: {}, bridges: 0, hexes: 0, qw: 0};
   fin.forEach(b => {
     const me = b.totals[0], bot = b.totals[1];
@@ -1222,17 +1223,18 @@ function renderBot(){
 
 let botRecGame = 'triominos';
 const BOT_GAMES = {triominos: {ic: '🔺', n: 'Triominos', bg: '#ece3f4'}, qwirkle: {ic: '🔷', n: 'Qwirkle', bg: '#e2e8f6'}};
+const BOT_REC = {triominos: {ic: '🔺', n: 'Triominos'}, qwirkle: {ic: '🔷', n: 'Qwirkle'}, 'qwirkle:casa': {ic: '🔷', n: 'Qwirkle · mi regla'}};
 function renderBotRecord(){
   let html = `<button class="btn ghost" data-action="bot-home" style="margin-bottom:6px;">◂ Bot</button><h2 style="margin:0 0 10px; font-family:var(--font-display);">🏆 Registros contra el bot</h2>`;
-  html += `<div class="chip-row" style="margin-bottom:10px;">${Object.keys(BOT_GAMES).map(k => `<button class="chip ${botRecGame === k ? 'selected' : ''}" data-action="bot-rec-game" data-v="${k}"><span class="ic">${BOT_GAMES[k].ic}</span>${BOT_GAMES[k].n}</button>`).join('')}</div>`;
-  const fin = botGames.filter(x => x.kind === botRecGame && x.status === 'finished');
+  html += `<div class="chip-row" style="margin-bottom:10px;">${Object.keys(BOT_REC).map(k => `<button class="chip ${botRecGame === k ? 'selected' : ''}" data-action="bot-rec-game" data-v="${k}"><span class="ic">${BOT_REC[k].ic}</span>${BOT_REC[k].n}</button>`).join('')}</div>`;
+  const fin = botGames.filter(x => botKey(x) === botRecGame && x.status === 'finished');
   html += `<div class="card section"><div class="section-title">Por jugador</div>`;
   const recs = players.map(p => ({p, r: botRecordFor(p.id, botRecGame)})).filter(x => x.r.n);
   if(!recs.length) html += `<p class="hint" style="margin:0;">Aún no hay partidas terminadas. Aquí saldrán las victorias y el mejor total de puntos de cada jugador.</p>`;
   recs.sort((a, b) => b.r.w - a.r.w || b.r.n - a.r.n).forEach(({p, r}) => {
     html += `<div style="display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-top:1px solid var(--border);"><span class="gic" style="margin:0; width:40px; height:40px;">${av(p)}</span><div style="flex:1; min-width:0;"><b>${esc(p.name)}</b> <span class="muted">· ${r.w} ganadas, ${r.l} perdidas${r.d ? ', ' + r.d + ' empates' : ''}</span>
       <div class="hint" style="margin:3px 0;">${[1, 2, 3].filter(k => r.best[k]).map(k => `<b>${k} ronda${k > 1 ? 's' : ''}:</b> récord ${r.best[k].val} pts (${BOT_LEVELS[r.best[k].level].ic})`).join(' · ')}</div>
-      <div class="hint" style="margin:0;">${Object.keys(BOT_LEVELS).filter(k => r.byLevel[k]).map(k => `${BOT_LEVELS[k].ic} ${r.byLevel[k].w}-${r.byLevel[k].l}`).join(' · ')}${botRecGame === 'qwirkle' ? (r.qw ? ` · 🔷 ${r.qw} Qwirkles` : '') : (r.bridges || r.hexes ? ` · 🌉 ${r.bridges} · ⬡ ${r.hexes}` : '')}</div></div></div>`;
+      <div class="hint" style="margin:0;">${Object.keys(BOT_LEVELS).filter(k => r.byLevel[k]).map(k => `${BOT_LEVELS[k].ic} ${r.byLevel[k].w}-${r.byLevel[k].l}`).join(' · ')}${botRecGame.indexOf('qwirkle') === 0 ? (r.qw ? ` · 🔷 ${r.qw} Qwirkles` : '') : (r.bridges || r.hexes ? ` · 🌉 ${r.bridges} · ⬡ ${r.hexes}` : '')}</div></div></div>`;
   });
   html += `</div>`;
   const hist = fin.sort((a, b) => (b.finishedAt || '').localeCompare(a.finishedAt || '')).slice(0, 15);
@@ -1250,6 +1252,7 @@ function renderBotSetup(){
   players.forEach(p => { html += `<button class="pl ${p.id === botSetup.playerId ? 'sel' : ''}" data-action="bot-setup-player" data-id="${p.id}"><span class="c">${av(p)}</span>${esc(p.name)}</button>`; });
   html += `</div>${players.length ? '' : '<p class="hint">Crea primero un jugador en la pestaña Partida.</p>'}</div>`;
   html += `<div class="card section"><div class="section-title">Nivel del bot</div><div class="seg" style="margin-bottom:6px;">${Object.keys(BOT_LEVELS).map(k => `<button class="${botSetup.level === k ? 'active' : ''}" data-action="bot-setup-level" data-v="${k}">${BOT_LEVELS[k].ic} ${BOT_LEVELS[k].n}</button>`).join('')}</div><div class="hint" style="margin:0;">${BOT_LEVELS[botSetup.level].d}</div></div>`;
+  if(botSetup.kind === 'qwirkle') html += `<div class="card section"><div class="section-title">Reglas</div><div class="seg" style="margin-bottom:6px;"><button class="${botSetup.rules !== 'casa' ? 'active' : ''}" data-action="bot-setup-rules" data-v="oficial">Oficiales</button><button class="${botSetup.rules === 'casa' ? 'active' : ''}" data-action="bot-setup-rules" data-v="casa">Mi regla (difícil)</button></div><div class="hint" style="margin:0;">${botSetup.rules === 'casa' ? 'En cada ficha donde se cruzan una fila y una columna, una tiene que ser de color (mismo color, formas distintas) y la otra de forma (misma forma, colores distintos). Tiene su propio registro.' : 'Cada fila y cada columna: mismo color con formas distintas, o misma forma con colores distintos.'}</div></div>`;
   html += `<div class="card section"><div class="section-title">¿Cuántas rondas?</div><div class="seg" style="margin-bottom:6px;">${[1, 2, 3].map(n => `<button class="${botSetup.rounds === n ? 'active' : ''}" data-action="bot-setup-rounds" data-v="${n}">${n} ronda${n > 1 ? 's' : ''}</button>`).join('')}</div><div class="hint" style="margin:0;">${botSetup.kind === 'qwirkle' ? 'Una ronda termina cuando alguien se queda sin fichas con la bolsa vacía (o nadie puede jugar).' : 'Una ronda termina cuando alguien se queda sin fichas (o nadie puede jugar).'} Gana quien sume más puntos al acabar la última. Tu total cuenta para el récord. Puedes salir y seguir luego.</div></div>`;
   html += `<button class="btn primary block" data-action="bot-start" ${botSetup.playerId ? '' : 'disabled'}>Repartir y jugar ▸</button>`;
   viewEl.innerHTML = html;
@@ -1340,15 +1343,15 @@ function renderBotRoundEnd(){
 function renderBotEnd(){
   const b = botGames.find(x => x.id === botEndId) || botLive; if(!b){ botScreen = 'home'; return renderBot(); }
   const win = b.totals[0] > b.totals[1], tie = b.totals[0] === b.totals[1];
-  const rec = botRecordFor(b.playerId, b.kind || 'triominos');
+  const rec = botRecordFor(b.playerId, botKey(b));
   const best = rec.best[b.rounds];
-  const isRecord = best && best.val === b.totals[0] && rec.n > 0 && botGames.filter(x => x.playerId === b.playerId && (x.kind || 'triominos') === (b.kind || 'triominos') && x.status === 'finished' && x.rounds === b.rounds && x.id !== b.id && x.totals[0] >= b.totals[0]).length === 0;
+  const isRecord = best && best.val === b.totals[0] && rec.n > 0 && botGames.filter(x => x.playerId === b.playerId && botKey(x) === botKey(b) && x.status === 'finished' && x.rounds === b.rounds && x.id !== b.id && x.totals[0] >= b.totals[0]).length === 0;
   let html = `<div class="card section" style="text-align:center;"><div class="section-title">Fin de la partida · ${BOT_LEVELS[b.level].ic} ${BOT_LEVELS[b.level].n} · ${b.rounds} ronda${b.rounds > 1 ? 's' : ''}</div>
     <div style="font-size:26px; font-weight:800; margin:6px 0;">${tie ? '🤝 Empate' : (win ? '🏆 ¡Ganaste!' : '🤖 Ganó el bot')}</div>
     <div class="res-row" style="display:flex; justify-content:space-around; font-size:18px; margin:8px 0;"><span>${esc(b.playerName)} <b style="font-family:var(--font-mono);">${b.totals[0]}</b></span><span>🤖 <b style="font-family:var(--font-mono);">${b.totals[1]}</b></span></div>
     ${isRecord ? `<div class="res-banner">⭐ ¡Nuevo récord en ${b.rounds} ronda${b.rounds > 1 ? 's' : ''}!</div>` : ''}
     <div class="hint">${b.kind === 'qwirkle' ? 'Tus Qwirkles: 🔷 ' + b.stats.qw[0] : 'Tus bonificaciones: 🌉 ' + b.stats.bridges[0] + ' puentes · ⬡ ' + b.stats.hexes[0] + ' hexágonos'}</div></div>
-    <button class="btn primary block" style="margin-bottom:8px;" data-action="bot-new" data-kind="${b.kind || 'triominos'}">Otra partida</button><button class="btn block" data-action="bot-record" data-kind="${b.kind || 'triominos'}">Ver el registro</button>`;
+    <button class="btn primary block" style="margin-bottom:8px;" data-action="bot-new" data-kind="${b.kind || 'triominos'}">Otra partida</button><button class="btn block" data-action="bot-record" data-kind="${botKey(b)}">Ver el registro</button>`;
   viewEl.innerHTML = html;
 }
 
@@ -1404,6 +1407,7 @@ async function botAction(action, el){
     case 'bot-record': if(el.dataset.kind) botRecGame = el.dataset.kind; botScreen = 'record'; botLive = null; render(); break;
     case 'bot-rec-game': botRecGame = el.dataset.v; render(); break;
     case 'bot-setup-player': botSetup.playerId = el.dataset.id; render(); break;
+    case 'bot-setup-rules': botSetup.rules = el.dataset.v; render(); break;
     case 'bot-setup-level': botSetup.level = el.dataset.v; render(); break;
     case 'bot-setup-rounds': botSetup.rounds = Number(el.dataset.v); render(); break;
     case 'bot-start': {
@@ -1413,7 +1417,7 @@ async function botAction(action, el){
         openConfirm('Ya tiene una partida abierta', `<p class="muted">${esc(p.name)} ya tiene una partida de ${BOT_GAMES[botSetup.kind].n} a medias (ronda ${dup.round}/${dup.rounds}, ${dup.totals[0]}–${dup.totals[1]}). Cada jugador puede tener una abierta por juego. ¿La descartas y empiezas otra? Si no, vuelve atrás y pulsa «Continuar».</p>`, 'Descartar y empezar', true, async () => { await Store.deleteBotGame(dup.id); closeModal(); botAction('bot-start', el); });
         return;
       }
-      const obj = botSetup.kind === 'qwirkle' ? qwNewGameObj(p, botSetup.level, botSetup.rounds) : botNewGameObj(p, botSetup.level, botSetup.rounds);
+      const obj = botSetup.kind === 'qwirkle' ? qwNewGameObj(p, botSetup.level, botSetup.rounds, botSetup.rules) : botNewGameObj(p, botSetup.level, botSetup.rounds);
       const id = await Store.addBotGame(obj);
       botBusy = false; botHelp = false; botLive = {id, ...obj}; botScreen = 'play'; botSel = null; botPend = null; botMsg = ''; botZoom = 1;
       botStartRoundIfBot(); break;
@@ -1485,7 +1489,7 @@ async function botAction(action, el){
         b.status = 'finished'; b.finishedAt = nowISO(); b.winner = b.totals[0] > b.totals[1] ? 0 : (b.totals[0] < b.totals[1] ? 1 : null);
         botSave(); botEndId = b.id; botScreen = 'end'; render();
       } else {
-        b.round++; b.lastBot = ''; b.roundPts = [0, 0]; b.st = b.kind === 'qwirkle' ? QwEngine.newRound(Math.random) : E.newRound(Math.random, null); b.lastBotCells = []; botMsg = ''; botSel = null; botPend = null;
+        b.round++; b.lastBot = ''; b.roundPts = [0, 0]; b.st = b.kind === 'qwirkle' ? QwEngine.newRound(Math.random) : E.newRound(Math.random, null); if(b.kind === 'qwirkle') b.st.house = b.rules === 'casa'; b.lastBotCells = []; botMsg = ''; botSel = null; botPend = null;
         botSave(); botScreen = 'play'; botStartRoundIfBot();
       }
       break;
@@ -1540,6 +1544,14 @@ const QwEngine=(function(){
         const run=runAt(get,p.r,p.c,dr,dc);
         if(!validLine(run.tiles))return {ok:false,reason:run.tiles.length>6?'Una línea no puede pasar de 6 fichas.':'Cada fila o columna tiene que ser del mismo color (formas distintas) o de la misma forma (colores distintos), sin repetir.'};
         if(run.tiles.length>1){const k=dr+'|'+run.start.join(',');if(!lines[k]){lines[k]=1;score+=run.tiles.length;if(run.tiles.length===6){score+=6;qw++;}}}
+      }
+    }
+    if(st.house){
+      const typ=ts=>ts.every(t=>t[0]===ts[0][0])?'c':'s';
+      for(const p of pl)for(const [dr,dc] of [[0,1],[1,0]]){
+        const R=runAt(get,p.r,p.c,dr,dc);if(R.tiles.length<2)continue;const tr=typ(R.tiles);
+        for(let i=0;i<R.tiles.length;i++){const P=runAt(get,R.start[0]+dr*i,R.start[1]+dc*i,dc,dr);
+          if(P.tiles.length>1&&typ(P.tiles)===tr)return {ok:false,reason:'Con tu regla, la fila y la columna que se cruzan en una ficha tienen que ser de distinto tipo (una de color y otra de forma).'};}
       }
     }
     if(score===0)score=1;
@@ -1650,9 +1662,10 @@ function qwTileG(t, x, y, size, o){
   return `<g transform="translate(${x},${y}) scale(${sc})" ${o.attrs || ''}><rect x="1" y="1" width="38" height="38" rx="6" fill="${o.fill || '#232836'}" stroke="${o.stroke || '#0e1118'}" stroke-width="${o.sw || 1.5}"/>${QW_SHAPES[t[1]](QW_COL[t[0]])}</g>`;
 }
 function qwTileSvg(t, size, o){ return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="display:block">${qwTileG(t, 0, 0, size, o)}</svg>`; }
-function qwNewGameObj(p, level, rounds){
-  return {kind: 'qwirkle', playerId: p.id, playerName: p.name, playerIcon: p.icon, level, rounds, round: 1, status: 'live', totals: [0, 0], roundPts: [0, 0], roundLog: [],
-    stats: {qw: [0, 0]}, st: QwEngine.newRound(Math.random), createdAt: nowISO(), finishedAt: null, winner: null, lastBot: '', lastBotCells: []};
+function qwNewGameObj(p, level, rounds, rules){
+  const st0 = QwEngine.newRound(Math.random); st0.house = rules === 'casa';
+  return {kind: 'qwirkle', rules: rules === 'casa' ? 'casa' : 'oficial', playerId: p.id, playerName: p.name, playerIcon: p.icon, level, rounds, round: 1, status: 'live', totals: [0, 0], roundPts: [0, 0], roundLog: [],
+    stats: {qw: [0, 0]}, st: st0, createdAt: nowISO(), finishedAt: null, winner: null, lastBot: '', lastBotCells: []};
 }
 function qwBoardSvg(st, CS, taps, hiCells){
   const cells = Object.keys(st.cells).map(k => k.split(',').map(Number));
@@ -1702,7 +1715,7 @@ function renderQwPlay(){
   }
   const bd = qwBoardSvg(st, CS, taps, b.lastBotCells);
   let msg = botMsg; if(botBusy) msg = '🤖 El bot está pensando…'; else if(humanTurn && st.first && !msg) msg = 'Empiezas tú: forma una línea de fichas del mismo color (o de la misma forma) y pulsa «Terminar turno».';
-  let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display);">🔷 Qwirkle · ${lv.ic} ${lv.n}</b><button class="btn small" data-action="bot-exit">⏸ Salir</button></div>`;
+  let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display);">🔷 Qwirkle${b.rules === 'casa' ? ' (mi regla)' : ''} · ${lv.ic} ${lv.n}</b><button class="btn small" data-action="bot-exit">⏸ Salir</button></div>`;
   html += `<div class="bscores"><div class="bsc ${st.turn === 0 ? 'turn' : ''}"><span>${esc(me.name)}</span><b>${b.totals[0]}</b></div><div class="bsc ${st.turn === 1 ? 'turn' : ''}"><span>🤖 Bot</span><b>${b.totals[1]}</b></div><div class="bsc"><span>Ronda</span><b>${b.round}/${b.rounds}</b></div><div class="bsc"><span>Bolsa</span><b>${st.bag.length}</b></div></div>`;
   const backs = st.hands[1].map(() => `<svg width="24" height="24" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="4" fill="#6f8fc4" stroke="#3b6fb6" stroke-width="2"/><text x="12" y="17" font-size="12" font-weight="800" text-anchor="middle" fill="#fff">?</text></svg>`).join('');
   html += `<div class="bback"><span class="muted" style="font-size:12px; white-space:nowrap;">🤖 Fichas del bot (${st.hands[1].length}):</span><span class="bbt" style="gap:3px;">${backs || '—'}</span></div>`;
