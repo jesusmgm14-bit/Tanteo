@@ -1118,7 +1118,7 @@ const TriEngine=(function(){
 const BOT_LEVELS = {facil: {ic: '😊', n: 'Fácil', d: 'Juega cualquier ficha que encaje.'}, normal: {ic: '🙂', n: 'Normal', d: 'Elige la jugada que más puntos da.'}, dificil: {ic: '😈', n: 'Difícil', d: 'Puntos, fichas altas fuera y no te regala hexágonos.'}};
 let botGames = [];
 let botScreen = 'home'; // home | setup | play | roundend | end
-let botSetup = {playerId: null, level: 'normal', rounds: 2, kind: 'triominos', rules: 'oficial', opp: 'bot', color: 'azul', best: 1};
+let botSetup = {playerId: null, level: 'normal', rounds: 2, kind: 'triominos', rules: 'casa', opp: 'bot', color: 'azul', best: 1};
 let botLive = null;     // partida en juego (copia de trabajo)
 let botHelp = false, botSel = null, botPend = null, botBusy = false, botMsg = '', botZoom = 1, botForce = false, botRoundInfo = null, botEndId = null;
 
