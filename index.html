@@ -1239,6 +1239,7 @@ function botHandInfo(){
 }
 function renderBotPlay(){
   const b = botLive, st = b.st;
+  if(st.over){ botRoundInfo = b.roundInfo || {winner: null, bonus: 0, outBy: null}; botScreen = 'roundend'; return renderBotRoundEnd(); }
   const old = viewEl.querySelector('.bboard');
   const keep = old ? {l: old.scrollLeft, t: old.scrollTop} : null;
   const lv = BOT_LEVELS[b.level], me = findPlayer(b.playerId) || {name: b.playerName, icon: b.playerIcon};
@@ -1349,14 +1350,14 @@ function botApplyEnd(end){
   const b = botLive;
   if(end.winner != null){ b.totals[end.winner] += end.bonus; b.roundPts[end.winner] += end.bonus; }
   b.roundLog.push(b.roundPts.slice());
-  botRoundInfo = {winner: end.winner, bonus: end.bonus, outBy: end.outBy};
+  botRoundInfo = {winner: end.winner, bonus: end.bonus, outBy: end.outBy}; b.roundInfo = botRoundInfo;
 }
 async function botAfterHuman(){
   const b = botLive, st = b.st;
   if(st.over){ return botGoRoundEnd(); }
   if(st.turn === 1){
     botBusy = true; botRedraw(); await sleep(850);
-    if(!botLive || botLive !== b) return;
+    if(!botLive || botLive !== b){ botBusy = false; return; }
     const evs = TriEngine.botTurn(st, b.level, Math.random);
     botBusy = false; botApplyEvents(evs); botSave();
     if(st.over) return botGoRoundEnd();
@@ -1379,12 +1380,13 @@ async function botAction(action, el){
       const p = findPlayer(botSetup.playerId); if(!p) return;
       const obj = botNewGameObj(p, botSetup.level, botSetup.rounds);
       const id = await Store.addBotGame(obj);
-      botHelp = false; botLive = {id, ...obj}; botScreen = 'play'; botSel = null; botPend = null; botMsg = ''; botZoom = 1;
+      botBusy = false; botHelp = false; botLive = {id, ...obj}; botScreen = 'play'; botSel = null; botPend = null; botMsg = ''; botZoom = 1;
       botStartRoundIfBot(); break;
     }
     case 'bot-resume': {
       const g = botGames.find(x => x.id === el.dataset.id); if(!g) return;
-      botHelp = false; botLive = JSON.parse(JSON.stringify(g)); botScreen = 'play'; botSel = null; botPend = null; botMsg = ''; botZoom = 1;
+      botBusy = false; botHelp = false; botLive = JSON.parse(JSON.stringify(g)); botScreen = 'play'; botSel = null; botPend = null; botMsg = ''; botZoom = 1;
+      if(botLive.st.over){ botRoundInfo = botLive.roundInfo || {winner: null, bonus: 0, outBy: null}; botScreen = 'roundend'; render(); break; }
       botStartRoundIfBot(); break;
     }
     case 'bot-discard': {
@@ -1392,7 +1394,7 @@ async function botAction(action, el){
       openConfirm('Descartar partida', `<p class="muted">Se borra la partida a medias de ${esc(g.playerName)} (no cuenta en el registro).</p>`, 'Descartar', true, async () => { await Store.deleteBotGame(g.id); closeModal(); });
       break;
     }
-    case 'bot-exit': botSave(); botScreen = 'home'; botLive = null; botSel = null; botPend = null; render(); break;
+    case 'bot-exit': botBusy = false; botSave(); botScreen = 'home'; botLive = null; botSel = null; botPend = null; render(); break;
     case 'bot-zoom': botZoom = Math.max(0.6, Math.min(1.7, botZoom + Number(el.dataset.v) * 0.2)); botForce_center = false; botRedraw(); break;
     case 'bot-help': botHelp = !botHelp; if(botHelp && botLive) botLive.stats.helps = (botLive.stats.helps || 0) + 1; botRedraw(); break;
     case 'bot-center': { const bd = document.getElementById('bboard'); if(bd) botCenter(bd); break; }
