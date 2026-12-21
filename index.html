@@ -272,6 +272,10 @@ table.score-table tr.total td{border-top:2px solid var(--text); border-bottom:no
 .recpill{display:inline-block; font-size:12px; padding:2px 8px; border-radius:20px; background:var(--surface-2); color:var(--text); white-space:nowrap;}
 .recpill.win{background:#dcefe4; color:#1f6b46; font-weight:700;} .recpill.lose{background:#f7dcd8; color:#a0372c; font-weight:700;} .recpill.gold{background:var(--gold-soft); color:#7a5a12; font-weight:700;}
 .rechist{display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--border); font-size:14px;}
+.sumodes{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px;}
+.sumode{display:flex; flex-direction:column; align-items:center; justify-content:center; height:92px; border:1.5px solid var(--border); border-radius:14px; background:var(--surface); font:inherit; color:inherit; cursor:pointer; padding:4px;}
+.sumode .mi{font-size:30px; line-height:1.1;} .sumode .mn{font-size:12px; font-weight:700; margin-top:3px;} .sumode .mr{font-size:10.5px; color:var(--text-muted); margin-top:2px; font-family:var(--font-mono);}
+.sumode.sel{border-color:var(--accent); background:var(--accent-soft); box-shadow:0 0 0 1px var(--accent) inset;}
 .supad{display:grid; grid-template-columns:repeat(9,1fr); gap:4px; margin-top:10px;}
 .sunum{position:relative; min-height:48px; border:1.5px solid var(--border); border-radius:10px; background:var(--surface); font:inherit; font-size:21px; font-weight:700; color:var(--text); cursor:pointer; padding:0;}
 .sunum small{position:absolute; right:3px; bottom:1px; font-size:9px; font-weight:600; color:var(--text-muted);}
@@ -2418,6 +2422,7 @@ function suHelp(mode){
   const h = SU_HELP[mode]; if(!h) return;
   let body = ''; for(let k = 0; k < h.length; k += 2){ body += `<div style="font-weight:700; margin-top:10px;">${h[k]}</div>`; if(h[k] === 'Ejemplo' || h[k].indexOf('Ejemplo') === 0 || (k === 2 && mode === 'territorios')) body += suExSvg(mode); body += `<div class="muted" style="font-size:14px; line-height:1.4;">${h[k + 1]}</div>`; }
   if(mode === 'duelo' || mode === 's6') { /* ejemplo ya incluido */ }
+  body += `<div style="font-weight:700; margin-top:10px;">Ayudas</div><div class="muted" style="font-size:14px; line-height:1.4;"><b>💡 Ayuda</b>: te dice qué números caben en la casilla marcada y señala los fallos. <b>🔍 Pista</b>: te dice el número exacto de la casilla marcada, pero cuesta ${SU_TIMED.includes(mode) ? '30 segundos de tiempo' : '1 punto'}.</div>`;
   modalRoot.innerHTML = `<div class="modal-card" style="max-height:88vh; overflow:auto;"><h3 class="modal-title">${SU_MODES[mode].ic} ${SU_MODES[mode].n}</h3><div>${body}</div><div class="modal-actions" style="margin-top:14px;"><button class="btn primary" data-action="modal-close">Entendido</button></div></div>`;
   modalRoot.hidden = false;
 }
@@ -2425,6 +2430,12 @@ function suHelp(mode){
 let suSel = -1, suNotes = false, suTimer = null, suPaused = false;
 const suFmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const suTimed = st => SU_TIMED.includes(st.mode);
+function suRecordFor(pid, mode, pz){
+  const g = botGames.filter(x => x.kind === 'sudoku' && x.status === 'finished' && x.playerId === pid && x.su && x.su.mode === mode && x.su.pz === pz);
+  if(!g.length) return null;
+  if(SU_TIMED.includes(mode)){ const w = g.filter(x => x.totals[0] > x.totals[1] && x.stats.time).sort((a, c) => a.stats.time[0] - c.stats.time[0])[0]; return w ? suFmt(w.stats.time[0]) : null; }
+  return Math.max(...g.map(x => x.totals[0])) + ' pts';
+}
 function suNewGameObj(p, setup){
   const mode = setup.suMode || 'duelo', pz = setup.suPz || 'medio', level = setup.level;
   const per = {kakuro: {facil: 20, normal: 13, dificil: 8}, s6: {facil: 14, normal: 8, dificil: 5}, killer: {facil: 14, normal: 9, dificil: 5.5}, thermo: {facil: 14, normal: 9, dificil: 5.5}, territorios: {facil: 16, normal: 10, dificil: 6}, duelo: {facil: 16, normal: 10, dificil: 6}}[mode][level];
@@ -2447,7 +2458,7 @@ function suNewGameObj(p, setup){
   Object.assign(st, {own: new Array(st.n * st.n).fill(0), notes: new Array(st.n * st.n).fill(0), turn: 0, over: false, pts: [0, 0], wrong: [0, 0], el: 0, botT: st.nb * per * (0.9 + 0.2 * Math.random()), lastBot: -1});
   return {kind: 'sudoku', playerId: p.id, playerName: p.name, playerIcon: p.icon, level, rounds: 1, round: 1, status: 'live', totals: [0, 0], roundLog: [], stats: {}, su: {mode, pz}, st, createdAt: nowISO(), finishedAt: null, winner: null};
 }
-function suRecalc(st){ [0, 1].forEach(w => { st.pts[w] = st.own.filter(o => o === w + 1).length - st.wrong[w]; }); }
+function suRecalc(st){ [0, 1].forEach(w => { st.pts[w] = st.own.filter(o => o === w + 1).length - st.wrong[w] - (st.hints ? st.hints[w] : 0); }); }
 function suPenalty(st, who){ st.wrong[who]++; if(st.mode === 'territorios'){ suRecalc(st); return 1; } st.pts[who] -= 2; return 2; }
 function suPlace(st, who, i, d){
   const G = suGeom(st.n);
@@ -2506,7 +2517,7 @@ function renderSuSetup(){
   html += `<div class="card section"><div class="section-title">¿Quién juega contra el bot?</div><div class="pl-row">`;
   players.forEach(p => { html += `<button class="pl ${p.id === botSetup.playerId ? 'sel' : ''}" data-action="bot-setup-player" data-id="${p.id}"><span class="c">${av(p)}</span>${esc(p.name)}</button>`; });
   html += `</div>${players.length ? '' : '<p class="hint">Crea primero un jugador en la pestaña Partida.</p>'}</div>`;
-  html += `<div class="card section"><div class="section-title">Modo</div><div class="chip-row" style="margin-bottom:8px;">${Object.keys(SU_MODES).map(k => `<button class="chip ${mode === k ? 'selected' : ''}" data-action="su-mode" data-v="${k}"><span class="ic">${SU_MODES[k].ic}</span>${SU_SHORT[k]}</button>`).join('')}</div><div class="hint" style="margin:0 0 8px;"><b>${SU_MODES[mode].n}.</b> ${SU_MODES[mode].d}</div><button class="btn" data-action="su-help" data-v="${mode}">❓ Cómo se juega (con ejemplo)</button></div>`;
+  html += `<div class="card section"><div class="section-title">Modo</div><div class="sumodes">${Object.keys(SU_MODES).map(k => { const rc = botSetup.playerId ? suRecordFor(botSetup.playerId, k, pz) : null; return `<button class="sumode ${mode === k ? 'sel' : ''}" data-action="su-mode" data-v="${k}"><span class="mi">${SU_MODES[k].ic}</span><span class="mn">${SU_SHORT[k]}</span><span class="mr">${rc ? '🏅 ' + rc : '—'}</span></button>`; }).join('')}</div><div class="hint" style="margin:0 0 8px; min-height:104px;"><b>${SU_MODES[mode].n}.</b> ${SU_MODES[mode].d}</div><button class="btn" data-action="su-help" data-v="${mode}">❓ Cómo se juega (con ejemplo)</button></div>`;
   html += `<div class="card section"><div class="section-title">Nivel del bot</div><div class="seg" style="margin-bottom:6px;">${Object.keys(BOT_LEVELS).map(k => `<button class="${botSetup.level === k ? 'active' : ''}" data-action="bot-setup-level" data-v="${k}">${BOT_LEVELS[k].ic} ${BOT_LEVELS[k].n}</button>`).join('')}</div><div class="hint" style="margin:0;">${SU_LV_D[botSetup.level]}</div></div>`;
   html += `<div class="card section"><div class="section-title">Puzle</div><div class="seg" style="margin-bottom:6px;">${Object.keys(SU_PZ).map(k => `<button class="${pz === k ? 'active' : ''}" data-action="su-pz" data-v="${k}">${SU_PZ[k].n}</button>`).join('')}</div><div class="hint" style="margin:0;">${SU_PZ_D[mode]} Siempre tiene una única solución.</div></div>`;
   html += `<button class="btn primary block" data-action="bot-start" ${botSetup.playerId ? '' : 'disabled'}>Empezar ▸</button>`;
@@ -2516,6 +2527,7 @@ function renderSuPlay(){
   const b = botLive, st = b.st, N = st.n, me = {name: b.playerName}, W = Math.min(Math.floor(((viewEl.clientWidth || 360) - 4) / N), 46), S = W * N;
   const lv = BOT_LEVELS[b.level], isT = suTimed(st), kak = st.mode === 'kakuro', nEmpty = st.g.filter((v, i) => (kak ? st.t[i] : true) && !v).length;
   let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;">${SU_MODES[st.mode].ic} ${SU_SHORT[st.mode]} · ${lv.ic}</b><span style="display:flex; gap:6px;"><button class="btn small" data-action="su-help" data-v="${st.mode}">❓</button>${isT && !st.over ? '<button class="btn small" data-action="su-pause">⏸ Pausa</button>' : ''}<button class="btn small" data-action="bot-exit">Salir</button></span></div>`;
+  { const rc = suRecordFor(b.playerId, st.mode, st.pz); if(rc && !st.over) html += `<div class="hint" style="margin:0 0 6px;">🏅 Tu récord en este modo (${SU_PZ[st.pz].n}): <b>${rc}</b></div>`; }
   if(isT) html += `<div class="bscores"><div class="bsc"><span>⏱ ${esc(me.name)}</span><b id="sutime">${suFmt(st.el)}</b></div><div class="bsc" style="flex:1.4;"><span>🤖 Bot (avance)</span><div style="height:12px; background:var(--surface-2); border-radius:6px; overflow:hidden; margin-top:6px;"><div id="subot" style="height:100%; width:${Math.min(100, st.el / st.botT * 100)}%; background:#d9731a;"></div></div></div><div class="bsc"><span>Quedan</span><b>${nEmpty}</b></div></div>`;
   else html += `<div class="bscores"><div class="bsc ${st.turn === 0 && !st.over ? 'turn' : ''}"><span>${esc(me.name)}</span><b style="color:#2f6fdb;">${st.pts[0]}</b></div><div class="bsc ${st.turn === 1 && !st.over ? 'turn' : ''}"><span>🤖 Bot</span><b style="color:#d9731a;">${st.pts[1]}</b></div><div class="bsc"><span>Quedan</span><b>${nEmpty}</b></div></div>`;
   if(st.over){
@@ -2569,7 +2581,7 @@ function renderSuPlay(){
   if(!st.over){
     const maxD = st.mode === 's6' ? 6 : 9, cnt = new Array(10).fill(0); st.g.forEach(v => { if(v) cnt[v]++; });
     html += `<div class="supad" style="grid-template-columns:repeat(${maxD},1fr);">${Array.from({length: maxD}, (_, k) => k + 1).map(d => `<button class="sunum" data-action="su-num" data-v="${d}" ${(!kak && cnt[d] >= N) || botBusy ? 'disabled' : ''}>${d}${kak ? '' : `<small>${N - cnt[d]}</small>`}</button>`).join('')}</div>`;
-    html += `<div class="bacts" style="margin-top:8px;"><button class="btn ${suNotes ? 'primary' : ''}" data-action="su-notes">✏️ Notas</button>${isT ? '<button class="btn" data-action="su-erase">⌫ Borrar</button>' : ''}<button class="btn ${botHelp ? 'primary' : ''}" data-action="bot-help">💡 Ayuda</button></div>`;
+    html += `<div class="bacts" style="margin-top:8px;"><button class="btn ${suNotes ? 'primary' : ''}" data-action="su-notes">✏️ Notas</button>${isT ? '<button class="btn" data-action="su-erase">⌫ Borrar</button>' : ''}<button class="btn ${botHelp ? 'primary' : ''}" data-action="bot-help">💡 Ayuda</button><button class="btn" data-action="su-hint">🔍 Pista</button></div>`;
   } else html += `<div class="bacts" style="margin-top:10px;"><button class="btn primary" data-action="bot-next">Ver resultado ▸</button></div>`;
   viewEl.innerHTML = html;
 }
@@ -2591,6 +2603,19 @@ async function suAction(action, el){
     case 'su-mode': botSetup.suMode = el.dataset.v; render(); break;
     case 'su-pz': botSetup.suPz = el.dataset.v; render(); break;
     case 'su-help': suHelp(el.dataset.v || (b && b.st.mode)); break;
+    case 'su-hint': {
+      if(!b || b.st.over || botBusy) return; const st = b.st;
+      if(suSel < 0){ botMsg = '🔍 Marca primero una casilla y te digo qué número va.'; botRedraw(); return; }
+      if(st.p[suSel] || (st.mode === 'kakuro' && !st.t[suSel])){ botMsg = 'Esa casilla ya viene dada.'; botRedraw(); return; }
+      if(st.g[suSel] && !suTimed(st)){ botMsg = 'Esa casilla ya está rellena.'; botRedraw(); return; }
+      if(!suTimed(st) && st.turn !== 0) return;
+      st.hinted = st.hinted || []; let cost = '';
+      if(!st.hinted.includes(suSel)){
+        st.hinted.push(suSel); b.stats.hints = (b.stats.hints || 0) + 1;
+        if(suTimed(st)){ st.el += 30; cost = ' (+30 s)'; } else { st.hints = st.hints || [0, 0]; st.hints[0]++; if(st.mode === 'territorios') suRecalc(st); else st.pts[0] -= 1; cost = ' (−1)'; }
+      }
+      botMsg = '🔍 En esa casilla va el <b>' + st.sol[suSel] + '</b>' + cost + '.'; botSave(); botRedraw(); break;
+    }
     case 'su-notes': suNotes = !suNotes; botRedraw(); break;
     case 'su-pause': if(b && !b.st.over && suTimed(b.st)){ suPaused = !suPaused; if(suPaused) botSave(); botRedraw(); } break;
     case 'su-cell': { if(!b || b.st.over) return; suSel = Number(el.dataset.i); botMsg = ''; botRedraw(); break; }
