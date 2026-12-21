@@ -348,6 +348,9 @@ table.leader-table td.num, table.leader-table th.num{text-align:right; font-fami
 .bsc b{display:block; font-size:19px; color:var(--text); font-family:var(--font-mono);}
 .bsc.turn{border-color:var(--accent); background:var(--accent-soft);}
 .bmsg{font-size:12.5px; background:var(--gold-soft); border-radius:10px; padding:6px 9px; margin-bottom:6px; min-height:30px;}
+.blast{font-size:12.5px; background:#dbe7fa; border:1.5px solid #3b6fb6; border-radius:10px; padding:5px 9px; margin-bottom:6px;}
+@keyframes blp{0%,100%{stroke-opacity:1;}50%{stroke-opacity:.25;}}
+.blastpulse{animation:blp 1.1s ease-in-out 4;}
 .bwrap{position:relative;}
 .bboard{height:calc(100vh - 430px); min-height:230px; overflow:auto; border:1px solid var(--border); border-radius:14px; background:#fbfbf8; -webkit-overflow-scrolling:touch;}
 .bboard svg{display:block;}
@@ -1154,8 +1157,10 @@ function botBoardSvg(st, S, hi, pend, taps){
   Object.keys(st.cells).forEach(k => {
     const [r, c] = k.split(',').map(Number), cell = st.cells[k];
     const isLast = last && last.r === r && last.c === c;
-    const fill = isLast ? '#fff1c9' : (cell.by === 1 ? '#e8edf6' : '#f6e9d2');
-    g += `<polygon points="${poly(r, c).join(' ')}" fill="${fill}" stroke="${isLast ? '#b9791f' : '#8a5a14'}" stroke-width="${isLast ? 3 : 1.8}" stroke-linejoin="round"/>` + numbers(r, c, cell.nums);
+    const bot = cell.by === 1;
+    const fill = bot ? (isLast ? '#bcd3f5' : '#dbe7fa') : (isLast ? '#fff1c9' : '#f6e9d2');
+    const stroke = isLast ? (bot ? '#e08a00' : '#b9791f') : (bot ? '#3b6fb6' : '#8a5a14');
+    g += `<polygon points="${poly(r, c).join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="${isLast ? 4.5 : 1.8}" stroke-linejoin="round" ${isLast && bot ? 'class="blastpulse"' : ''}/>` + numbers(r, c, cell.nums);
   });
   (taps || []).forEach(([r, c]) => {
     const on = pend && pend.r === r && pend.c === c;
@@ -1190,6 +1195,7 @@ function botRecordFor(pid){
 }
 function renderBot(){
   if(botScreen === 'setup') return renderBotSetup();
+  if(botScreen === 'record') return renderBotRecord();
   if(botScreen === 'play' && botLive) return renderBotPlay();
   if(botScreen === 'roundend') return renderBotRoundEnd();
   if(botScreen === 'end') return renderBotEnd();
@@ -1203,7 +1209,18 @@ function renderBot(){
       <div style="display:flex; gap:8px;"><button class="btn primary" style="flex:1;" data-action="bot-resume" data-id="${b.id}">▶ Continuar</button><button class="btn danger" data-action="bot-discard" data-id="${b.id}">Descartar</button></div></div>`;
   });
   html += `<button class="big-pick" data-action="bot-new"><span class="gic" style="background:#ece3f4;margin:0;">🔺</span><span><span class="n">Triominos</span><span class="s">Tú contra la IA · 3 niveles · 1, 2 o 3 rondas</span></span></button>`;
-  html += `<div class="card section"><div class="section-title">Registro contra el bot · Triominos</div>`;
+  const nFin = botGames.filter(x => x.status === 'finished').length;
+  html += `<button class="big-pick" data-action="bot-record"><span class="gic" style="background:#f6e9d2;margin:0;">🏆</span><span><span class="n">Registros</span><span class="s">${nFin ? pluralize(nFin, 'partida terminada', 'partidas terminadas') : 'Récords y victorias contra el bot'}</span></span></button>`;
+  viewEl.innerHTML = html;
+}
+
+let botRecGame = 'triominos';
+const BOT_GAMES = {triominos: {ic: '🔺', n: 'Triominos'}};
+function renderBotRecord(){
+  let html = `<button class="btn ghost" data-action="bot-home" style="margin-bottom:6px;">◂ Bot</button><h2 style="margin:0 0 10px; font-family:var(--font-display);">🏆 Registros contra el bot</h2>`;
+  html += `<div class="chip-row" style="margin-bottom:10px;">${Object.keys(BOT_GAMES).map(k => `<button class="chip ${botRecGame === k ? 'selected' : ''}" data-action="bot-rec-game" data-v="${k}"><span class="ic">${BOT_GAMES[k].ic}</span>${BOT_GAMES[k].n}</button>`).join('')}</div>`;
+  const fin = botGames.filter(x => x.kind === botRecGame && x.status === 'finished');
+  html += `<div class="card section"><div class="section-title">Por jugador</div>`;
   const recs = players.map(p => ({p, r: botRecordFor(p.id)})).filter(x => x.r.n);
   if(!recs.length) html += `<p class="hint" style="margin:0;">Aún no hay partidas terminadas. Aquí saldrán las victorias y el mejor total de puntos de cada jugador.</p>`;
   recs.sort((a, b) => b.r.w - a.r.w || b.r.n - a.r.n).forEach(({p, r}) => {
@@ -1212,7 +1229,7 @@ function renderBot(){
       <div class="hint" style="margin:0;">${Object.keys(BOT_LEVELS).filter(k => r.byLevel[k]).map(k => `${BOT_LEVELS[k].ic} ${r.byLevel[k].w}-${r.byLevel[k].l}`).join(' · ')}${r.bridges || r.hexes ? ` · 🌉 ${r.bridges} · ⬡ ${r.hexes}` : ''}</div></div></div>`;
   });
   html += `</div>`;
-  const hist = botGames.filter(b => b.status === 'finished').sort((a, b) => (b.finishedAt || '').localeCompare(a.finishedAt || '')).slice(0, 15);
+  const hist = fin.sort((a, b) => (b.finishedAt || '').localeCompare(a.finishedAt || '')).slice(0, 15);
   if(hist.length){
     html += `<div class="card section"><div class="section-title">Últimas partidas</div>`;
     hist.forEach(b => { const win = b.totals[0] > b.totals[1]; html += `<div style="display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-top:1px solid var(--border); font-size:14px;"><span>${win ? '🏆' : (b.totals[0] === b.totals[1] ? '🤝' : '🤖')} ${esc(b.playerName)} <span class="muted">· ${BOT_LEVELS[b.level].ic} · ${b.rounds} ronda${b.rounds > 1 ? 's' : ''} · ${fmtDate(b.finishedAt)}</span></span><b style="font-family:var(--font-mono);">${b.totals[0]}–${b.totals[1]}</b></div>`; });
@@ -1261,8 +1278,9 @@ function renderBotPlay(){
   else if(humanTurn && stuck && botHelp) msg = (botMsg ? botMsg + ' · ' : '') + (canDraw ? 'No tienes jugada: roba una ficha (−5).' : 'No puedes jugar ni robar: pasa (−10).');
   else if(humanTurn && st.first) msg = 'Empiezas tú: pon tu ficha más alta.';
   let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display);">🔺 Triominos · ${lv.ic} ${lv.n}</b><button class="btn small" data-action="bot-exit">⏸ Salir</button></div>`;
-  html += `<div class="bscores"><div class="bsc ${st.turn === 0 && !st.over ? 'turn' : ''}"><span>${esc(me.name)}</span><b>${b.totals[0]}</b></div><div class="bsc ${st.turn === 1 && !st.over ? 'turn' : ''}"><span>🤖 Bot</span><b>${b.totals[1]}</b></div><div class="bsc"><span>Ronda</span><b>${b.round}/${b.rounds}</b></div><div class="bsc"><span>Montón</span><b>${st.pile.length}</b></div></div>`;
+  html += `<div class="bscores"><div class="bsc ${st.turn === 0 && !st.over ? 'turn' : ''}"><span>${esc(me.name)}</span><b>${b.totals[0]}</b></div><div class="bsc ${st.turn === 1 && !st.over ? 'turn' : ''}"><span>🤖 Bot (${st.hands[1].length})</span><b>${b.totals[1]}</b></div><div class="bsc"><span>Ronda</span><b>${b.round}/${b.rounds}</b></div><div class="bsc"><span>Montón</span><b>${st.pile.length}</b></div></div>`;
   html += `<div class="bmsg">${msg ? esc(msg) : '&nbsp;'}</div>`;
+  html += `<div class="blast">🤖 <b>Última jugada del bot:</b> ${b.lastBot ? esc(b.lastBot) : 'todavía no ha jugado'}</div>`;
   html += `<div class="bwrap"><div class="bboard" id="bboard">${bd.svg}</div><div class="bzoom"><button data-action="bot-zoom" data-v="1">＋</button><button data-action="bot-zoom" data-v="-1">－</button><button data-action="bot-center">⌖</button></div></div>`;
   html += `<div class="bhand">`;
   if(botPend){
@@ -1322,7 +1340,7 @@ function renderBotEnd(){
     <div class="res-row" style="display:flex; justify-content:space-around; font-size:18px; margin:8px 0;"><span>${esc(b.playerName)} <b style="font-family:var(--font-mono);">${b.totals[0]}</b></span><span>🤖 <b style="font-family:var(--font-mono);">${b.totals[1]}</b></span></div>
     ${isRecord ? `<div class="res-banner">⭐ ¡Nuevo récord en ${b.rounds} ronda${b.rounds > 1 ? 's' : ''}!</div>` : ''}
     <div class="hint">Tus bonificaciones: 🌉 ${b.stats.bridges[0]} puentes · ⬡ ${b.stats.hexes[0]} hexágonos</div></div>
-    <button class="btn primary block" style="margin-bottom:8px;" data-action="bot-new">Otra partida</button><button class="btn block" data-action="bot-home">Ver el registro</button>`;
+    <button class="btn primary block" style="margin-bottom:8px;" data-action="bot-new">Otra partida</button><button class="btn block" data-action="bot-record">Ver el registro</button>`;
   viewEl.innerHTML = html;
 }
 
@@ -1344,7 +1362,9 @@ function botApplyEvents(evs){
       if(e.res.end) botApplyEnd(e.res.end);
     }
   });
-  botMsg = msgs.join(' · ');
+  botMsg = msgs.filter(m => m.indexOf('🤖') !== 0).join(' · ');
+  const bm = msgs.filter(m => m.indexOf('🤖') === 0);
+  if(bm.length) b.lastBot = bm.join(' · ').replace(/🤖 El bot /g, '');
 }
 function botApplyEnd(end){
   const b = botLive;
@@ -1373,6 +1393,8 @@ async function botAction(action, el){
   switch(action){
     case 'bot-home': botScreen = 'home'; botLive = null; render(); break;
     case 'bot-new': botScreen = 'setup'; render(); break;
+    case 'bot-record': botScreen = 'record'; botLive = null; render(); break;
+    case 'bot-rec-game': botRecGame = el.dataset.v; render(); break;
     case 'bot-setup-player': botSetup.playerId = el.dataset.id; render(); break;
     case 'bot-setup-level': botSetup.level = el.dataset.v; render(); break;
     case 'bot-setup-rounds': botSetup.rounds = Number(el.dataset.v); render(); break;
@@ -1450,7 +1472,7 @@ async function botAction(action, el){
         b.status = 'finished'; b.finishedAt = nowISO(); b.winner = b.totals[0] > b.totals[1] ? 0 : (b.totals[0] < b.totals[1] ? 1 : null);
         botSave(); botEndId = b.id; botScreen = 'end'; render();
       } else {
-        b.round++; b.roundPts = [0, 0]; b.st = E.newRound(Math.random, null); botMsg = ''; botSel = null; botPend = null;
+        b.round++; b.lastBot = ''; b.roundPts = [0, 0]; b.st = E.newRound(Math.random, null); botMsg = ''; botSel = null; botPend = null;
         botSave(); botScreen = 'play'; botStartRoundIfBot();
       }
       break;
