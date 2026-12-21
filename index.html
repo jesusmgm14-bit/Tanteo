@@ -1461,7 +1461,7 @@ async function botAction(action, el){
       openConfirm('Descartar partida', `<p class="muted">Se borra la partida a medias de ${esc(g.playerName)} (no cuenta en el registro).</p>`, 'Descartar', true, async () => { await Store.deleteBotGame(g.id); closeModal(); });
       break;
     }
-    case 'bot-exit': suStopTimer(); suSel = -1; botBusy = false; qwSel = null; qwPend = []; qwSwap = false; qwSwapSel = []; botSave(); botScreen = 'home'; botLive = null; botSel = null; botPend = null; render(); break;
+    case 'bot-exit': suStopTimer(); suPaused = false; suSel = -1; botBusy = false; qwSel = null; qwPend = []; qwSwap = false; qwSwapSel = []; botSave(); botScreen = 'home'; botLive = null; botSel = null; botPend = null; render(); break;
     case 'bot-zoom': botZoom = Math.max(0.6, Math.min(1.7, botZoom + Number(el.dataset.v) * 0.2)); botForce_center = false; botRedraw(); break;
     case 'bot-help': botHelp = !botHelp; if(botHelp && botLive) botLive.stats.helps = (botLive.stats.helps || 0) + 1; botRedraw(); break;
     case 'bot-center': { const bd = document.getElementById('bboard'); if(bd){ if(botLive && botLive.kind === 'qwirkle') qwCenter(bd); else botCenter(bd); } break; }
@@ -2285,7 +2285,7 @@ const SU_SHORT = {duelo: 'Duelo', kakuro: 'Kakuro', s6: '6×6', killer: 'Killer'
 const SU_PZ = {facil: {n: 'Fácil'}, medio: {n: 'Medio'}, dificil: {n: 'Difícil'}};
 const SU_PZ_D = {killer: 'Más difícil = menos números dados al principio.', duelo: 'Más casillas vacías = más difícil.', s6: 'Más casillas vacías = más difícil.', kakuro: 'Cuanto más difícil, más grande el tablero (6×6, 7×7 u 8×8).'};
 const SU_LV_D = {facil: 'Es lento y, en el duelo, se equivoca a menudo.', normal: 'Ritmo medio; en el duelo busca completar líneas.', dificil: 'Rápido; en el duelo no falla y evita dejarte líneas por completar.'};
-let suSel = -1, suNotes = false, suTimer = null;
+let suSel = -1, suNotes = false, suTimer = null, suPaused = false;
 const suFmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const suTimed = st => st.mode !== 'duelo';
 function suNewGameObj(p, setup){
@@ -2333,7 +2333,7 @@ function suStartTimer(){
   suTimer = setInterval(() => {
     const b2 = botLive;
     if(!b2 || b2 !== b || botScreen !== 'play' || b2.kind !== 'sudoku' || b2.st.over){ suStopTimer(); return; }
-    const now = Date.now(), dt = Math.min((now - last) / 1000, 1.5); last = now; const st = b2.st; st.el += dt;
+    const now = Date.now(), dt = Math.min((now - last) / 1000, 1.5); last = now; if(suPaused) return; const st = b2.st; st.el += dt;
     if(st.el >= st.botT){ suFinish(b2, false); botRedraw(); return; }
     const t = document.getElementById('sutime'), bar = document.getElementById('subot'); if(t) t.textContent = suFmt(st.el); if(bar) bar.style.width = Math.min(100, st.el / st.botT * 100) + '%';
   }, 1000);
@@ -2350,7 +2350,7 @@ async function suDueloBot(){
   botRedraw();
 }
 async function suStart(){
-  suSel = -1; suNotes = false; botBusy = false; botMsg = '';
+  suSel = -1; suNotes = false; suPaused = false; botBusy = false; botMsg = '';
   const b = botLive; if(b.st.over){ botRedraw(); return; }
   if(b.st.mode === 'duelo'){ if(b.st.turn === 1) return suDueloBot(); botRedraw(); }
   else { suStartTimer(); botRedraw(); }
@@ -2371,7 +2371,7 @@ function renderSuSetup(){
 function renderSuPlay(){
   const b = botLive, st = b.st, N = st.n, me = {name: b.playerName}, W = Math.min(Math.floor(((viewEl.clientWidth || 360) - 4) / N), 46), S = W * N;
   const lv = BOT_LEVELS[b.level], isT = suTimed(st), kak = st.mode === 'kakuro', nEmpty = st.g.filter((v, i) => (kak ? st.t[i] : true) && !v).length;
-  let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display);">${BOT_SVG.sudoku} ${SU_MODES[st.mode].ic} ${SU_MODES[st.mode].n} · ${lv.ic}</b><button class="btn small" data-action="bot-exit">⏸ Salir</button></div>`;
+  let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display);">${BOT_SVG.sudoku} ${SU_MODES[st.mode].ic} ${SU_MODES[st.mode].n} · ${lv.ic}</b><span style="display:flex; gap:6px;">${isT && !st.over ? '<button class="btn small" data-action="su-pause">⏸ Pausa</button>' : ''}<button class="btn small" data-action="bot-exit">Salir</button></span></div>`;
   if(isT) html += `<div class="bscores"><div class="bsc"><span>⏱ ${esc(me.name)}</span><b id="sutime">${suFmt(st.el)}</b></div><div class="bsc" style="flex:1.4;"><span>🤖 Bot (avance)</span><div style="height:12px; background:var(--surface-2); border-radius:6px; overflow:hidden; margin-top:6px;"><div id="subot" style="height:100%; width:${Math.min(100, st.el / st.botT * 100)}%; background:#d9731a;"></div></div></div><div class="bsc"><span>Quedan</span><b>${nEmpty}</b></div></div>`;
   else html += `<div class="bscores"><div class="bsc ${st.turn === 0 && !st.over ? 'turn' : ''}"><span>${esc(me.name)}</span><b style="color:#2f6fdb;">${st.pts[0]}</b></div><div class="bsc ${st.turn === 1 && !st.over ? 'turn' : ''}"><span>🤖 Bot</span><b style="color:#d9731a;">${st.pts[1]}</b></div><div class="bsc"><span>Quedan</span><b>${nEmpty}</b></div></div>`;
   if(st.over){
@@ -2416,6 +2416,7 @@ function renderSuPlay(){
   }
   if(kak){ for(let k = 0; k <= N; k++) g += `<line x1="${k * W}" y1="0" x2="${k * W}" y2="${S}" stroke="#9aa5a1" stroke-width="0.8" pointer-events="none"/><line x1="0" y1="${k * W}" x2="${S}" y2="${k * W}" stroke="#9aa5a1" stroke-width="0.8" pointer-events="none"/>`; }
   else { const bh = N === 9 ? 3 : 2; for(let k = 0; k <= N; k++){ const tx = k % 3 === 0, ty = k % bh === 0; g += `<line x1="${k * W}" y1="0" x2="${k * W}" y2="${S}" stroke="${tx ? '#2d3a3a' : '#b9bfb9'}" stroke-width="${tx ? 2.5 : 0.8}" pointer-events="none"/><line x1="0" y1="${k * W}" x2="${S}" y2="${k * W}" stroke="${ty ? '#2d3a3a' : '#b9bfb9'}" stroke-width="${ty ? 2.5 : 0.8}" pointer-events="none"/>`; } }
+  if(suPaused && isT && !st.over){ html += `<div class="card section" style="text-align:center; padding:40px 16px; margin-top:8px;"><div style="font-size:44px;">⏸</div><div style="font-size:20px; font-weight:800; margin:6px 0 4px;">En pausa</div><div class="hint" style="margin:0 0 16px;">El reloj y el avance del bot están parados.</div><button class="btn primary" data-action="su-pause">▶ Continuar</button></div>`; viewEl.innerHTML = html; return; }
   html += `<div style="display:flex; justify-content:center;"><svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}" style="touch-action:manipulation; background:#fff; border-radius:4px;">${g}</svg></div>`;
   if(!st.over){
     const maxD = st.mode === 's6' ? 6 : 9, cnt = new Array(10).fill(0); st.g.forEach(v => { if(v) cnt[v]++; });
@@ -2442,6 +2443,7 @@ async function suAction(action, el){
     case 'su-mode': botSetup.suMode = el.dataset.v; render(); break;
     case 'su-pz': botSetup.suPz = el.dataset.v; render(); break;
     case 'su-notes': suNotes = !suNotes; botRedraw(); break;
+    case 'su-pause': if(b && !b.st.over && suTimed(b.st)){ suPaused = !suPaused; if(suPaused) botSave(); botRedraw(); } break;
     case 'su-cell': { if(!b || b.st.over) return; suSel = Number(el.dataset.i); botMsg = ''; botRedraw(); break; }
     case 'su-erase': {
       if(!b || b.st.over || suSel < 0 || b.st.p[suSel] || !suTimed(b.st)) return;
