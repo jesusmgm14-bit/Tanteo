@@ -1427,7 +1427,7 @@ async function botAction(action, el){
     case 'bot-draw': {
       const st = botLive.st;
       if(!botBusy && st.turn === 0){
-        if(E.legalMoves(st, st.hands[0]).length){ botMsg = 'Todavía tienes alguna jugada: no puedes robar.'; botRedraw(); break; }
+        if(E.legalMoves(st, st.hands[0]).length){ botMsg = 'Todavía tienes alguna jugada (no puedes robar). Si no la ves, pulsa 💡 Ayuda.'; botRedraw(); break; }
         if(!st.pile.length || st.drawn >= 3){ botMsg = 'Ya no puedes robar más: tienes que pasar.'; botRedraw(); break; }
       }
       const d = E.actDraw(st);
@@ -1436,8 +1436,8 @@ async function botAction(action, el){
     }
     case 'bot-pass': {
       const st = botLive.st;
-      if(E.legalMoves(st, st.hands[0]).length){ botMsg = 'Todavía tienes alguna jugada: no puedes pasar.'; botRedraw(); break; }
-      if(st.pile.length && st.drawn < 3){ botMsg = 'Antes de pasar tienes que robar (hasta 3 fichas).'; botRedraw(); break; }
+      if(E.legalMoves(st, st.hands[0]).length){ botMsg = 'Todavía tienes alguna jugada (no puedes pasar). Si no la ves, pulsa 💡 Ayuda.'; botRedraw(); break; }
+      if(st.pile.length && st.drawn < 3){ botMsg = 'No tienes jugada, pero has robado ' + st.drawn + ' de 3: roba otra ficha antes de pasar.'; botRedraw(); break; }
       const res = E.actPass(st);
       botApplyEvents([{type: 'pass', who: 0, res}]);
       botSel = null; botPend = null; await botAfterHuman(); break;
