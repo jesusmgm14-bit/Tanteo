@@ -1252,7 +1252,7 @@ function renderBot(){
     const lv = BOT_LEVELS[b.level];
     html += `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);"><div class="section-title" style="color:var(--gold);">Partida a medias</div>
       <div style="font-weight:700;">${BOT_GAMES[b.kind || 'triominos'].ic} ${BOT_GAMES[b.kind || 'triominos'].n} · ${(b.kind === 'conecta4' && b.opp.type !== 'bot') ? '👤 2 jugadores' : lv.ic + ' ' + lv.n} · ${esc(b.playerName)}</div>
-      <div class="hint" style="margin:2px 0 8px;">${b.kind === 'sudoku' ? SU_MODES[b.su.mode].ic + ' ' + SU_MODES[b.su.mode].n + ' · ' + (b.su.mode !== 'duelo' ? '⏱ ' + suFmt(b.st.el) + ' · quedan ' + b.st.g.filter((v, i) => !v && (!b.st.t || b.st.t[i])).length : esc(b.playerName) + ' ' + b.st.pts[0] + ' · Bot ' + b.st.pts[1]) : (b.kind === 'conecta4' ? 'Partida' : 'Ronda') + ' ' + b.round + '/' + b.rounds + ' · ' + esc(b.playerName) + ' ' + b.totals[0] + ' · ' + esc(botOppName(b)) + ' ' + b.totals[1]}</div>
+      <div class="hint" style="margin:2px 0 8px;">${b.kind === 'sudoku' ? SU_MODES[b.su.mode].ic + ' ' + SU_MODES[b.su.mode].n + ' · ' + (SU_TIMED.includes(b.su.mode) ? '⏱ ' + suFmt(b.st.el) + ' · quedan ' + b.st.g.filter((v, i) => !v && (!b.st.t || b.st.t[i])).length : esc(b.playerName) + ' ' + b.st.pts[0] + ' · Bot ' + b.st.pts[1]) : (b.kind === 'conecta4' ? 'Partida' : 'Ronda') + ' ' + b.round + '/' + b.rounds + ' · ' + esc(b.playerName) + ' ' + b.totals[0] + ' · ' + esc(botOppName(b)) + ' ' + b.totals[1]}</div>
       <div style="display:flex; gap:8px;"><button class="btn primary" style="flex:1;" data-action="bot-resume" data-id="${b.id}">▶ Continuar</button><button class="btn danger" data-action="bot-discard" data-id="${b.id}">Descartar</button></div></div>`;
   });
   Object.keys(BOT_GAMES).forEach(k => { html += `<button class="big-pick" data-action="bot-new" data-kind="${k}"><span class="gic" style="background:${BOT_GAMES[k].bg};margin:0;">${BOT_GAMES[k].ic}</span><span><span class="n">${BOT_GAMES[k].n}</span><span class="s">${k === 'sudoku' ? 'Duelo, Kakuro y 6×6 · 3 niveles' : k === 'conecta4' ? 'Contra el bot u otro jugador · mejor de 1, 3 o 5' : (k === 'qwirkle' ? 'Tú contra la IA · 3 niveles · una partida' : 'Tú contra la IA · 3 niveles · 1, 2 o 3 rondas')}</span></span></button>`; });
@@ -2090,7 +2090,20 @@ const SU = (function(){
     });
     return {i: best, mistake};
   }
-  return {candMask, empties, search, make, pickDuelo};
+  function pickTerr(G, st, level, rng){
+    const em = []; for(let i = 0; i < G.NN; i++) if(!st.g[i]) em.push(i);
+    const mistake = rng() < MISTAKE[level];
+    if(level === 'facil') return {i: em[Math.floor(rng() * em.length)], mistake};
+    let best = em[0], bs = -1e9;
+    em.forEach(i => {
+      const claim = new Set([i]); let risk = 0;
+      G.UOF[i].forEach(u => { const e = empties(G, st.g, u); if(e === 1) G.UNITS[u].forEach(j => claim.add(j)); else if(e === 2) G.UNITS[u].forEach(j => { if(st.own[j] === 2) risk++; }); });
+      let gain = 0; claim.forEach(j => { if(st.own[j] !== 2) gain++; });
+      const sc = gain - (level === 'dificil' ? 0.8 * risk : 0) + rng() * 0.5; if(sc > bs){ bs = sc; best = i; }
+    });
+    return {i: best, mistake};
+  }
+  return {candMask, empties, search, make, pickDuelo, pickTerr};
 })();
 
 /* --- Kakuro --- */
@@ -2275,27 +2288,154 @@ const KIL = (function(){
   return {make, conflicts, candidates};
 })();
 
+/* --- Sudoku Thermo: termómetros cuyos números suben desde el bulbo --- */
+const THM = (function(){
+  const G = () => suGeom(9);
+  function paths(sol, rng, want){
+    const used = new Array(81).fill(false), list = [], order = []; for(let i = 0; i < 81; i++) order.push(i);
+    for(let k = 80; k > 0; k--){ const j = Math.floor(rng() * (k + 1)); const t = order[k]; order[k] = order[j]; order[j] = t; }
+    for(const i of order){
+      if(list.length >= want) break; if(used[i] || sol[i] > 4) continue;
+      const target = 3 + Math.floor(rng() * 4), path = [i];
+      while(path.length < target){
+        const last = path[path.length - 1], r = Math.floor(last / 9), c = last % 9, nb = [];
+        for(let dr = -1; dr <= 1; dr++) for(let dc = -1; dc <= 1; dc++){ if(!dr && !dc) continue; const a = r + dr, b = c + dc; if(a < 0 || a > 8 || b < 0 || b > 8) continue; const j = a * 9 + b; if(!used[j] && !path.includes(j) && sol[j] > sol[last]) nb.push(j); }
+        if(!nb.length) break; path.push(nb[Math.floor(rng() * nb.length)]);
+      }
+      if(path.length >= 3){ path.forEach(j => { used[j] = true; }); list.push(path); }
+    }
+    return list;
+  }
+  function index(list){ const tIdx = new Array(81).fill(-1), tPos = new Array(81).fill(0); list.forEach((th, k) => th.forEach((c, q) => { tIdx[c] = k; tPos[c] = q; })); return {tIdx, tPos}; }
+  function cellMask(st, g, i){
+    if(st.tIdx[i] < 0) return 511; const th = st.thermos[st.tIdx[i]], L = th.length, k = st.tPos[i]; let lo = k + 1, hi = 9 - (L - 1 - k);
+    for(let j = 0; j < L; j++){ const v = g[th[j]]; if(!v || j === k) continue; if(j < k) lo = Math.max(lo, v + (k - j)); else hi = Math.min(hi, v - (j - k)); }
+    let m = 0; for(let d = lo; d <= hi; d++) m |= 1 << (d - 1); return m;
+  }
+  function solve(st, limit){
+    const g9 = G(), g = st.g0.slice(), mk = new Array(27).fill(0), sols = []; let nodes = 0, cut = false;
+    for(let i = 0; i < 81; i++) if(g[i]) g9.UOF[i].forEach(u => { mk[u] |= 1 << (g[i] - 1); });
+    function rec(){
+      if(++nodes > 80000){ cut = true; return true; }
+      let best = -1, bm = 0, bc = 99;
+      for(let i = 0; i < 81; i++){
+        if(g[i]) continue; const m = 511 & ~(mk[g9.UOF[i][0]] | mk[g9.UOF[i][1]] | mk[g9.UOF[i][2]]) & cellMask(st, g, i);
+        let c = 0, x = m; while(x){ c += x & 1; x >>= 1; } if(c < bc){ bc = c; best = i; bm = m; if(c <= 1) break; }
+      }
+      if(best < 0){ sols.push(g.slice()); return sols.length >= limit; }
+      if(bc === 0) return false;
+      for(let d = 1; d <= 9; d++){ if(!(bm & (1 << (d - 1)))) continue; g[best] = d; g9.UOF[best].forEach(u => { mk[u] |= 1 << (d - 1); }); const stop = rec(); g9.UOF[best].forEach(u => { mk[u] &= ~(1 << (d - 1)); }); g[best] = 0; if(stop) return true; }
+      return false;
+    }
+    rec(); return {n: sols.length, sols, cut};
+  }
+  function make1(rng){
+    const sol = SU.search(G(), new Array(81).fill(0), 1, rng).first, thermos = paths(sol, rng, 14), ix = index(thermos);
+    const st = {thermos, tIdx: ix.tIdx, tPos: ix.tPos, g0: new Array(81).fill(0)};
+    for(let guard = 0; guard < 40; guard++){
+      const res = solve(st, 2); if(res.n === 1 && !res.cut) return {sol, p: st.g0, thermos};
+      const other = res.sols.find(x => x.some((v, i) => v !== sol[i]));
+      const diff = []; for(let i = 0; i < 81; i++) if(!st.g0[i] && (!other || other[i] !== sol[i])) diff.push(i);
+      if(!diff.length) for(let i = 0; i < 81; i++) if(!st.g0[i]) diff.push(i);
+      const i = diff[Math.floor(rng() * diff.length)]; st.g0[i] = sol[i];
+    }
+    return null;
+  }
+  function make(extra, rng){
+    let best = null; for(let k = 0; k < 2; k++){ const r = make1(rng); if(r && (!best || r.p.filter(v => v).length < best.p.filter(v => v).length)) best = r; }
+    if(best) for(let k = 0; k < extra; k++){ const e = []; for(let i = 0; i < 81; i++) if(!best.p[i]) e.push(i); const i = e[Math.floor(rng() * e.length)]; best.p[i] = best.sol[i]; }
+    return best;
+  }
+  function conflicts(st, g){
+    const bad = new Set(); st.thermos.forEach(th => { for(let a = 0; a < th.length; a++) for(let b = a + 1; b < th.length; b++){ const va = g[th[a]], vb = g[th[b]]; if(va && vb && vb - va < b - a){ bad.add(th[a]); bad.add(th[b]); } } });
+    return bad;
+  }
+  function candidates(st, g, i){ return SU.candMask(G(), g, i) & cellMask(st, g, i); }
+  return {make, conflicts, candidates};
+})();
+
 const SU_MODES = {
   duelo: {n: 'Duelo por turnos', ic: '⚔️', d: 'Sudoku 9×9 en un tablero compartido: un número cada uno, por turnos. Acierto +1; completar una fila, columna o caja da +3 más. Fallar resta 2 y pierdes el turno. Gana quien más puntos tenga al llenarlo.'},
   kakuro: {n: 'Kakuro', ic: '➕', d: 'Rellena las casillas blancas con números del 1 al 9 para que cada grupo sume la cifra de su pista (arriba a la derecha de la casilla negra: el grupo hacia la derecha; abajo a la izquierda: el de abajo), sin repetir número en el grupo. Corres contra el bot: si acaba antes, pierdes. Tu tiempo cuenta para el récord.'},
   killer: {n: 'Killer Sudoku', ic: '🧮', d: 'Sudoku 9×9 con jaulas de línea discontinua: los números de una jaula suman la cifra pequeña de su esquina y no se repiten dentro de ella. Además, las reglas normales del sudoku. Corres contra el bot: si acaba antes, pierdes. Tu tiempo cuenta para el récord.'},
+  thermo: {n: 'Sudoku Thermo', ic: '🌡️', d: 'Sudoku 9×9 con termómetros: en cada termómetro los números tienen que ir subiendo desde el bulbo (el círculo) hasta la punta, sin repetirse. Además, las reglas normales. Corres contra el bot: si acaba antes, pierdes. Tu tiempo cuenta para el récord.'},
+  territorios: {n: 'Duelo de territorios', ic: '🚩', d: 'Como el Duelo, por turnos en un mismo tablero, pero cada casilla que aciertas es tuya y, si completas una fila, columna o caja, TODAS sus casillas pasan a ser tuyas, aunque fueran del rival. Fallar te quita 1 y pierdes el turno. Gana quien tenga más casillas al final.'},
   s6: {n: 'Sudoku 6×6', ic: '🔢', d: 'Sudoku pequeño: números del 1 al 6, cajas de 2×3 y sin repetir en fila, columna ni caja. Corres contra el bot: si acaba antes, pierdes. Tu tiempo cuenta para el récord.'}
 };
-const SU_SHORT = {duelo: 'Duelo', kakuro: 'Kakuro', s6: '6×6', killer: 'Killer'};
+const SU_SHORT = {duelo: 'Duelo', territorios: 'Territorios', kakuro: 'Kakuro', s6: '6×6', killer: 'Killer', thermo: 'Thermo'};
+const SU_TIMED = ['kakuro', 's6', 'killer', 'thermo'];
+const suPts = m => m === 'duelo' || m === 'territorios';
 const SU_PZ = {facil: {n: 'Fácil'}, medio: {n: 'Medio'}, dificil: {n: 'Difícil'}};
-const SU_PZ_D = {killer: 'Más difícil = menos números dados al principio.', duelo: 'Más casillas vacías = más difícil.', s6: 'Más casillas vacías = más difícil.', kakuro: 'Cuanto más difícil, más grande el tablero (6×6, 7×7 u 8×8).'};
+const SU_PZ_D = {thermo: 'Más difícil = menos números dados al principio.', territorios: 'Más casillas vacías = más difícil.', killer: 'Más difícil = menos números dados al principio.', duelo: 'Más casillas vacías = más difícil.', s6: 'Más casillas vacías = más difícil.', kakuro: 'Cuanto más difícil, más grande el tablero (6×6, 7×7 u 8×8).'};
 const SU_LV_D = {facil: 'Es lento y, en el duelo, se equivoca a menudo.', normal: 'Ritmo medio; en el duelo busca completar líneas.', dificil: 'Rápido; en el duelo no falla y evita dejarte líneas por completar.'};
+/* --- Ayuda «cómo se juega» con ejemplo --- */
+function suExSvg(mode){
+  const box = (w, h, inner) => `<div style="display:flex; justify-content:center; margin:8px 0 10px;"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="background:#fff; border:1.5px solid var(--border); border-radius:8px;">${inner}</svg></div>`;
+  const cell = (x, y, W, fill, txt, col, fs, bold) => `<rect x="${x}" y="${y}" width="${W}" height="${W}" fill="${fill}" stroke="#b9bfb9"/>` + (txt !== '' ? `<text x="${x + W / 2}" y="${y + W * 0.7}" text-anchor="middle" font-size="${fs || W * 0.58}" font-weight="${bold ? 800 : 600}" fill="${col || '#1d1d1d'}">${txt}</text>` : '');
+  if(mode === 'duelo' || mode === 's6'){
+    const W = 34, rows = ['123...', '...45.', '......', '......', '......', '......']; let g = '';
+    for(let r = 0; r < 6; r++) for(let c = 0; c < 6; c++){ const ch = rows[r][c], inRow = r === 0, inBox = r < 2 && c >= 3; const fill = (r === 0 && c === 3) ? '#bfe0cf' : (inRow || inBox ? '#fff6d6' : '#fff'); g += cell(c * W + 4, r * W + 4, W, fill, ch === '.' ? ((r === 0 && c === 3) ? '6' : '') : ch, (r === 0 && c === 3) ? '#2f7d5b' : '#1d1d1d', 0, true); }
+    g += `<rect x="4" y="4" width="${W * 3}" height="${W * 2}" fill="none" stroke="#2d3a3a" stroke-width="2.5"/><rect x="${4 + W * 3}" y="4" width="${W * 3}" height="${W * 2}" fill="none" stroke="#2d3a3a" stroke-width="2.5"/><rect x="4" y="${4 + W * 2}" width="${W * 3}" height="${W * 2}" fill="none" stroke="#2d3a3a" stroke-width="2.5"/><rect x="${4 + W * 3}" y="${4 + W * 2}" width="${W * 3}" height="${W * 2}" fill="none" stroke="#2d3a3a" stroke-width="2.5"/><rect x="4" y="${4 + W * 4}" width="${W * 3}" height="${W * 2}" fill="none" stroke="#2d3a3a" stroke-width="2.5"/><rect x="${4 + W * 3}" y="${4 + W * 4}" width="${W * 3}" height="${W * 2}" fill="none" stroke="#2d3a3a" stroke-width="2.5"/>`;
+    return box(W * 6 + 8, W * 6 + 8, g);
+  }
+  if(mode === 'territorios'){
+    const W = 26; let g = ''; const a = ['#e3edfb', '#fbeede', '#e3edfb', '#f1f1ec', '#fbeede', '#e3edfb', '#fbeede', '#f1f1ec', '#ffffff'];
+    for(let c = 0; c < 9; c++){ g += cell(c * W + 4, 4, W, a[c], c < 8 ? [5, 3, 8, 1, 9, 2, 7, 4][c] : (c === 8 ? '6' : ''), c === 8 ? '#2f7d5b' : '#1d1d1d', 0, true); }
+    g = g.replace(`fill="#ffffff" stroke="#b9bfb9"/>`, `fill="#bfe0cf" stroke="#b9bfb9"/>`);
+    for(let c = 0; c < 9; c++){ g += cell(c * W + 4, 4 + W + 22, W, '#e3edfb', [5, 3, 8, 1, 9, 2, 7, 4, 6][c], '#2f6fdb', 0, true); }
+    g += `<text x="${W * 4.5 + 4}" y="${W + 20}" text-anchor="middle" font-size="12" fill="#2f6fdb" font-weight="700">▼ pones el 6 y la fila entera es tuya ▼</text>`;
+    return box(W * 9 + 8, W * 2 + 34, g);
+  }
+  if(mode === 'kakuro'){
+    const W = 44; let g = '';
+    const blk = (x, y, h, v) => `<rect x="${x}" y="${y}" width="${W}" height="${W}" fill="#2d3a3a"/>` + (h || v ? `<line x1="${x}" y1="${y}" x2="${x + W}" y2="${y + W}" stroke="#8a9a96"/>` : '') + (h ? `<text x="${x + W * 0.76}" y="${y + W * 0.4}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${h}</text>` : '') + (v ? `<text x="${x + W * 0.24}" y="${y + W * 0.86}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${v}</text>` : '');
+    g += blk(4, 4, 0, 0) + blk(4 + W, 4, 0, 4) + blk(4 + 2 * W, 4, 0, 6) + blk(4, 4 + W, 3, 0) + cell(4 + W, 4 + W, W, '#fff', '1', '#2f6fdb', 0, true) + cell(4 + 2 * W, 4 + W, W, '#fff', '2', '#2f6fdb', 0, true) + blk(4, 4 + 2 * W, 7, 0) + cell(4 + W, 4 + 2 * W, W, '#fff', '3', '#2f6fdb', 0, true) + cell(4 + 2 * W, 4 + 2 * W, W, '#fff', '4', '#2f6fdb', 0, true);
+    return box(W * 3 + 8, W * 3 + 8, g);
+  }
+  if(mode === 'killer'){
+    const W = 46; let g = ''; [2, 3, 4].forEach((v, k) => { g += cell(4 + k * W, 4, W, '#fff', v, '#2f6fdb', 0, true); });
+    g += `<rect x="${4 + 3}" y="${4 + 3}" width="${W * 3 - 6}" height="${W - 6}" fill="none" stroke="#6b7a76" stroke-dasharray="4 3" stroke-width="1.5"/><text x="${4 + 6}" y="${4 + 16}" font-size="12" font-weight="700" fill="#4a5a56">9</text>`;
+    return box(W * 3 + 8, W + 8, g);
+  }
+  if(mode === 'thermo'){
+    const W = 46; let g = ''; [1, 3, 4, 8].forEach((v, k) => { g += `<rect x="${4 + k * W}" y="4" width="${W}" height="${W}" fill="#fff" stroke="#b9bfb9"/>`; });
+    g += `<polyline points="${[0, 1, 2, 3].map(k => (4 + k * W + W / 2) + ',' + (4 + W / 2)).join(' ')}" fill="none" stroke="#9aa5a1" stroke-opacity=".6" stroke-width="12" stroke-linecap="round"/><circle cx="${4 + W / 2}" cy="${4 + W / 2}" r="17" fill="#9aa5a1" fill-opacity=".6"/>`;
+    [1, 3, 4, 8].forEach((v, k) => { g += `<text x="${4 + k * W + W / 2}" y="${4 + W * 0.7}" text-anchor="middle" font-size="26" font-weight="700" fill="#2f6fdb">${v}</text>`; });
+    g += `<text x="${4 + W * 2}" y="${W + 22}" text-anchor="middle" font-size="12" fill="#6b7280">bulbo → punta: cada número es mayor que el anterior</text>`;
+    return box(W * 4 + 8, W + 28, g);
+  }
+  return '';
+}
+const SU_HELP = {
+  duelo: ['Qué es', 'Sudoku normal: en cada <b>fila</b>, <b>columna</b> y <b>caja</b> grande van los números del 1 al 9 sin repetir. Aquí jugáis tú y el bot en el <b>mismo tablero</b>, por turnos.', 'Ejemplo (en pequeño, 6×6)', 'En la casilla verde no pueden ir el 1, 2 ni 3 (ya están en su fila) ni el 4 ni el 5 (ya están en su caja): solo cabe el <b>6</b>.', 'Cómo se puntúa', 'Toca una casilla y luego un número. Acierto +1; si con ese número completas una fila, columna o caja, +3 más por cada una. Si fallas, −2 y pierdes el turno. Gana quien más puntos tenga al llenarse el tablero. El 💡 te dice qué números caben en la casilla elegida.'],
+  territorios: ['Qué es', 'Es un duelo por turnos como el anterior, pero en vez de puntos jugáis por <b>casillas</b>: cada acierto marca la casilla con tu color.', 'La gracia', 'Cuando completas una fila, columna o caja, <b>todas sus casillas pasan a ser tuyas</b>, aunque fueran del rival. Por eso conviene no dejar una línea a falta de una casilla: se la llevaría el otro.', 'Cómo se puntúa', 'Tu puntuación son tus casillas (menos 1 por cada fallo; el fallo también te hace perder el turno). Gana quien más casillas tenga al final.'],
+  s6: ['Qué es', 'Un sudoku pequeño: tablero de 6×6, números del 1 al 6 y cajas de 2×3. No se repite número en ninguna fila, columna ni caja.', 'Ejemplo', 'En la casilla verde no pueden ir el 1, 2 ni 3 (ya están en su fila) ni el 4 ni el 5 (ya están en su caja): solo cabe el <b>6</b>.', 'Cómo se juega', 'Corres contra el bot: los dos resolvéis el mismo puzle a la vez y, si el bot termina antes, pierdes. Tu tiempo cuenta para el récord. ✏️ Notas sirve para apuntar candidatos y ⏸ Pausa para el reloj.'],
+  kakuro: ['Qué es', 'Un crucigrama de sumas. Rellena las casillas blancas con números del <b>1 al 9</b>. Cada casilla negra trae pistas: el número de <b>arriba a la derecha</b> es la suma del grupo que sale hacia la derecha, y el de <b>abajo a la izquierda</b>, la del grupo que baja. En un grupo no se repite ningún número.', 'Ejemplo', 'Fila de arriba: 3 → solo puede ser 1+2. Columna de la izquierda: 4 = 1+3 (el 1 ya está arriba, así que abajo va el 3). Y así sale todo: 1 2 / 3 4. Fíjate en que filas suman 3 y 7, y columnas 4 y 6.', 'Cómo se juega', 'Corres contra el bot y gana quien termine antes. Pulsa 💡 Ayuda para ver los números posibles de la casilla y los repetidos.'],
+  killer: ['Qué es', 'Un sudoku 9×9 normal con una regla extra: el tablero está dividido en <b>jaulas</b> de línea discontinua. El número pequeño de la esquina es la <b>suma</b> de los números de esa jaula, y dentro de una jaula no se repiten.', 'Ejemplo', 'Una jaula de 3 casillas con un 9: podría ser 2+3+4 (como en el dibujo), 1+3+5, 1+2+6… y tiene que encajar además con las filas, columnas y cajas.', 'Cómo se juega', 'Corres contra el bot. Tu tiempo cuenta para el récord. 💡 Ayuda marca jaulas mal sumadas y repetidos.'],
+  thermo: ['Qué es', 'Un sudoku 9×9 normal con termómetros dibujados en gris. En cada termómetro los números tienen que <b>subir desde el bulbo</b> (el círculo) hasta la punta, siempre a más, sin repetir.', 'Ejemplo', 'Con un termómetro de 4 casillas, 1 · 3 · 4 · 8 vale (va subiendo). 3 · 3 · 5 · 7 no vale (repite), ni 2 · 6 · 5 · 9 (baja).', 'Cómo se juega', 'Corres contra el bot. Tu tiempo cuenta para el récord. Los termómetros dan pistas: el bulbo nunca puede ser 9 ni la punta 1, y en uno de 4 casillas el bulbo es como mucho 6.']
+};
+function suHelp(mode){
+  const h = SU_HELP[mode]; if(!h) return;
+  let body = ''; for(let k = 0; k < h.length; k += 2){ body += `<div style="font-weight:700; margin-top:10px;">${h[k]}</div>`; if(h[k] === 'Ejemplo' || h[k].indexOf('Ejemplo') === 0 || (k === 2 && mode === 'territorios')) body += suExSvg(mode); body += `<div class="muted" style="font-size:14px; line-height:1.4;">${h[k + 1]}</div>`; }
+  if(mode === 'duelo' || mode === 's6') { /* ejemplo ya incluido */ }
+  modalRoot.innerHTML = `<div class="modal-card" style="max-height:88vh; overflow:auto;"><h3 class="modal-title">${SU_MODES[mode].ic} ${SU_MODES[mode].n}</h3><div>${body}</div><div class="modal-actions" style="margin-top:14px;"><button class="btn primary" data-action="modal-close">Entendido</button></div></div>`;
+  modalRoot.hidden = false;
+}
+
 let suSel = -1, suNotes = false, suTimer = null, suPaused = false;
 const suFmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-const suTimed = st => st.mode !== 'duelo';
+const suTimed = st => SU_TIMED.includes(st.mode);
 function suNewGameObj(p, setup){
   const mode = setup.suMode || 'duelo', pz = setup.suPz || 'medio', level = setup.level;
-  const per = {kakuro: {facil: 20, normal: 13, dificil: 8}, s6: {facil: 14, normal: 8, dificil: 5}, killer: {facil: 14, normal: 9, dificil: 5.5}, duelo: {facil: 16, normal: 10, dificil: 6}}[mode][level];
+  const per = {kakuro: {facil: 20, normal: 13, dificil: 8}, s6: {facil: 14, normal: 8, dificil: 5}, killer: {facil: 14, normal: 9, dificil: 5.5}, thermo: {facil: 14, normal: 9, dificil: 5.5}, territorios: {facil: 16, normal: 10, dificil: 6}, duelo: {facil: 16, normal: 10, dificil: 6}}[mode][level];
   let st;
   if(mode === 'kakuro'){
     const R = {facil: 6, medio: 7, dificil: 8}[pz], k = KAK.make(R, Math.random) || KAK.make(R, Math.random);
     const nb = k.t.reduce((a, v, i) => a + (v && !k.p[i] ? 1 : 0), 0);
     st = {mode, pz, n: R, t: k.t, runs: k.runs, cellRuns: k.cellRuns, clueH: k.clueH, clueV: k.clueV, p: k.p, sol: k.sol, g: k.p.slice(), nb};
+  } else if(mode === 'thermo'){
+    const k = THM.make({facil: 8, medio: 3, dificil: 0}[pz], Math.random) || THM.make(0, Math.random), ix = (function(l){ const tIdx = new Array(81).fill(-1), tPos = new Array(81).fill(0); l.forEach((th, a) => th.forEach((c, q) => { tIdx[c] = a; tPos[c] = q; })); return {tIdx, tPos}; })(k.thermos);
+    st = {mode, pz, n: 9, p: k.p, sol: k.sol, g: k.p.slice(), nb: k.p.filter(v => !v).length, thermos: k.thermos, tIdx: ix.tIdx, tPos: ix.tPos};
   } else if(mode === 'killer'){
     const k = KIL.make({facil: 8, medio: 3, dificil: 0}[pz], Math.random) || KIL.make(0, Math.random), nb = k.p.filter(v => !v).length;
     st = {mode, pz, n: 9, p: k.p, sol: k.sol, g: k.p.slice(), nb, cage: k.cage, cages: k.cages};
@@ -2307,16 +2447,20 @@ function suNewGameObj(p, setup){
   Object.assign(st, {own: new Array(st.n * st.n).fill(0), notes: new Array(st.n * st.n).fill(0), turn: 0, over: false, pts: [0, 0], wrong: [0, 0], el: 0, botT: st.nb * per * (0.9 + 0.2 * Math.random()), lastBot: -1});
   return {kind: 'sudoku', playerId: p.id, playerName: p.name, playerIcon: p.icon, level, rounds: 1, round: 1, status: 'live', totals: [0, 0], roundLog: [], stats: {}, su: {mode, pz}, st, createdAt: nowISO(), finishedAt: null, winner: null};
 }
+function suRecalc(st){ [0, 1].forEach(w => { st.pts[w] = st.own.filter(o => o === w + 1).length - st.wrong[w]; }); }
+function suPenalty(st, who){ st.wrong[who]++; if(st.mode === 'territorios'){ suRecalc(st); return 1; } st.pts[who] -= 2; return 2; }
 function suPlace(st, who, i, d){
   const G = suGeom(st.n);
   if(st.g[i]) return null;
-  if(st.sol[i] !== d){ st.pts[who] -= 2; st.wrong[who]++; return {ok: false, pen: 2}; }
-  let comp = 0; G.UOF[i].forEach(u => { if(SU.empties(G, st.g, u) === 1) comp++; });
-  st.g[i] = d; st.own[i] = who + 1; st.notes[i] = 0;
+  if(st.sol[i] !== d) return {ok: false, pen: suPenalty(st, who)};
+  const done = []; G.UOF[i].forEach(u => { if(SU.empties(G, st.g, u) === 1) done.push(u); });
+  st.g[i] = d; st.notes[i] = 0;
   G.PEERS[i].forEach(j => { st.notes[j] &= ~(1 << (d - 1)); });
-  const pts = 1 + 3 * comp; st.pts[who] += pts;
+  let pts;
+  if(st.mode === 'territorios'){ const before = st.own.filter(o => o === who + 1).length; st.own[i] = who + 1; done.forEach(u => G.UNITS[u].forEach(j => { st.own[j] = who + 1; })); suRecalc(st); pts = st.own.filter(o => o === who + 1).length - before; }
+  else { st.own[i] = who + 1; pts = 1 + 3 * done.length; st.pts[who] += pts; }
   if(st.g.every(v => v)) st.over = true;
-  return {ok: true, pts, comp};
+  return {ok: true, pts, comp: done.length};
 }
 function suCellName(i, n){ return 'fila ' + (Math.floor(i / n) + 1) + ', columna ' + (i % n + 1); }
 function suFinish(b, humanWon){
@@ -2342,9 +2486,9 @@ async function suDueloBot(){
   const b = botLive; if(!b || b.st.over) return; const st = b.st, G = suGeom(st.n);
   botBusy = true; botRedraw(); await sleep(700);
   if(botLive !== b){ botBusy = false; return; }
-  const pk = SU.pickDuelo(G, st, b.level, Math.random);
-  if(pk.mistake){ st.pts[1] -= 2; st.wrong[1]++; st.lastBot = -1; b.lastBot = 'se equivoca (−2) y pierde el turno'; }
-  else { const r = suPlace(st, 1, pk.i, st.sol[pk.i]); st.lastBot = pk.i; b.lastBot = 'pone ' + st.sol[pk.i] + ' en ' + suCellName(pk.i, st.n) + ' (+' + r.pts + (r.comp ? ', completa ' + r.comp + (r.comp > 1 ? ' líneas' : ' línea') : '') + ')'; }
+  const terr = st.mode === 'territorios', pk = terr ? SU.pickTerr(G, st, b.level, Math.random) : SU.pickDuelo(G, st, b.level, Math.random);
+  if(pk.mistake){ const pen = suPenalty(st, 1); st.lastBot = -1; b.lastBot = 'se equivoca (−' + pen + ') y pierde el turno'; }
+  else { const r = suPlace(st, 1, pk.i, st.sol[pk.i]); st.lastBot = pk.i; b.lastBot = 'pone ' + st.sol[pk.i] + ' en ' + suCellName(pk.i, st.n) + ' (+' + r.pts + (terr ? (r.pts === 1 ? ' casilla' : ' casillas') : '') + (r.comp ? ', completa ' + r.comp + (r.comp > 1 ? ' líneas' : ' línea') : '') + ')'; }
   st.turn = 0; botBusy = false;
   if(st.over) suFinish(b, false); else botSave();
   botRedraw();
@@ -2352,7 +2496,7 @@ async function suDueloBot(){
 async function suStart(){
   suSel = -1; suNotes = false; suPaused = false; botBusy = false; botMsg = '';
   const b = botLive; if(b.st.over){ botRedraw(); return; }
-  if(b.st.mode === 'duelo'){ if(b.st.turn === 1) return suDueloBot(); botRedraw(); }
+  if(!suTimed(b.st)){ if(b.st.turn === 1) return suDueloBot(); botRedraw(); }
   else { suStartTimer(); botRedraw(); }
 }
 function renderSuSetup(){
@@ -2362,7 +2506,7 @@ function renderSuSetup(){
   html += `<div class="card section"><div class="section-title">¿Quién juega contra el bot?</div><div class="pl-row">`;
   players.forEach(p => { html += `<button class="pl ${p.id === botSetup.playerId ? 'sel' : ''}" data-action="bot-setup-player" data-id="${p.id}"><span class="c">${av(p)}</span>${esc(p.name)}</button>`; });
   html += `</div>${players.length ? '' : '<p class="hint">Crea primero un jugador en la pestaña Partida.</p>'}</div>`;
-  html += `<div class="card section"><div class="section-title">Modo</div><div class="seg" style="margin-bottom:6px;">${Object.keys(SU_MODES).map(k => `<button class="${mode === k ? 'active' : ''}" data-action="su-mode" data-v="${k}">${SU_MODES[k].ic} ${SU_SHORT[k]}</button>`).join('')}</div><div class="hint" style="margin:0;"><b>${SU_MODES[mode].n}.</b> ${SU_MODES[mode].d}</div></div>`;
+  html += `<div class="card section"><div class="section-title">Modo</div><div class="chip-row" style="margin-bottom:8px;">${Object.keys(SU_MODES).map(k => `<button class="chip ${mode === k ? 'selected' : ''}" data-action="su-mode" data-v="${k}"><span class="ic">${SU_MODES[k].ic}</span>${SU_SHORT[k]}</button>`).join('')}</div><div class="hint" style="margin:0 0 8px;"><b>${SU_MODES[mode].n}.</b> ${SU_MODES[mode].d}</div><button class="btn" data-action="su-help" data-v="${mode}">❓ Cómo se juega (con ejemplo)</button></div>`;
   html += `<div class="card section"><div class="section-title">Nivel del bot</div><div class="seg" style="margin-bottom:6px;">${Object.keys(BOT_LEVELS).map(k => `<button class="${botSetup.level === k ? 'active' : ''}" data-action="bot-setup-level" data-v="${k}">${BOT_LEVELS[k].ic} ${BOT_LEVELS[k].n}</button>`).join('')}</div><div class="hint" style="margin:0;">${SU_LV_D[botSetup.level]}</div></div>`;
   html += `<div class="card section"><div class="section-title">Puzle</div><div class="seg" style="margin-bottom:6px;">${Object.keys(SU_PZ).map(k => `<button class="${pz === k ? 'active' : ''}" data-action="su-pz" data-v="${k}">${SU_PZ[k].n}</button>`).join('')}</div><div class="hint" style="margin:0;">${SU_PZ_D[mode]} Siempre tiene una única solución.</div></div>`;
   html += `<button class="btn primary block" data-action="bot-start" ${botSetup.playerId ? '' : 'disabled'}>Empezar ▸</button>`;
@@ -2371,7 +2515,7 @@ function renderSuSetup(){
 function renderSuPlay(){
   const b = botLive, st = b.st, N = st.n, me = {name: b.playerName}, W = Math.min(Math.floor(((viewEl.clientWidth || 360) - 4) / N), 46), S = W * N;
   const lv = BOT_LEVELS[b.level], isT = suTimed(st), kak = st.mode === 'kakuro', nEmpty = st.g.filter((v, i) => (kak ? st.t[i] : true) && !v).length;
-  let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display);">${BOT_SVG.sudoku} ${SU_MODES[st.mode].ic} ${SU_MODES[st.mode].n} · ${lv.ic}</b><span style="display:flex; gap:6px;">${isT && !st.over ? '<button class="btn small" data-action="su-pause">⏸ Pausa</button>' : ''}<button class="btn small" data-action="bot-exit">Salir</button></span></div>`;
+  let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;">${SU_MODES[st.mode].ic} ${SU_SHORT[st.mode]} · ${lv.ic}</b><span style="display:flex; gap:6px;"><button class="btn small" data-action="su-help" data-v="${st.mode}">❓</button>${isT && !st.over ? '<button class="btn small" data-action="su-pause">⏸ Pausa</button>' : ''}<button class="btn small" data-action="bot-exit">Salir</button></span></div>`;
   if(isT) html += `<div class="bscores"><div class="bsc"><span>⏱ ${esc(me.name)}</span><b id="sutime">${suFmt(st.el)}</b></div><div class="bsc" style="flex:1.4;"><span>🤖 Bot (avance)</span><div style="height:12px; background:var(--surface-2); border-radius:6px; overflow:hidden; margin-top:6px;"><div id="subot" style="height:100%; width:${Math.min(100, st.el / st.botT * 100)}%; background:#d9731a;"></div></div></div><div class="bsc"><span>Quedan</span><b>${nEmpty}</b></div></div>`;
   else html += `<div class="bscores"><div class="bsc ${st.turn === 0 && !st.over ? 'turn' : ''}"><span>${esc(me.name)}</span><b style="color:#2f6fdb;">${st.pts[0]}</b></div><div class="bsc ${st.turn === 1 && !st.over ? 'turn' : ''}"><span>🤖 Bot</span><b style="color:#d9731a;">${st.pts[1]}</b></div><div class="bsc"><span>Quedan</span><b>${nEmpty}</b></div></div>`;
   if(st.over){
@@ -2379,14 +2523,14 @@ function renderSuPlay(){
     html += `<div class="res-banner" style="margin-bottom:8px;">${tie ? '🤝 Empate' : (hw ? '🏆 ¡Ganaste!' : '🤖 Ganó el bot')}${isT ? (hw ? ' · ' + suFmt(b.stats.time[0]) + ' (bot ' + suFmt(b.stats.time[1]) + ')' : ' · terminó en ' + suFmt(b.stats.time[1])) : ''}</div>`;
   } else {
     let msg = botMsg; if(botBusy) msg = '🤖 El bot está pensando…';
-    if(botHelp && suSel >= 0 && !st.g[suSel] && !st.p[suSel] && (!kak || st.t[suSel])){ const m = kak ? KAK.candidates(st, st.g, suSel) : (st.cages ? KIL.candidates(st, st.g, suSel) : SU.candMask(suGeom(N), st.g, suSel)), l = []; for(let d = 1; d <= 9; d++) if(m & (1 << (d - 1))) l.push(d); msg = '💡 Posibles en esa casilla: ' + (l.join(', ') || 'ninguno (hay un error)'); }
-    if(!msg && st.mode === 'duelo' && st.turn === 0) msg = 'Tu turno: toca una casilla y un número.';
+    if(botHelp && suSel >= 0 && !st.g[suSel] && !st.p[suSel] && (!kak || st.t[suSel])){ const m = kak ? KAK.candidates(st, st.g, suSel) : (st.cages ? KIL.candidates(st, st.g, suSel) : (st.thermos ? THM.candidates(st, st.g, suSel) : SU.candMask(suGeom(N), st.g, suSel))), l = []; for(let d = 1; d <= 9; d++) if(m & (1 << (d - 1))) l.push(d); msg = '💡 Posibles en esa casilla: ' + (l.join(', ') || 'ninguno (hay un error)'); }
+    if(!msg && !isT && st.turn === 0) msg = 'Tu turno: toca una casilla y un número.';
     if(msg) html += `<div class="bmsg">${msg}</div>`;
     if(!isT && b.lastBot) html += `<div class="blast">🤖 <b>Última jugada del bot:</b> ${esc(b.lastBot)}</div>`;
   }
   const sv = suSel >= 0 ? st.g[suSel] : 0, G = kak ? null : suGeom(N), selPeers = suSel >= 0 && G ? new Set(G.PEERS[suSel]) : new Set();
-  let conf = new Set(); if(botHelp){ if(kak) conf = KAK.conflicts(st, st.g); else { for(let i = 0; i < N * N; i++){ if(st.g[i] && G.PEERS[i].some(j => st.g[j] === st.g[i])) conf.add(i); } if(st.cages) KIL.conflicts(st, st.g).forEach(i => conf.add(i)); } }
-  let g = '';
+  let conf = new Set(); if(botHelp){ if(kak) conf = KAK.conflicts(st, st.g); else { for(let i = 0; i < N * N; i++){ if(st.g[i] && G.PEERS[i].some(j => st.g[j] === st.g[i])) conf.add(i); } if(st.cages) KIL.conflicts(st, st.g).forEach(i => conf.add(i)); if(st.thermos) THM.conflicts(st, st.g).forEach(i => conf.add(i)); } }
+  let g = '', gt = '';
   for(let i = 0; i < N * N; i++){
     const r = Math.floor(i / N), c = i % N, x = c * W, y = r * W, v = st.g[i], given = !!st.p[i];
     if(kak && !st.t[i]){
@@ -2397,14 +2541,18 @@ function renderSuPlay(){
       continue;
     }
     let fill = '#ffffff';
-    if(!isT && !given && v) fill = st.own[i] === 1 ? '#e3edfb' : '#fbeede';
+    if(!isT && st.own[i]) fill = st.own[i] === 1 ? '#e3edfb' : '#fbeede';
     else if(given) fill = '#f1f1ec';
     if(i === suSel) fill = '#bfe0cf'; else if(sv && v === sv) fill = '#dbe9ff'; else if(suSel >= 0 && selPeers.has(i) && !v) fill = '#f1f6f2';
     g += `<rect x="${x}" y="${y}" width="${W}" height="${W}" fill="${fill}" ${st.over ? '' : `data-action="su-cell" data-i="${i}"`} style="cursor:pointer"/>`;
-    if(v){ const col = given ? '#1d1d1d' : (conf.has(i) ? '#c62828' : (st.own[i] === 2 ? '#d9731a' : '#2f6fdb')); g += `<text x="${x + W / 2}" y="${y + W * 0.7}" text-anchor="middle" font-size="${W * 0.6}" font-weight="${given ? 800 : 600}" fill="${col}" pointer-events="none">${v}</text>`; }
-    else if(st.notes[i]){ for(let d = 1; d <= 9; d++) if(st.notes[i] & (1 << (d - 1))) g += `<text x="${x + ((d - 1) % 3 + 0.5) * W / 3}" y="${y + (Math.floor((d - 1) / 3) + 0.82) * W / 3}" text-anchor="middle" font-size="${W * 0.26}" fill="#6b7280" pointer-events="none">${d}</text>`; }
-    if(i === st.lastBot) g += `<rect x="${x + 1.5}" y="${y + 1.5}" width="${W - 3}" height="${W - 3}" fill="none" stroke="#e08a00" stroke-width="3" class="blastpulse" pointer-events="none"/>`;
+    if(v){ const col = given ? '#1d1d1d' : (conf.has(i) ? '#c62828' : (st.own[i] === 2 ? '#d9731a' : '#2f6fdb')); gt += `<text x="${x + W / 2}" y="${y + W * 0.7}" text-anchor="middle" font-size="${W * 0.6}" font-weight="${given ? 800 : 600}" fill="${col}" pointer-events="none">${v}</text>`; }
+    else if(st.notes[i]){ for(let d = 1; d <= 9; d++) if(st.notes[i] & (1 << (d - 1))) gt += `<text x="${x + ((d - 1) % 3 + 0.5) * W / 3}" y="${y + (Math.floor((d - 1) / 3) + 0.82) * W / 3}" text-anchor="middle" font-size="${W * 0.26}" fill="#6b7280" pointer-events="none">${d}</text>`; }
+    if(i === st.lastBot) gt += `<rect x="${x + 1.5}" y="${y + 1.5}" width="${W - 3}" height="${W - 3}" fill="none" stroke="#e08a00" stroke-width="3" class="blastpulse" pointer-events="none"/>`;
   }
+  if(st.thermos){
+    st.thermos.forEach(th => { const pt = th.map(c => ((c % 9) * W + W / 2) + ',' + (Math.floor(c / 9) * W + W / 2)).join(' '); const b0 = th[0]; g += `<polyline points="${pt}" fill="none" stroke="#9aa5a1" stroke-opacity=".55" stroke-width="${W * 0.18}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/><circle cx="${(b0 % 9) * W + W / 2}" cy="${Math.floor(b0 / 9) * W + W / 2}" r="${W * 0.3}" fill="#9aa5a1" fill-opacity=".55" pointer-events="none"/>`; });
+  }
+  g += gt;
   if(st.cages){
     st.cages.forEach(c => { const f = Math.min(...c.c); g += `<text x="${(f % 9) * W + 3}" y="${Math.floor(f / 9) * W + W * 0.27}" font-size="${W * 0.25}" font-weight="700" fill="#4a5a56" pointer-events="none">${c.s}</text>`; });
     const q = 3.2;
@@ -2442,6 +2590,7 @@ async function suAction(action, el){
   switch(action){
     case 'su-mode': botSetup.suMode = el.dataset.v; render(); break;
     case 'su-pz': botSetup.suPz = el.dataset.v; render(); break;
+    case 'su-help': suHelp(el.dataset.v || (b && b.st.mode)); break;
     case 'su-notes': suNotes = !suNotes; botRedraw(); break;
     case 'su-pause': if(b && !b.st.over && suTimed(b.st)){ suPaused = !suPaused; if(suPaused) botSave(); botRedraw(); } break;
     case 'su-cell': { if(!b || b.st.over) return; suSel = Number(el.dataset.i); botMsg = ''; botRedraw(); break; }
@@ -2466,7 +2615,7 @@ async function suAction(action, el){
       if(st.turn !== 0) return;
       const r = suPlace(st, 0, suSel, d);
       if(!r.ok){ botMsg = `❌ El ${d} no va ahí (−${r.pen}). Pierdes el turno.`; }
-      else { botMsg = `✔ +${r.pts}${r.comp ? ' · completas ' + r.comp + (r.comp > 1 ? ' líneas' : ' línea') : ''}`; }
+      else { botMsg = `✔ +${r.pts}${st.mode === 'territorios' ? (r.pts === 1 ? ' casilla' : ' casillas') : ''}${r.comp ? ' · completas ' + r.comp + (r.comp > 1 ? ' líneas' : ' línea') : ''}`; }
       st.turn = 1; st.lastBot = -1; suSel = -1;
       if(st.over){ suFinish(b, false); botRedraw(); return; }
       botSave(); await suDueloBot();
@@ -2520,14 +2669,14 @@ function recGameExtra(key, es){
 }
 function recBestOf(key, es){
   if(key === 'conecta4'){ let b = null; es.forEach(e => { const v = e.b.stats && e.b.stats.fast ? e.b.stats.fast[e.i] : 0; if(v && (!b || v < b.v)) b = {v, who: e.name}; }); return b ? {t: b.v + ' jugadas', who: b.who, l: 'Victoria más rápida'} : null; }
-  if(key === 'sudoku'){ const w = es.filter(e => e.res === 'w' && e.b.su.mode !== 'duelo' && e.b.stats.time).sort((a, c) => a.b.stats.time[0] - c.b.stats.time[0])[0]; return w ? {t: suFmt(w.b.stats.time[0]), who: w.name, l: 'Mejor tiempo'} : null; }
+  if(key === 'sudoku'){ const w = es.filter(e => e.res === 'w' && SU_TIMED.includes(e.b.su.mode) && e.b.stats.time).sort((a, c) => a.b.stats.time[0] - c.b.stats.time[0])[0]; return w ? {t: suFmt(w.b.stats.time[0]), who: w.name, l: 'Mejor tiempo'} : null; }
   const m = es.filter(e => !e.pvp).reduce((a, e) => !a || e.b.totals[0] > a.b.totals[0] ? e : a, null); return m ? {t: m.b.totals[0] + ' pts', who: m.name, l: 'Mejor puntuación'} : null;
 }
 function recGameRow(b, key){
   const win = b.totals[0] > b.totals[1], tie = b.totals[0] === b.totals[1], pvp = b.kind === 'conecta4' && b.opp && b.opp.type === 'player';
   const pill = tie ? '<span class="recpill">Empate</span>' : (pvp ? `<span class="recpill win">🏆 ${esc(win ? b.playerName : b.opp.name)}</span>` : (win ? `<span class="recpill win">Victoria</span>` : `<span class="recpill lose">Derrota</span>`));
   const who = pvp ? esc(b.playerName) + ' vs ' + esc(b.opp.name) : esc(b.playerName);
-  const score = b.kind === 'sudoku' && b.su.mode !== 'duelo' ? (win ? suFmt(b.stats.time[0]) : '✗') : b.totals[0] + '–' + b.totals[1];
+  const score = b.kind === 'sudoku' && SU_TIMED.includes(b.su.mode) ? (win ? suFmt(b.stats.time[0]) : '✗') : b.totals[0] + '–' + b.totals[1];
   const sub = [pvp ? '' : BOT_LEVELS[b.level].ic, b.kind === 'sudoku' ? SU_SHORT[b.su.mode] : (b.kind === 'triominos' ? b.rounds + ' ronda' + (b.rounds > 1 ? 's' : '') : (b.kind === 'conecta4' ? 'mejor de ' + b.rounds : '')), fmtDate(b.finishedAt)].filter(Boolean).join(' · ');
   return `<div class="rechist"><span style="flex:none;">${BOT_REC[key].ic}</span><span style="flex:1; min-width:0;"><b>${who}</b><br><span class="muted" style="font-size:12px;">${sub}</span></span>${pill}<b style="font-family:var(--font-mono); min-width:46px; text-align:right;">${score}</b></div>`;
 }
@@ -2561,7 +2710,7 @@ function renderBotRecord(){
   rows.forEach((pe, k) => {
     let extra = recGameExtra(botRecGame, pe);
     if(botRecGame === 'sudoku'){
-      extra = Object.keys(SU_MODES).map(m => { const g = pe.filter(e => e.b.su.mode === m); if(!g.length) return ''; const r = recAgg(g); let t = ''; if(m === 'duelo'){ const bs = g.reduce((a, e) => !a || e.b.totals[0] > a.b.totals[0] ? e : a, null); t = ' · ' + bs.b.totals[0] + ' pts'; } else { const ws = g.filter(e => e.res === 'w' && e.b.stats.time).sort((a, c) => a.b.stats.time[0] - c.b.stats.time[0])[0]; if(ws) t = ' · ⏱ ' + suFmt(ws.b.stats.time[0]); } return `<span class="recpill ${t ? 'gold' : ''}">${SU_MODES[m].ic} ${SU_SHORT[m]} ${r.w}–${r.l}${t}</span>`; }).join('');
+      extra = Object.keys(SU_MODES).map(m => { const g = pe.filter(e => e.b.su.mode === m); if(!g.length) return ''; const r = recAgg(g); let t = ''; if(suPts(m)){ const bs = g.reduce((a, e) => !a || e.b.totals[0] > a.b.totals[0] ? e : a, null); t = ' · ' + bs.b.totals[0] + ' pts'; } else { const ws = g.filter(e => e.res === 'w' && e.b.stats.time).sort((a, c) => a.b.stats.time[0] - c.b.stats.time[0])[0]; if(ws) t = ' · ⏱ ' + suFmt(ws.b.stats.time[0]); } return `<span class="recpill ${t ? 'gold' : ''}">${SU_MODES[m].ic} ${SU_SHORT[m]} ${r.w}–${r.l}${t}</span>`; }).join('');
     }
     html += recPlayerCard(pe, extra, rows.length > 1 ? ['🥇', '🥈', '🥉'][k] || '' : '');
   });
