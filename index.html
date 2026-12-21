@@ -1079,23 +1079,45 @@ const TriEngine=(function(){
   // el que no puede jugar: roba hasta 3 (o hasta poder), luego pasa
   function mustDrawOrPass(st){ return currentMoves(st).length===0; }
   // ---- bot ----
+  const HARD={K:8,samples:2,w:0.3,dump:0.5,flex:2.5};
+  function unseenTiles(st,who){
+    const used={};const kk=t=>t.slice().sort().join('');
+    Object.keys(st.cells).forEach(k=>{const x=kk(st.cells[k].nums);used[x]=(used[x]||0)+1;});
+    st.hands[who].forEach(t=>{const x=kk(t);used[x]=(used[x]||0)+1;});
+    return makeTiles().filter(t=>{const x=kk(t);if(used[x]){used[x]--;return false;}return true;});
+  }
+  function oppReply(st,m,who,pool,rnd,n){
+    const cells=Object.assign({},st.cells),verts=Object.assign({},st.verts);
+    cells[key(m.r,m.c)]={nums:m.nums,by:who};vOrder(m.r,m.c).forEach((v,k)=>{verts[key(v[0],v[1])]=m.nums[k];});
+    const fake={cells,verts,first:false};
+    const p=pool.slice();let tot=0;
+    for(let s=0;s<HARD.samples;s++){
+      const hand=[];const q=p.slice();for(let i=0;i<n&&q.length;i++){hand.push(q.splice(Math.floor(rnd()*q.length),1)[0]);}
+      const mv=legalMoves(fake,hand);let b=0;mv.forEach(x=>{if(x.pts>b)b=x.pts;});tot+=b;
+    }
+    return tot/HARD.samples;
+  }
   function pickMove(st,level,rnd){
     const mv=currentMoves(st);if(!mv.length)return null;
-    if(level==='facil')return mv[Math.floor(rnd()*mv.length)];
+    if(level==='facil'){const o=mv.slice().sort((a,b)=>a.pts-b.pts);const n=Math.max(1,Math.ceil(o.length*0.6));return o[Math.floor(rnd()*n)];}
     const h=st.hands[st.turn];
+    if(level==='normal'){let best=null,bs=-1e9;mv.forEach(m=>{const s=m.pts+rnd()*0.01;if(s>bs){bs=s;best=m;}});return best;}
+    // dificil: mira la mejor respuesta que podría tener el rival con fichas que aún no se han visto
+    const who=st.turn,opp=1-who;
+    const cand=mv.slice().sort((a,b)=>b.pts-a.pts).slice(0,HARD.K);
+    const pool=unseenTiles(st,who),nOpp=st.hands[opp].length;
     let best=null,bs=-1e9;
-    mv.forEach(m=>{
-      let s=m.pts;
-      if(level==='dificil'){
-        const t=h[m.ti];s+=sum(t)*0.15; // soltar fichas altas
-        if(h.length<=3)s+=sum(t)*0.5;
-        // no regalar hexagonos al rival: penaliza dejar vertices a 5 tiles
-        const vo=vOrder(m.r,m.c);let danger=0;
-        vo.forEach(v=>{const n=vertexCells(v[0],v[1]).filter(([a,b])=>st.cells[key(a,b)]||(a===m.r&&b===m.c)).length;if(n===5)danger++;});
-        s-=danger*25;
+    cand.forEach(m=>{
+      const t=h[m.ti];let s=m.pts+sum(t)*HARD.dump;
+      if(h.length<=3)s+=sum(t)*0.5;
+      s-=HARD.w*oppReply(st,m,who,pool,rnd,nOpp);
+      if(HARD.flex){ // cuantas fichas de mi mano seguiran pudiendo jugarse despues de esta jugada
+        const cells=Object.assign({},st.cells),verts=Object.assign({},st.verts);
+        cells[key(m.r,m.c)]={nums:m.nums,by:who};vOrder(m.r,m.c).forEach((v,k)=>{verts[key(v[0],v[1])]=m.nums[k];});
+        const rest=h.filter((_,i)=>i!==m.ti);const pl=new Set();legalMoves({cells,verts,first:false},rest).forEach(x=>pl.add(x.ti));
+        s+=HARD.flex*pl.size;
       }
-      s+=rnd()*0.01;
-      if(s>bs){bs=s;best=m;}
+      s+=rnd()*0.01;if(s>bs){bs=s;best=m;}
     });
     return best;
   }
@@ -1624,6 +1646,10 @@ const QwEngine=(function(){
   }
   function actPass(st){const who=st.turn;st.passes++;const ev={who,type:'pass'};st.log.push(ev);const res={ok:true,ev};if(st.passes>=2)res.end=endRound(st,null);else st.turn=1-who;return res;}
   function endRound(st,outBy){st.over=true;st.result={outBy,bonus:outBy!=null?6:0,winner:outBy};return st.result;}
+  const NORMALQ={k:3,p:[0.5,0.3,0.2]};
+  const HARDQ={K:40,samples:1,w:0,use:0.5};
+  function unseenQ(st,who){const used={};const kk=t=>t[0]+'_'+t[1];Object.keys(st.cells).forEach(k=>{const x=kk(st.cells[k]);used[x]=(used[x]||0)+1;});st.hands[who].forEach(t=>{const x=kk(t);used[x]=(used[x]||0)+1;});
+    const out=[];for(let c=0;c<6;c++)for(let s=0;s<6;s++)for(let n=0;n<3;n++){const x=c+'_'+s;if(used[x]){used[x]--;}else out.push([c,s]);}return out;}
   function botTurn(st,level,rnd){
     const who=st.turn,hand=st.hands[who];
     let mv=genMoves(st,hand);
@@ -1635,17 +1661,23 @@ const QwEngine=(function(){
     if(level==='facil'){
       const small=mv.filter(m=>m.pl.length<=2);const pool=(small.length&&rnd()<0.7)?small:mv;pick=pool[Math.floor(rnd()*pool.length)];
     } else if(level==='normal'){
-      let b=-1;mv.forEach(m=>{const s=m.score+rnd()*0.01;if(s>b){b=s;pick=m;}});
+      const top=mv.slice().sort((a,b)=>b.score-a.score).slice(0,NORMALQ.k);const r=rnd();let acc=0;pick=top[top.length-1];for(let i=0;i<top.length;i++){acc+=NORMALQ.p[i]||0;if(r<acc){pick=top[i];break;}}
     } else {
+      // difícil: de las mejores jugadas, elige la que deja menos al rival (se simula su mejor respuesta con fichas aún no vistas)
+      const cand=mv.slice().sort((a,b)=>b.score-a.score).slice(0,HARDQ.K);
+      const pool=unseenQ(st,who),nOpp=st.hands[1-who].length;
       let b=-1e9;
-      mv.forEach(m=>{
-        let s=m.score;
-        // evitar dejar líneas de 5 que den Qwirkle al rival
-        const extra={};m.pl.forEach(p=>{extra[K(p.r,p.c)]=p.t;});
-        const get=(r,c)=>extra[K(r,c)]||st.cells[K(r,c)]||null;
-        const seen=new Set();
-        m.pl.forEach(p=>[[0,1],[1,0]].forEach(([dr,dc])=>{const run=runAt(get,p.r,p.c,dr,dc);const k=dr+'|'+run.start.join(',');if(run.tiles.length===5&&!seen.has(k)){seen.add(k);s-=2;}}));
-        s+=rnd()*0.01;
+      cand.forEach(m=>{
+        let s=m.score+rnd()*0.01;
+        if(HARDQ.w){
+          const cells=Object.assign({},st.cells);m.pl.forEach(p=>{cells[K(p.r,p.c)]=p.t;});
+          const fake={cells,house:st.house};
+          let tot=0;
+          for(let k=0;k<HARDQ.samples;k++){const q=pool.slice(),oh=[];for(let i=0;i<nOpp&&q.length;i++)oh.push(q.splice(Math.floor(rnd()*q.length),1)[0]);
+            const om=genMoves(fake,oh);let bb=0;om.forEach(x=>{if(x.score>bb)bb=x.score;});tot+=bb;}
+          s-=HARDQ.w*tot/HARDQ.samples;
+        }
+        s+=HARDQ.use*m.pl.length;
         if(s>b){b=s;pick=m;}
       });
     }
@@ -1867,16 +1899,17 @@ const C4 = (function(){
     }
     return best;
   }
+  const CFG = {facil: {depth: 0, noise: 0, winP: 1, blockP: 0.5}, normal: {depth: 2, noise: 1.5, randP: 0.15, winP: 1}, dificil: {depth: 6, noise: 0.05, randP: 0, winP: 1}};
   function pick(st, level, rnd){
-    const b = st.b.slice(), me = st.turn, cols = legal(b);
+    const cf = CFG[level], b = st.b.slice(), me = st.turn, cols = legal(b);
     const wins = (p, c) => { const r = rowFor(b, c), idx = r * C + c; b[idx] = p; const w = lineAt(b, idx, p); b[idx] = 0; return !!w; };
-    for(const c of cols) if(wins(me, c)) return c;
-    if(level === 'facil'){ if(rnd() < 0.25) for(const c of cols) if(wins(3 - me, c)) return c; return cols[Math.floor(rnd() * cols.length)]; }
-    const depth = level === 'dificil' ? 7 : 3;
+    if(rnd() < cf.winP) for(const c of cols) if(wins(me, c)) return c;
+    if(cf.depth === 0){ if(rnd() < cf.blockP) for(const c of cols) if(wins(3 - me, c)) return c; return cols[Math.floor(rnd() * cols.length)]; }
+    if(cf.randP && rnd() < cf.randP) return cols[Math.floor(rnd() * cols.length)];
     let best = -1e9, pickC = cols[0];
     for(const c of cols){
       const r = rowFor(b, c), idx = r * C + c; b[idx] = me;
-      const v = -negamax(b, 3 - me, me, depth - 1, -1e9, 1e9) + rnd() * (level === 'dificil' ? 0.05 : 1.2); b[idx] = 0;
+      const v = -negamax(b, 3 - me, me, cf.depth - 1, -1e9, 1e9) + rnd() * cf.noise; b[idx] = 0;
       if(v > best){ best = v; pickC = c; }
     }
     return pickC;
