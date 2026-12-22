@@ -1,6 +1,6 @@
 const { getStore } = require('@netlify/blobs');
 
-const EMPTY_STATE = { games: [], players: [], matches: [], tournaments: [], botGames: [] };
+const EMPTY_STATE = { games: [], players: [], matches: [], tournaments: [], botGames: [], chapas: [] };
 
 function getBlobsStore() {
   const siteID = process.env.BLOBS_SITE_ID;
@@ -46,6 +46,7 @@ exports.handler = async (event) => {
         // Un cliente antiguo (sin botGames) no debe borrar las partidas contra el bot.
         botGames: Array.isArray(body.botGames) ? body.botGames : (prev && Array.isArray(prev.botGames) ? prev.botGames : []),
       };
+      safe.chapas = Array.isArray(body.chapas) ? body.chapas : (prev && Array.isArray(prev.chapas) ? prev.chapas : []);
       await store.setJSON('state', safe);
       return {
         statusCode: 200,
