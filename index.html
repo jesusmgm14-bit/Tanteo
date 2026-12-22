@@ -1941,7 +1941,7 @@ function renderC4Play(){
   let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display);">${BOT_SVG.conecta4} Conecta 4${b.opp.type === 'bot' ? ' · ' + BOT_LEVELS[b.level].ic + ' ' + BOT_LEVELS[b.level].n : ''}</b><button class="btn small" data-action="bot-exit">⏸ Salir</button></div>`;
   const disc = (d, n) => `<span style="display:inline-block; width:${n}px; height:${n}px; border-radius:50%; background:${C4_COL[d]}; border:2px solid rgba(0,0,0,.25); vertical-align:-3px;"></span>`;
   html += `<div class="bscores"><div class="bsc ${!st.over && st.turn === 1 ? 'turn' : ''}"><span>${disc(sd[1].disc, 11)} ${esc(sd[1].name)}</span><b>${b.totals[0]}</b></div><div class="bsc ${!st.over && st.turn === 2 ? 'turn' : ''}"><span>${disc(sd[2].disc, 11)} ${esc(sd[2].name)}</span><b>${b.totals[1]}</b></div><div class="bsc"><span>Partida</span><b>${b.round}/${b.rounds}</b></div></div>`;
-  html += `<div class="hint" style="text-align:center; margin:-2px 0 6px;">Jugadas en esta partida: <b>${st.moves}</b></div>`;
+  html += `<div class="hint" style="text-align:center; margin:-2px 0 6px;">Jugadas en esta partida: <b>${st.moves}</b> · ${b.opp.type === 'bot' ? BOT_LEVELS[b.level].ic + ' ' + BOT_LEVELS[b.level].n : '👤 2 jugadores'}</div>`;
   if(st.over){
     const win = st.winner;
     html += `<div class="res-banner" style="margin-bottom:8px;">${win ? '🏆 Gana ' + disc(sd[win].disc, 16) + ' ' + esc(sd[win].name) + ' en ' + st.mv[win] + ' jugadas' : '🤝 Empate: tablero lleno'}</div>`;
@@ -1962,7 +1962,7 @@ function renderC4Play(){
 function renderC4End(b){
   const sd = c4Sides(b), w = b.totals[0] > b.totals[1] ? 1 : (b.totals[0] < b.totals[1] ? 2 : 0);
   const disc = d => `<span style="display:inline-block; width:18px; height:18px; border-radius:50%; background:${C4_COL[d]}; border:2px solid rgba(0,0,0,.25); vertical-align:-3px;"></span>`;
-  viewEl.innerHTML = `<div class="card section" style="text-align:center;"><div class="section-title">Fin · Conecta 4 · mejor de ${b.rounds}</div>
+  viewEl.innerHTML = `<div class="card section" style="text-align:center;"><div class="section-title">Fin · Conecta 4 · mejor de ${b.rounds} · ${b.opp.type === 'bot' ? BOT_LEVELS[b.level].ic + ' ' + BOT_LEVELS[b.level].n : '👤 2 jugadores'}</div>
     <div style="font-size:26px; font-weight:800; margin:6px 0;">${w ? '🏆 ' + esc(sd[w].name) : '🤝 Empate'}</div>
     <div style="display:flex; justify-content:space-around; font-size:18px; margin:8px 0;"><span>${disc(sd[1].disc)} ${esc(sd[1].name)} <b>${b.totals[0]}</b></span><span>${disc(sd[2].disc)} ${esc(sd[2].name)} <b>${b.totals[1]}</b></span></div>
     <div style="text-align:left; margin-top:10px;">${(b.roundLog || []).map((r, k) => `<div style="display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-top:1px solid var(--border); font-size:14px;"><span>Partida ${k + 1} · ${r.w ? disc(sd[r.w].disc) + ' gana ' + esc(sd[r.w].name) : '🤝 empate'}</span><b style="font-family:var(--font-mono);">${(r.mv[0] || 0) + (r.mv[1] || 0)} jugadas</b></div>`).join('')}</div></div>
@@ -2704,7 +2704,7 @@ function recGameRow(b, key){
   const pill = tie ? '<span class="recpill">Empate</span>' : (pvp ? `<span class="recpill win">🏆 ${esc(win ? b.playerName : b.opp.name)}</span>` : (win ? `<span class="recpill win">Victoria</span>` : `<span class="recpill lose">Derrota</span>`));
   const who = pvp ? esc(b.playerName) + ' vs ' + esc(b.opp.name) : esc(b.playerName);
   const score = b.kind === 'sudoku' && SU_TIMED.includes(b.su.mode) ? (win ? suFmt(b.stats.time[0]) : '✗') : b.totals[0] + '–' + b.totals[1];
-  const sub = [pvp ? '' : BOT_LEVELS[b.level].ic, b.kind === 'sudoku' ? SU_SHORT[b.su.mode] : (b.kind === 'triominos' ? b.rounds + ' ronda' + (b.rounds > 1 ? 's' : '') : (b.kind === 'conecta4' ? 'mejor de ' + b.rounds : '')), fmtDate(b.finishedAt)].filter(Boolean).join(' · ');
+  const sub = [pvp ? '' : BOT_LEVELS[b.level].ic + ' ' + BOT_LEVELS[b.level].n, b.kind === 'sudoku' ? SU_SHORT[b.su.mode] : (b.kind === 'triominos' ? b.rounds + ' ronda' + (b.rounds > 1 ? 's' : '') : (b.kind === 'conecta4' ? 'mejor de ' + b.rounds : '')), fmtDate(b.finishedAt)].filter(Boolean).join(' · ');
   return `<div class="rechist"><span style="flex:none;">${BOT_REC[key].ic}</span><span style="flex:1; min-width:0;"><b>${who}</b><br><span class="muted" style="font-size:12px;">${sub}</span></span>${pill}<b style="font-family:var(--font-mono); min-width:46px; text-align:right;">${score}</b></div>`;
 }
 function renderBotRecord(){
