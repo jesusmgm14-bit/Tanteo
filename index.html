@@ -2873,7 +2873,8 @@ const CHE = (function(){
 })();
 
 /* ---------- Chapas: equipos, nombres y lógica de liga ---------- */
-const CH_NAMES = ['Muro', 'Cañón', 'Imán', 'Mosca', 'Torre', 'Flecha', 'Roca', 'Rayo', 'Ancla', 'Péndulo', 'Escudo', 'Bala', 'Yunque', 'Cometa', 'Brújula', 'Lanza', 'Pilar', 'Dardo', 'Fénix', 'Trueno', 'Faro', 'Perno', 'Resorte', 'Cuña', 'Ariete', 'Tornillo', 'Vela', 'Cadena', 'Martillo', 'Piedra', 'Remo', 'Timón', 'Arpón', 'Boya', 'Costa', 'Marea', 'Levante', 'Poniente', 'Salina', 'Duna'];
+/* Nombres: base histórica de futbolistas del Cádiz CF (solo nombres deportivos; sin estadísticas). */
+const CH_NAMES = ["Abdullah", "Acuña", "Adekanye", "Agra", "Aitor García", "Akapo", "Aketxe", "Alarcón", "Alberto Cifuentes", "Alberto Merino", "Alberto Quintana", "Alcalá", "Alcaraz", "Andone", "Arana", "Aridane", "Arzamendia", "Aznar", "Barco", "Barla", "Bastida", "Bernabé", "Blanco", "Bodiger", "Bongonda", "Brian Oliván", "Caicedo", "Canario", "Carlos Fernández", "Carlos García", "Carmelo", "Carmona", "Caro", "Carri", "Carrillo", "Ceballos", "Chapela", "Chico Linares", "Choco Lozano", "Chris Ramos", "Chust", "Climent", "Correa", "Cortijo", "Cristian Márquez", "Cuero", "Dani Güiza", "Dani Romera", "Darwin Machís", "David Toro", "Dawda", "De la Rosa", "Dertycia", "Diakité", "Diarra", "Diego Tristán", "Dioni", "Duarte", "Eddy Silvestre", "Edu Ramos", "Enrique", "Escalante", "Escobar", "Espinosa", "Etta Eyong", "Eugeni", "Fali", "Fausto", "Ferreiro", "Flere", "Férez", "Galindo", "Gato", "Glauder", "Güiza", "Haroyan", "Hugo Rodríguez", "Hugo Vaca", "Ibáñez", "Idrissi", "Iker Recio", "Imaz", "Ismael Álvarez", "Iván Alejo", "Jairo", "Javi Hernández", "Javi Navarro", "Jerónimo", "Jonathan Sesma", "Jorge Moreno", "Josete", "José González", "Jovanović", "Juan Hernández", "Juan José", "Juanfran", "Juanmi", "Juanpe", "Juanse", "Julio Cabrera", "Kalou", "Kike López", "Kike Márquez", "Kouamé", "Lautaro", "Ledesma", "Lolo Pla", "Lucas Lobos", "Lucas Pires", "Luis Morales", "Mabil", "Malbasic", "Manolito", "Manu Sánchez", "Manu Vallejo", "Mané", "Marc Baró", "Marcos Mauro", "Martín Calderón", "Matos", "Maxi Gómez", "Melendo", "Meré", "Migue García", "Miranda", "Moha", "Momo Mbaye", "Murillo", "Mágico González", "Nana", "Nano González", "Nano Mesa", "Natalio", "Navarrete", "Negredo", "Nico Varela", "Nieto", "Obeng", "Ocampo", "Oli", "Oliva", "Osmajić", "Ousou", "Pacha Espino", "Paco Baena", "Panadero", "Pavez", "Pecci", "Pedro Benito", "Pelayo", "Pepe Castaño", "Pepe Mejías", "Pol Ballesté", "Pombo", "Quezada", "Raúl López", "Raúl Parra", "Raúl Pereira", "Rhyner", "Robert Navarro", "Román", "Rubén Alcaraz", "Rubén Yáñez", "Salvi Sánchez", "Samassékou", "San Emeterio", "Santamaría", "Saponjić", "Saturday", "Sergio González", "Sergio Ortuño", "Sergio Pérez", "Seth Airam", "Sobrino", "Soriano", "Sotres", "Tilico", "Tiri", "Tomás", "Villanueva", "Youba Diarra", "Yussi Diarra", "Zafra", "Álex Fernández", "Álex Martín", "Álvaro García", "Álvaro Giménez", "Álvaro Jiménez", "Óscar Rubio"];
 const CH_PAL = [['#c0392b', '#ffffff'], ['#2e7d32', '#ffffff'], ['#6a1b9a', '#f5c518'], ['#e65100', '#212121'], ['#00838f', '#ffffff'], ['#ad1457', '#ffffff'], ['#37474f', '#f5c518'], ['#1565c0', '#f5c518'], ['#558b2f', '#212121'], ['#4e342e', '#ffffff'], ['#d84315', '#ffffff'], ['#283593', '#ff7043']];
 const CH_TEAMS = (function(){
   const t = [];
@@ -2906,10 +2907,10 @@ function chNewCap(car, nota, opts){
   c.tech = opts.tech || Math.min(99, chNota(c) + rndi(0, 6)); if(c.tech < chNota(c)) c.tech = chNota(c);
   return c;
 }
-function chCapsFor(tid, forceQ){
-  const T = CH_TEAM[tid], q = forceQ || T.q, len = T.tr === 'lenero', mk = (name, p, w, t) => ({name, pot: clampA(p), peso: clampA(w), tam: clampA(t), en: 100});
-  const caps = [mk('Muro', q - 12, q + 12 + (len ? 6 : 0), q), mk('Cañón', q + 12 + (len ? 6 : 0), q - 10, q - 5), mk(T.tr === 'tecnico' ? 'Imán' : 'Torre', q + (T.tr === 'atacante' ? 6 : 0), q, q + 6)];
-  return caps;
+function chCapsFor(tid, forceQ){ // plantilla de 6 chapas del rival
+  const T = CH_TEAM[tid], q = forceQ || T.q, len = T.tr === 'lenero', used = new Set(), pick = () => { let n; do { n = CH_NAMES[rndi(0, CH_NAMES.length - 1)]; } while(used.has(n)); used.add(n); return n; };
+  const mk = (p, w, t) => ({name: pick(), pot: clampA(p), peso: clampA(w), tam: clampA(t), en: 100});
+  return [mk(q - 12, q + 12 + (len ? 6 : 0), q), mk(q + 12 + (len ? 6 : 0), q - 10, q - 5), mk(q + (T.tr === 'atacante' ? 6 : 0), q, q + 6), mk(q - 4, q + 4, q), mk(q + 6, q - 6, q - 4), mk(q - 8, q + 6, q + 2)];
 }
 function chSchedule(teams){ // doble vuelta con el método del círculo
   const a = teams.slice(), n = a.length, rounds = [];
@@ -2918,12 +2919,15 @@ function chSchedule(teams){ // doble vuelta con el método del círculo
 }
 function chShuffle(a){ a = a.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function chBuildSeason(car){
-  car.tab = {}; car.sched = {}; car.res = []; car.jor = 0;
+  car.tab = {}; car.sched = {}; car.res = []; car.jor = 0; chCupInit(car);
   for(let d = 1; d <= 6; d++){ const ids = Object.keys(car.div).filter(t => car.div[t] === d); ids.forEach(t => car.tab[t] = {pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, pts: 0}); car.sched[d] = chSchedule(chShuffle(ids)); }
 }
 function chSort(car, d){
   return Object.keys(car.div).filter(t => car.div[t] === d).sort((a, b) => { const x = car.tab[a], y = car.tab[b]; return (y.pts - x.pts) || ((y.gf - y.gc) - (x.gf - x.gc)) || (y.gf - x.gf) || (CH_TEAM[b].q - CH_TEAM[a].q); });
 }
+function chUserLevel(car){ const s = car.squad.map(chNota).sort((a, b) => b - a).slice(0, 3); return s.reduce((a, b) => a + b, 0) / Math.max(1, s.length); }
+function chOppQ(car, tid){ const b = CH_TEAM[tid].q; return Math.round(b + 0.5 * Math.max(0, chUserLevel(car) - b)); } // los rivales se adaptan a tu plantilla
+function chQDiv(q){ return q >= 80 ? 1 : q >= 68 ? 2 : q >= 56 ? 3 : q >= 46 ? 4 : q >= 36 ? 5 : 6; }
 function chStrength(car, tid){
   if(tid === car.team){ const s = car.squad.filter(c => !c.susp).map(c => chNota(c) * (0.75 + 0.25 * c.en / 100)).sort((a, b) => b - a).slice(0, 3); return s.reduce((a, b) => a + b, 0) / Math.max(1, s.length); }
   return CH_TEAM[tid].q;
@@ -2954,11 +2958,48 @@ function chPlayJornada(car, ur){ // ur = {ga, gb} del partido del usuario según
   }
   car.jor++;
   car.squad.forEach(c => { if(c.susp > 0 && !c._played) c.susp--; });
+  chCupTick(car);
 }
 function chGrow(c){ // los minutos hacen crecer a los jóvenes
   while(c.age <= 8 && c.min >= (c.nx || 150) && chNota(c) < c.tech){
     c.nx = (c.nx || 150) + 150; const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + rndi(2, 4));
   }
+}
+const CUP_ROUNDS = ['Previa', 'Dieciseisavos', 'Octavos', 'Cuartos', 'Semifinales', 'Final'], CUP_AFTER = [1, 3, 5, 6, 8, 10], CUP_PRIZE = [15, 25, 40, 65, 100, 200];
+function chCupInit(car){ car.cup = {r: 0, alive: CH_TEAMS.map(t => t.id), byes: [], pairs: null, res: {}, log: [], out: false, exit: null, champ: null}; return car.cup; }
+function chCupEnsure(car){
+  const c = car.cup || chCupInit(car); if(c.pairs || c.r >= 6) return c;
+  let list = chShuffle(c.alive);
+  if(c.r === 0){ const sorted = c.alive.slice().sort((a, b) => CH_TEAM[a].q - CH_TEAM[b].q), weak = chShuffle(sorted.slice(0, 8)); c.byes = c.alive.filter(t => !weak.includes(t)); list = weak; } else c.byes = [];
+  c.pairs = []; for(let i = 0; i + 1 < list.length; i += 2) c.pairs.push([list[i], list[i + 1]]); c.res = {};
+  return c;
+}
+function chCupWinner(car, a, b, ga, gb){ if(ga !== gb) return {pen: false, w: ga > gb ? a : b}; const sa = a === car.team ? chUserLevel(car) : CH_TEAM[a].q, sb = b === car.team ? chUserLevel(car) : CH_TEAM[b].q; return {pen: true, w: Math.random() < sa / (sa + sb) ? a : b}; }
+function chCupFixture(car){
+  const c = car.cup || chCupInit(car); if(c.out || c.r >= 6 || car.jor < CUP_AFTER[c.r]) return null; chCupEnsure(car);
+  const p = c.pairs.find(x => x[0] === car.team || x[1] === car.team); if(!p || c.res[p[0] + '|' + p[1]]) return null;
+  return {opp: p[0] === car.team ? p[1] : p[0], pair: p, cup: true, round: CUP_ROUNDS[c.r]};
+}
+function chCupRound(car){ // cierra la ronda: simula lo que falta
+  const c = chCupEnsure(car), win = [];
+  c.pairs.forEach(p => {
+    const k = p[0] + '|' + p[1]; let r = c.res[k];
+    if(!r){ const qa = p[0] === car.team ? chOppQ(car, p[1]) : CH_TEAM[p[0]].q, ga = chSimGoals(p[0] === car.team ? chUserLevel(car) : CH_TEAM[p[0]].q, p[1] === car.team ? chUserLevel(car) : CH_TEAM[p[1]].q), gb = chSimGoals(p[1] === car.team ? chUserLevel(car) : CH_TEAM[p[1]].q, p[0] === car.team ? chUserLevel(car) : CH_TEAM[p[0]].q), w = chCupWinner(car, p[0], p[1], ga, gb); r = c.res[k] = {ga, gb, pen: w.pen, w: w.w}; }
+    win.push(r.w); c.log.push({r: c.r, a: p[0], b: p[1], ga: r.ga, gb: r.gb, pen: r.pen, w: r.w});
+    if((p[0] === car.team || p[1] === car.team) && r.w !== car.team){ c.out = true; c.exit = CUP_ROUNDS[c.r]; }
+  });
+  c.alive = c.byes.concat(win); c.pairs = null; c.byes = [];
+  if(c.r === 5) c.champ = win[0];
+  c.r++;
+}
+function chCupTick(car){
+  const c = car.cup || chCupInit(car);
+  while(c.r < 6 && car.jor >= CUP_AFTER[c.r]){ chCupEnsure(car); const p = c.pairs.find(x => x[0] === car.team || x[1] === car.team); if(p && !c.out && !c.res[p[0] + '|' + p[1]]) break; chCupRound(car); }
+}
+function chCupFinish(car){ const c = car.cup || chCupInit(car); while(c.r < 6){ chCupEnsure(car); chCupRound(car); } }
+function chCupRecordUser(car, fx, gf, ga){ // devuelve {won, pen}
+  const c = car.cup, k = fx.pair.join('|'), userFirst = fx.pair[0] === car.team, ga0 = userFirst ? gf : ga, gb0 = userFirst ? ga : gf, w = chCupWinner(car, fx.pair[0], fx.pair[1], ga0, gb0);
+  c.res[k] = {ga: ga0, gb: gb0, pen: w.pen, w: w.w}; chCupRound(car); chCupTick(car); return {won: w.w === car.team, pen: w.pen};
 }
 function chNewMarket(car){
   const base = CH_DQ[car.div[car.team]]; car.mkt = [];
@@ -2968,16 +3009,42 @@ function chNewCantera(car){
   const d = car.div[car.team], base = CH_CANT[d]; car.cant = [];
   for(let i = 0; i < 3; i++){ const prom = Math.random() < 0.1, c = chNewCap(car, base + (prom ? 12 : 0) + rnd(-4, 4), {age: rndi(1, 2), spread: 8}); c.tech = Math.min(99, chNota(c) + rndi(18, 28) + (6 - d) * 3 + (prom ? 10 : 0)); c.prom = prom; car.cant.push(c); }
 }
+function chInitSquad(car, T){
+  const squad = []; car.squad = squad;
+  for(let i = 0; i < 6; i++) squad.push(chNewCap(car, T.q + rnd(-6, 6), {age: rndi(3, 7)}));
+  [['peso', 'pot'], ['pot', 'peso'], ['tam', 'peso']].forEach((r, i) => { const c = squad[i]; c[r[0]] = clampA(T.q + 10); c[r[1]] = clampA(T.q - 8); c.tech = Math.max(c.tech, chNota(c)); });
+  return squad;
+}
+function chObjective(car, tid){ // objetivo de la directiva según el nivel del equipo en su división
+  const d = car.div[tid], exp = Object.keys(car.div).filter(t => car.div[t] === d).sort((a, b) => CH_TEAM[b].q - CH_TEAM[a].q).indexOf(tid) + 1;
+  const maxPos = exp <= 1 ? 2 : (exp === 2 ? 3 : 4);
+  const text = maxPos === 2 ? (d > 1 ? 'Ascender: terminar entre los 2 primeros' : 'Pelear el título: entre los 2 primeros') : (maxPos === 3 ? 'Terminar entre los 3 primeros' : (d < 6 ? 'Evitar el descenso: entre los 4 primeros' : 'Terminar entre los 4 primeros'));
+  return {maxPos, text, exp};
+}
 function chNewCareer(tid, colors){
-  const T = CH_TEAM[tid], car = {id: 'carrera', v: 1, team: tid, colors: {}, season: 1, div: {}, money: 150, nid: 0, squad: [], mkt: [], cant: [], hist: [], awards: [], lineup: null, form: null};
+  const T = CH_TEAM[tid], car = {id: 'carrera', v: 2, team: tid, home: tid, contract: null, strike: 0, clubs: {}, colors: {}, season: 1, div: {}, money: 150, nid: 0, squad: [], mkt: [], cant: [], hist: [], awards: [], lineup: null, form: null};
   CH_TEAMS.forEach(x => car.div[x.id] = x.d); car.colors[tid] = colors || T.c.slice();
-  for(let i = 0; i < 6; i++){ const c = chNewCap(car, T.q + rnd(-6, 6), {age: rndi(3, 7)}); car.squad.push(c); }
-  ['Muro', 'Cañón', 'Imán'].forEach((n, i) => { car.squad[i].name = n; });
-  const reps = {Muro: ['peso', 'pot'], 'Cañón': ['pot', 'peso'], 'Imán': ['tam', 'peso']};
-  ['Muro', 'Cañón', 'Imán'].forEach((n, i) => { const c = car.squad[i], r = reps[n]; c[r[0]] = clampA(T.q + 10); c[r[1]] = clampA(T.q - 8); c.tech = Math.max(c.tech, chNota(c)); });
-  chBuildSeason(car); chNewMarket(car); chNewCantera(car); return car;
+  chInitSquad(car, T); chBuildSeason(car); chNewMarket(car); chNewCantera(car); return car;
+}
+function chSwitchTeam(car, tid, years){ // cambias de club: cada club conserva su plantilla y su dinero
+  car.clubs = car.clubs || {}; car.clubs[car.team] = {squad: car.squad, money: car.money, form: car.form || null};
+  const c = car.clubs[tid];
+  if(c){ car.squad = c.squad; car.money = c.money; car.form = c.form || null; }
+  else { chInitSquad(car, CH_TEAM[tid]); car.money = 100 + (7 - car.div[tid]) * 20; car.form = null; }
+  car.team = tid; car.lineup = null; car.strike = 0; car.contract = tid === car.home ? null : {years: years || rndi(1, 4)}; chNewMarket(car); chNewCantera(car);
+}
+function chOffers(car, sum){ // ofertas según el rendimiento, con contrato de 1 a 4 años
+  const me = car.team, nd = car.div[me], P = sum.perf, pool = f => CH_TEAMS.filter(x => x.id !== me && x.id !== car.home && f(car.div[x.id]));
+  let n, f;
+  if(sum.sacked){ n = 2; f = d => d >= nd; }
+  else if(P.up || P.champ){ n = 3; f = d => d <= nd && d >= nd - 2; }
+  else if(sum.met && (P.delta >= 1 || sum.pos <= 3)){ n = 2; f = d => d <= nd + 1 && d >= nd - 1; }
+  else if(sum.met){ n = 1; f = d => Math.abs(d - nd) <= 1; }
+  else { n = 0; f = d => false; }
+  return chShuffle(pool(f)).slice(0, n).map(x => ({tid: x.id, years: rndi(1, 4)}));
 }
 function chSeasonEnd(car){ // calcula ascensos, premios y devuelve el resumen
+  chCupFinish(car);
   const me = car.team, md = car.div[me], sum = {season: car.season, tables: {}, up: [], down: [], money: 0};
   for(let d = 1; d <= 6; d++) sum.tables[d] = chSort(car, d);
   const order = sum.tables[md], pos = order.indexOf(me) + 1; sum.pos = pos; sum.div = md;
@@ -2986,6 +3053,9 @@ function chSeasonEnd(car){ // calcula ascensos, premios y devuelve el resumen
   for(let d = 1; d <= 6; d++){ if(d > 1) sum.tables[d].slice(0, 2).forEach(t => sum.up.push(t)); if(d < 6) sum.tables[d].slice(-2).forEach(t => sum.down.push(t)); }
   const mine = car.squad.slice().sort((a, b) => (b.gl * 3 + b.min / 30) - (a.gl * 3 + a.min / 30))[0];
   sum.best = mine ? {name: mine.name, gl: mine.gl, min: Math.round(mine.min)} : null;
+  sum.cup = {champ: car.cup.champ, exit: car.cup.exit, won: car.cup.champ === me}; const ob = chObjective(car, me); sum.obj = ob; sum.met = pos <= ob.maxPos;
+  sum.perf = {exp: ob.exp, delta: ob.exp - pos, up: sum.up.includes(me), down: sum.down.includes(me), champ: pos === 1};
+  sum.sacked = me !== car.home && (pos - ob.maxPos >= 2 || (!sum.met && (car.strike || 0) >= 1));
   sum.canNext = true; return sum;
 }
 function chNewSeason(car, sum){
@@ -2993,8 +3063,9 @@ function chNewSeason(car, sum){
   sum.up.forEach(t => car.div[t]--); sum.down.forEach(t => car.div[t]++);
   car.money += sum.prize;
   const nd = car.div[car.team]; if(nd > md) car.money += 150;
-  car.hist.push({season: car.season, div: md, pos: sum.pos, champ: sum.champ === car.team, nd, money: sum.prize, best: sum.best});
+  car.hist.push({season: car.season, team: car.team, div: md, pos: sum.pos, champ: sum.champ === car.team, nd, money: sum.prize, best: sum.best, cup: sum.cup.won ? 'Campeón de Copa' : (sum.cup.exit || '')});
   if(sum.best && sum.best.gl >= 0){ const b = car.squad.find(c => c.name === sum.best.name); if(b){ b.prem.push('Mejor chapa T' + car.season); } }
+  if(car.team !== car.home){ if(car.contract) car.contract.years--; car.strike = sum.met ? 0 : (car.strike || 0) + 1; }
   car.season++;
   car.squad.forEach(c => { c.hist = c.hist || []; c.hist.push({season: car.season - 1, team: car.team, min: Math.round(c.min), div: md}); c.age++; c.yelS = 0; c.susp = c.susp > 0 ? c.susp : 0; c.en = 100; c.gl = c.gl; if(c.age > 8){ c.pot = clampA(c.pot - rndi(1, 2)); c.peso = clampA(c.peso - rndi(0, 1)); } });
   const keep = []; car.squad.forEach(c => { if(c.age >= 12 && Math.random() < 0.3 * (c.age - 11) && car.squad.length - (car.squad.length - keep.length - 1) > 0){ car.hall = (car.hall || []).concat([{name: c.name, nota: chNota(c), age: c.age, min: Math.round(c.min), gl: c.gl}]); car.money += Math.round(chPrice(c) / 4); } else keep.push(c); });
@@ -3004,7 +3075,8 @@ function chNewSeason(car, sum){
 }
 
 /* ---------- Chapas: pantallas y partido ---------- */
-let chCar = null, chScreen = 'hub', chTab = 'liga', chDivView = null, chSel = null, chPickCols = null, chM = null, chRes = null, chSum = null, chForce = false, chRaf = 0;
+let chKind = 'liga', chCar = null, chScreen = 'hub', chTab = 'liga', chDivView = null, chSel = null, chPickCols = null, chM = null, chRes = null, chSum = null, chForce = false, chRaf = 0;
+function chFx(){ return chKind === 'copa' ? chCupFixture(chCar) : chNextFixture(chCar); }
 function chSave(){ try{ Store.setChapas(chCar); }catch(e){} }
 function chOnStore(doc){ if(chScreen === 'play' && chM) return; chCar = doc; if(currentView === 'chapas') render(); }
 function chShade(hex, f){ const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, a = Math.abs(f); r = Math.round(r + (t - r) * a); g = Math.round(g + (t - g) * a); b = Math.round(b + (t - b) * a); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
@@ -3023,6 +3095,7 @@ function renderChapas(){
   if(chScreen === 'play') return renderChPlay();
   if(chScreen === 'result') return renderChResult();
   if(chScreen === 'season') return renderChSeason();
+  if(chScreen === 'offers') return renderChOffers();
   return renderChHub();
 }
 function renderChPick(){
@@ -3044,12 +3117,12 @@ function renderChPick(){
 }
 function chHeader(){
   const T = CH_TEAM[chCar.team], d = chCar.div[chCar.team];
-  return `<div class="card section" style="display:flex; gap:12px; align-items:center;">${chSvg(chCols(chCar.team), 46, '')}<div style="flex:1; min-width:0;"><div style="font-weight:800; font-size:17px;">${esc(T.n)}</div><div class="hint" style="margin:0;">${chFmtDiv(d)} · Temporada ${chCar.season} · Jornada ${Math.min(chCar.jor + 1, CH_JORS)}/${CH_JORS}</div></div><div style="text-align:right;"><div style="font-weight:800; color:var(--gold);">💰 ${chCar.money}</div></div></div>`;
+  return `<div class="card section" style="display:flex; gap:12px; align-items:center;">${chSvg(chCols(chCar.team), 46, '')}<div style="flex:1; min-width:0;"><div style="font-weight:800; font-size:17px;">${esc(T.n)}</div><div class="hint" style="margin:0;">${chFmtDiv(d)} · Temporada ${chCar.season} · Jornada ${Math.min(chCar.jor + 1, CH_JORS)}/${CH_JORS}${chCar.contract ? ' · contrato: ' + chCar.contract.years + (chCar.contract.years === 1 ? ' año' : ' años') : ''}</div></div><div style="text-align:right;"><div style="font-weight:800; color:var(--gold);">💰 ${chCar.money}</div></div></div>`;
 }
 function renderChHub(){
-  const tabs = [['liga', 'Liga'], ['plantilla', 'Plantilla'], ['mercado', 'Mercado'], ['equipo', 'Club']];
+  const tabs = [['liga', 'Liga'], ['copa', 'Copa'], ['plantilla', 'Plantel'], ['mercado', 'Mercado'], ['equipo', 'Club']];
   let html = chHeader() + `<div class="seg" style="margin-bottom:10px;">${tabs.map(t => `<button class="${chTab === t[0] ? 'active' : ''}" data-action="ch-tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`;
-  if(chTab === 'liga') html += chLigaHtml(); else if(chTab === 'plantilla') html += chPlantillaHtml(); else if(chTab === 'mercado') html += chMercadoHtml(); else html += chClubHtml();
+  if(chTab === 'liga') html += chLigaHtml(); else if(chTab === 'copa') html += chCopaHtml(); else if(chTab === 'plantilla') html += chPlantillaHtml(); else if(chTab === 'mercado') html += chMercadoHtml(); else html += chClubHtml();
   viewEl.innerHTML = html;
   ['chCa', 'chCb'].forEach(id => { const el = document.getElementById(id); if(el) el.onchange = () => { chCar.colors[chCar.team] = [document.getElementById('chCa').value, document.getElementById('chCb').value]; chSave(); renderChHub(); }; });
 }
@@ -3058,19 +3131,37 @@ function chRow(car, t, i, d, n){
   return `<tr class="${t === car.team ? 'me' : ''} ${z}"><td>${i + 1}</td><td style="text-align:left;"><span style="display:inline-flex; align-items:center; gap:5px;">${chSvg(chCols(t), 16)}${esc(CH_TEAM[t].n)}</span></td><td>${s.pj}</td><td>${s.gf - s.gc > 0 ? '+' : ''}${s.gf - s.gc}</td><td><b>${s.pts}</b></td></tr>`;
 }
 function chLigaHtml(){
-  const car = chCar, md = car.div[car.team], dv = chDivView || md, fx = chNextFixture(car);
+  const car = chCar, md = car.div[car.team], dv = chDivView || md, cfx = chCupFixture(car), fx = cfx ? null : chNextFixture(car);
   let html = '';
-  if(!fx){ html += `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);"><div class="section-title" style="color:var(--gold);">Temporada terminada</div><button class="btn gold block" data-action="ch-season">Ver resumen y ascensos ▸</button></div>`; }
+  if(cfx){
+    const T = CH_TEAM[cfx.opp], av = chAvail(car).length, lvl = chOppQ(car, cfx.opp);
+    html += `<div class="card section" style="border-color:var(--gold); background:var(--gold-soft);"><div class="section-title" style="color:var(--gold);">🏆 Copa · ${cfx.round}</div><div style="display:flex; align-items:center; gap:10px;">${chSvg(chCols(car.team), 38)}<b>vs</b>${chSvg(T.c, 38)}<div><div style="font-weight:800;">${esc(T.n)}</div><div class="hint" style="margin:0;">${chFmtDiv(car.div[cfx.opp])} · nivel ${lvl} · eliminatoria a partido único</div></div></div>
+      <div style="display:flex; gap:8px; margin-top:10px;"><button class="btn gold" style="flex:2;" data-action="ch-pre" data-kind="copa" ${av < 3 ? 'disabled' : ''}>⚽ Jugar la copa</button><button class="btn" style="flex:1;" data-action="ch-sim" data-kind="copa" ${av < 3 ? 'disabled' : ''}>Simular</button></div></div>`;
+  } else if(!fx){ html += `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);"><div class="section-title" style="color:var(--gold);">Temporada terminada</div><button class="btn gold block" data-action="ch-season">Ver resumen y ascensos ▸</button></div>`; }
   else {
-    const T = CH_TEAM[fx.opp], av = chAvail(car).length;
-    html += `<div class="card section"><div class="section-title">Próximo partido · jornada ${car.jor + 1}</div><div style="display:flex; align-items:center; gap:10px;">${chSvg(chCols(car.team), 38)}<b>vs</b>${chSvg(T.c, 38)}<div><div style="font-weight:800;">${esc(T.n)}</div><div class="hint" style="margin:0;">Nivel ${T.q} · ${esc(CH_TRAIT[T.tr].split(':')[0])}</div></div></div>
-      <div style="display:flex; gap:8px; margin-top:10px;"><button class="btn primary" style="flex:2;" data-action="ch-pre" ${av < 3 ? 'disabled' : ''}>⚽ Jugar</button><button class="btn" style="flex:1;" data-action="ch-sim" ${av < 3 ? 'disabled' : ''}>Simular</button></div>${av < 3 ? '<div class="hint" style="margin:8px 0 0; color:var(--danger);">Necesitas 3 chapas disponibles (hay sancionadas).</div>' : ''}</div>`;
+    const T = CH_TEAM[fx.opp], av = chAvail(car).length, lvl = chOppQ(car, fx.opp);
+    html += `<div class="card section"><div class="section-title">Próximo partido · jornada ${car.jor + 1}</div><div style="display:flex; align-items:center; gap:10px;">${chSvg(chCols(car.team), 38)}<b>vs</b>${chSvg(T.c, 38)}<div><div style="font-weight:800;">${esc(T.n)}</div><div class="hint" style="margin:0;">Nivel ${lvl}${lvl > T.q ? ' (sube con tu plantilla)' : ''} · ${esc(CH_TRAIT[T.tr].split(':')[0])}</div></div></div>
+      <div style="display:flex; gap:8px; margin-top:10px;"><button class="btn primary" style="flex:2;" data-action="ch-pre" data-kind="liga" ${av < 3 ? 'disabled' : ''}>⚽ Jugar</button><button class="btn" style="flex:1;" data-action="ch-sim" data-kind="liga" ${av < 3 ? 'disabled' : ''}>Simular</button></div>${av < 3 ? '<div class="hint" style="margin:8px 0 0; color:var(--danger);">Necesitas 3 chapas disponibles (hay sancionadas).</div>' : ''}</div>`;
   }
+  const ob = chObjective(car, car.team), curPos = chSort(car, md).indexOf(car.team) + 1;
+  html = `<div class="card section" style="padding:10px 12px;"><div class="hint" style="margin:0;">🎯 Objetivo de la directiva: <b>${esc(ob.text)}</b> · vas ${curPos}º${car.team !== car.home ? ' · avisos: ' + (car.strike || 0) : ''}</div></div>` + html;
   const order = chSort(car, dv);
   html += `<div class="chip-row scroll" style="margin-bottom:8px;">${[1, 2, 3, 4, 5, 6].map(d => `<button class="chip ${dv === d ? 'selected' : ''}" data-action="ch-divview" data-v="${d}">${d}ª${d === md ? ' ★' : ''}</button>`).join('')}</div>`;
   html += `<div class="card section"><div class="section-title">${chFmtDiv(dv)}</div><table class="cht"><tr><th>#</th><th style="text-align:left;">Equipo</th><th>PJ</th><th>DG</th><th>Pts</th></tr>${order.map((t, i) => chRow(car, t, i, dv, order.length)).join('')}</table><div class="hint" style="margin:6px 0 0;">${dv > 1 ? '🟢 suben los 2 primeros · ' : ''}${dv < 6 ? '🔴 bajan los 2 últimos' : ''}</div></div>`;
   const last = car.res.filter(r => r.j === car.jor - 1);
   if(last.length) html += `<div class="card section"><div class="section-title">Jornada ${car.jor} · ${chFmtDiv(md)}</div>${last.map(r => `<div style="display:flex; justify-content:space-between; font-size:14px; padding:2px 0; ${(r.a === car.team || r.b === car.team) ? 'font-weight:800;' : ''}"><span>${esc(CH_TEAM[r.a].n)}</span><span>${r.ga} – ${r.gb}</span><span style="text-align:right;">${esc(CH_TEAM[r.b].n)}</span></div>`).join('')}</div>`;
+  return html;
+}
+function chCopaHtml(){
+  const car = chCar, c = car.cup || chCupInit(car), mine = c.log.filter(l => l.a === car.team || l.b === car.team);
+  let html = `<div class="card section"><div class="section-title">🏆 Copa de Cádiz · 36 equipos</div><div style="font-size:14px;">`;
+  if(c.champ) html += `Campeón: <b>${esc(CH_TEAM[c.champ].n)}</b>${c.champ === car.team ? ' 🏆 ¡Es tu equipo!' : ''}`;
+  else if(c.out) html += `Eliminado en <b>${esc(c.exit)}</b>. Quedan ${c.alive.length + c.byes.length} equipos.`;
+  else html += `Sigues en la copa. Próxima ronda: <b>${CUP_ROUNDS[c.r]}</b> · quedan ${c.alive.length} equipos.`;
+  html += `</div><div class="hint" style="margin:6px 0 0;">Todas las divisiones juegan: los 8 equipos más débiles hacen una previa. Eliminatorias a partido único (si hay empate, penaltis). Rondas tras las jornadas 1, 3, 5, 6, 8 y 10. Premio de ronda: ${CUP_PRIZE.join(' · ')}.</div></div>`;
+  if(mine.length) html += `<div class="card section"><div class="section-title">Tus partidos</div>${mine.map(l => `<div style="display:flex; justify-content:space-between; font-size:14px; padding:2px 0;"><span style="color:var(--text-muted);">${CUP_ROUNDS[l.r]}</span><span>${esc(CH_TEAM[l.a].n)} ${l.ga}–${l.gb} ${esc(CH_TEAM[l.b].n)}${l.pen ? ' (pen.)' : ''}</span></div>`).join('')}</div>`;
+  const last = c.log.filter(l => l.r === c.r - 1);
+  if(last.length) html += `<div class="card section"><div class="section-title">${CUP_ROUNDS[c.r - 1]}</div>${last.map(l => `<div style="font-size:13px; padding:1px 0; ${l.w === car.team ? 'font-weight:800;' : ''}">${esc(CH_TEAM[l.a].n)} ${l.ga}–${l.gb} ${esc(CH_TEAM[l.b].n)}${l.pen ? ' (pen.)' : ''}</div>`).join('')}</div>`;
   return html;
 }
 function chCapCard(c, extra){
@@ -3101,16 +3192,16 @@ function chMercadoHtml(){
 function chClubHtml(){
   const car = chCar, cols = chCols(car.team);
   let html = `<div class="card section"><div class="section-title">Colores del equipo</div><div style="display:flex; gap:14px; align-items:center;">${chSvg(cols, 44, '1')}<label class="hint" style="margin:0;">Chapa <input type="color" id="chCa" value="${cols[0]}" style="vertical-align:middle;"></label><label class="hint" style="margin:0;">Borde <input type="color" id="chCb" value="${cols[1]}" style="vertical-align:middle;"></label></div></div>`;
-  html += `<div class="card section"><div class="section-title">Historial</div>${car.hist.length ? car.hist.slice().reverse().map(h => `<div style="padding:3px 0; font-size:14px;">Temporada ${h.season}: ${chOrd(h.pos)} en ${chFmtDiv(h.div)}${h.champ ? ' 🏆' : ''}${h.nd < h.div ? ' · ⬆️ asciende' : (h.nd > h.div ? ' · ⬇️ desciende' : '')}${h.best ? `<br><span class="hint" style="margin:0;">Mejor chapa: ${esc(h.best.name)} (${h.best.gl} goles)</span>` : ''}</div>`).join('') : '<div class="hint">Aún no has terminado ninguna temporada.</div>'}</div>`;
+  html += `<div class="card section"><div class="section-title">Historial</div>${car.hist.length ? car.hist.slice().reverse().map(h => `<div style="padding:3px 0; font-size:14px;">Temporada ${h.season}${h.team ? ' · ' + esc(CH_TEAM[h.team].n) : ''}: ${chOrd(h.pos)} en ${chFmtDiv(h.div)}${h.champ ? ' 🏆' : ''}${h.cup ? '<br><span class="hint" style="margin:0;">Copa: ' + esc(h.cup) + '</span>' : ''}${h.nd < h.div ? ' · ⬆️ asciende' : (h.nd > h.div ? ' · ⬇️ desciende' : '')}${h.best ? `<br><span class="hint" style="margin:0;">Mejor chapa: ${esc(h.best.name)} (${h.best.gl} goles)</span>` : ''}</div>`).join('') : '<div class="hint">Aún no has terminado ninguna temporada.</div>'}</div>`;
   if(car.hall && car.hall.length) html += `<div class="card section"><div class="section-title">Salón de la fama</div>${car.hall.map(h => `<div style="font-size:14px; padding:2px 0;">${esc(h.name)} · nota ${h.nota} · ${h.min}′ · ${h.gl} goles</div>`).join('')}</div>`;
   html += `<button class="btn danger block" data-action="ch-reset">Empezar una carrera nueva…</button>`;
   return html;
 }
 function renderChPre(){
-  const car = chCar, fx = chNextFixture(car); if(!fx){ chScreen = 'hub'; return renderChHub(); }
+  const car = chCar, fx = chFx(); if(!fx){ chScreen = 'hub'; return renderChHub(); }
   if(!car.lineup || car.lineup.length !== 3 || car.lineup.some(id => !car.squad.find(c => c.id === id && !c.susp))) car.lineup = chAutoLineup(car);
   const T = CH_TEAM[fx.opp];
-  let html = `<button class="btn ghost" data-action="ch-back" style="margin-bottom:6px;">◂ Liga</button><div class="card section" style="display:flex; align-items:center; gap:10px;">${chSvg(chCols(car.team), 38)}<b>vs</b>${chSvg(T.c, 38)}<div><div style="font-weight:800;">${esc(T.n)}</div><div class="hint" style="margin:0;">${chFmtDiv(car.div[fx.opp])} · nivel ${T.q} · ${esc(CH_TRAIT[T.tr])}</div></div></div>`;
+  let html = `<button class="btn ghost" data-action="ch-back" style="margin-bottom:6px;">◂ Liga</button><div class="card section" style="display:flex; align-items:center; gap:10px;">${chSvg(chCols(car.team), 38)}<b>vs</b>${chSvg(T.c, 38)}<div><div style="font-weight:800;">${esc(T.n)}</div><div class="hint" style="margin:0;">${fx.cup ? '🏆 Copa · ' + fx.round + ' · ' : ''}${chFmtDiv(car.div[fx.opp])} · nivel ${chOppQ(car, fx.opp)} · ${esc(CH_TRAIT[T.tr])}</div></div></div>`;
   html += `<div class="section-title" style="margin:10px 2px 6px;">Elige tus 3 titulares (${car.lineup.length}/3)</div>`;
   car.squad.slice().sort((a, b) => chNota(b) - chNota(a)).forEach(c => {
     const on = car.lineup.includes(c.id);
@@ -3123,7 +3214,7 @@ function renderChResult(){
   const r = chRes; if(!r){ chScreen = 'hub'; return renderChHub(); }
   const T = CH_TEAM[r.opp], w = r.gf > r.ga;
   let html = `<div class="card section" style="text-align:center;"><div style="font-size:30px;">${w ? '🏆' : (r.gf === r.ga ? '🤝' : '😕')}</div><div style="font-weight:800; font-size:18px;">${w ? '¡Victoria!' : (r.gf === r.ga ? 'Empate' : 'Derrota')}</div>
-    <div style="display:flex; align-items:center; justify-content:center; gap:12px; margin:8px 0;">${chSvg(chCols(chCar.team), 38)}<span style="font-size:32px; font-weight:800;">${r.gf} – ${r.ga}</span>${chSvg(T.c, 38)}</div><div class="hint" style="margin:0;">vs ${esc(T.n)}${r.sim ? ' · simulado' : ''}</div></div>`;
+    <div style="display:flex; align-items:center; justify-content:center; gap:12px; margin:8px 0;">${chSvg(chCols(chCar.team), 38)}<span style="font-size:32px; font-weight:800;">${r.gf} – ${r.ga}</span>${chSvg(T.c, 38)}</div><div class="hint" style="margin:0;">vs ${esc(T.n)}${r.sim ? ' · simulado' : ''}${r.cup ? ' · Copa ' + esc(r.cup.round) : ''}</div>${r.cup && r.cup.pen ? '<div style="margin-top:6px; font-weight:700;">Penaltis: ' + (r.cup.won ? '¡los ganas!' : 'los pierdes') + '</div>' : ''}${r.cup ? '<div style="margin-top:6px; font-weight:800;">' + (r.cup.won ? (r.cup.round === 'Final' ? '🏆 ¡CAMPEONES DE COPA!' : '➡️ Pasas de ronda') : '❌ Eliminados de la copa') + '</div>' : ''}</div>`;
   html += `<div class="card section"><div class="section-title">Resumen</div><div style="font-size:14px;">💰 Ingresos del partido: <b>+${r.money}</b><br>🟨 ${r.yel} · 🟥 ${r.red}</div>${r.lines.length ? '<div style="margin-top:8px; font-size:14px;">' + r.lines.map(l => '• ' + l).join('<br>') + '</div>' : ''}</div>`;
   html += `<button class="btn primary block" data-action="ch-cont">Continuar ▸</button>`;
   viewEl.innerHTML = html;
@@ -3132,10 +3223,21 @@ function renderChSeason(){
   const s = chSum; if(!s){ chScreen = 'hub'; return renderChHub(); }
   let html = `<div class="card section" style="text-align:center;"><div style="font-size:30px;">${s.pos === 1 ? '🏆' : '📅'}</div><div style="font-weight:800; font-size:18px;">Temporada ${s.season} terminada</div><div class="hint" style="margin:2px 0 0;">${chOrd(s.pos)} en ${chFmtDiv(s.div)}</div></div>`;
   const up = s.div > 1 && s.pos <= 2, down = s.div < 6 && s.pos > s.tables[s.div].length - 2;
-  html += `<div class="card section">${up ? '<div style="font-weight:800; color:var(--accent);">⬆️ ¡Ascendéis a ' + chFmtDiv(s.div - 1) + '!</div>' : ''}${down ? '<div style="font-weight:800; color:var(--danger);">⬇️ Descendéis a ' + chFmtDiv(s.div + 1) + '. Recibes 150 de presupuesto de rescate.</div>' : ''}${!up && !down ? '<div style="font-weight:800;">Os mantenéis en ' + chFmtDiv(s.div) + '</div>' : ''}<div style="margin-top:6px; font-size:14px;">💰 Premio de liga: <b>+${s.prize}</b></div></div>`;
-  html += `<div class="card section"><div class="section-title">Premios de la temporada</div><div style="font-size:14px;">🏆 Mejor equipo: <b>${esc(CH_TEAM[s.champ1].n)}</b> (campeón de 1ª)<br>${s.best ? '⭐ Tu mejor chapa: <b>' + esc(s.best.name) + '</b> · ' + s.best.gl + ' goles · ' + s.best.min + '′' : ''}</div></div>`;
+  html += `<div class="card section">${up ? '<div style="font-weight:800; color:var(--accent);">⬆️ ¡Ascendéis a ' + chFmtDiv(s.div - 1) + '!</div>' : ''}${down ? '<div style="font-weight:800; color:var(--danger);">⬇️ Descendéis a ' + chFmtDiv(s.div + 1) + '. Recibes 150 de presupuesto de rescate.</div>' : ''}${!up && !down ? '<div style="font-weight:800;">Os mantenéis en ' + chFmtDiv(s.div) + '</div>' : ''}<div style="margin-top:6px; font-size:14px;">💰 Premio de liga: <b>+${s.prize}</b></div><div style="margin-top:6px; font-size:14px;">🎯 Objetivo: ${esc(s.obj.text)} · <b>${s.met ? 'cumplido ✅' : 'no cumplido ❌'}</b></div>${s.sacked ? '<div style="margin-top:8px; font-weight:800; color:var(--danger);">❌ La directiva te despide por no cumplir los objetivos.</div>' : ''}</div>`;
+  html += `<div class="card section"><div class="section-title">Premios de la temporada</div><div style="font-size:14px;">🏆 Copa: <b>${esc(CH_TEAM[s.cup.champ].n)}</b>${s.cup.won ? ' (¡tú!)' : (s.cup.exit ? ' · tú caíste en ' + esc(s.cup.exit) : '')}<br>🏆 Mejor equipo: <b>${esc(CH_TEAM[s.champ1].n)}</b> (campeón de 1ª)<br>${s.best ? '⭐ Tu mejor chapa: <b>' + esc(s.best.name) + '</b> · ' + s.best.gl + ' goles · ' + s.best.min + '′' : ''}</div></div>`;
   html += `<div class="card section"><div class="section-title">Ascensos y descensos en la liga</div><div class="hint" style="margin:0;">⬆️ ${s.up.map(t => esc(CH_TEAM[t].n)).join(', ')}<br>⬇️ ${s.down.map(t => esc(CH_TEAM[t].n)).join(', ')}</div></div>`;
-  html += `<button class="btn primary block" data-action="ch-next">Empezar la temporada ${s.season + 1} ▸</button>`;
+  html += `<button class="btn primary block" data-action="ch-next">Continuar ▸</button>`;
+  viewEl.innerHTML = html;
+}
+let chOff = null;
+function renderChOffers(){
+  const car = chCar, o = chOff; if(!o){ chScreen = 'hub'; return renderChHub(); }
+  const cur = CH_TEAM[car.team], home = CH_TEAM[car.home], away = car.team !== car.home, yrs = n => n + (n === 1 ? ' año' : ' años');
+  let html = `<div class="card section" style="text-align:center;"><div style="font-size:28px;">${o.sacked ? '📦' : '📨'}</div><div style="font-weight:800; font-size:18px;">${o.sacked ? 'Te han despedido de ' + esc(cur.n) : (o.ended ? 'Se acaba tu contrato con ' + esc(cur.n) : 'Ofertas para la próxima temporada')}</div><div class="hint" style="margin:4px 0 0;">${o.sacked ? 'Elige dónde seguir tu carrera.' : 'Según tu rendimiento, estos clubes te quieren.'}</div></div>`;
+  const card = (tid, years, label, act, sub) => { const T = CH_TEAM[tid], ob = chObjective(car, tid); return `<div class="chcap"><div>${chSvg(chCols(tid), 44)}</div><div style="flex:1; min-width:0;"><div style="font-weight:800;">${esc(T.n)}</div><div class="hint" style="margin:0;">${chFmtDiv(car.div[tid])} · nivel ${T.q} · ${esc(CH_TRAIT[T.tr].split(':')[0])}<br>🎯 ${esc(ob.text)}<br>📝 ${years ? 'Contrato de ' + yrs(years) : 'Tu club de siempre: sin contrato ni despido'}</div><button class="btn small primary" style="margin-top:6px;" data-action="${act}" data-id="${tid}" data-years="${years || 0}">${label}</button></div></div>`; };
+  if(!o.sacked && (o.ended || !away)) html += card(car.team, o.renew || 0, away ? 'Renovar ' + yrs(o.renew) : 'Seguir en ' + esc(cur.n), away ? 'ch-renew' : 'ch-stay');
+  o.offers.forEach(x => { html += card(x.tid, x.years, 'Aceptar la oferta', 'ch-take'); });
+  if(away && (o.sacked || o.ended)) html += card(car.home, 0, 'Volver a ' + esc(home.n), 'ch-take');
   viewEl.innerHTML = html;
 }
 async function chAction(a, el){
@@ -3147,13 +3249,17 @@ async function chAction(a, el){
     case 'ch-tab': chTab = el.dataset.v; break;
     case 'ch-divview': chDivView = Number(el.dataset.v); break;
     case 'ch-back': chScreen = 'hub'; break;
-    case 'ch-pre': chScreen = 'pre'; car.lineup = chAutoLineup(car); break;
+    case 'ch-pre': chKind = el.dataset.kind || 'liga'; chScreen = 'pre'; car.lineup = chAutoLineup(car); break;
     case 'ch-lu': { const id = el.dataset.id, i = car.lineup.indexOf(id); if(i >= 0) car.lineup.splice(i, 1); else if(car.lineup.length < 3) car.lineup.push(id); break; }
     case 'ch-go': chStartMatch(); chScreen = 'play'; break;
-    case 'ch-sim': chSimMatch(); break;
-    case 'ch-cont': chScreen = 'hub'; chRes = null; if(car.jor >= CH_JORS){ chSum = chSeasonEnd(car); chScreen = 'season'; } break;
+    case 'ch-sim': chKind = el.dataset.kind || 'liga'; chSimMatch(); break;
+    case 'ch-cont': chScreen = 'hub'; chRes = null; if(car.jor >= CH_JORS && !chCupFixture(car)){ chSum = chSeasonEnd(car); chScreen = 'season'; } break;
     case 'ch-season': chSum = chSeasonEnd(car); chScreen = 'season'; break;
-    case 'ch-next': chNewSeason(car, chSum); chSum = null; chScreen = 'hub'; chTab = 'liga'; chDivView = null; chSave(); break;
+    case 'ch-next': { const sum = chSum; chNewSeason(car, sum); chSum = null; chTab = 'liga'; chDivView = null; const away = car.team !== car.home, ended = away && car.contract && car.contract.years <= 0, offers = (sum.sacked || ended || !away) ? chOffers(car, sum) : [];
+      if(sum.sacked || ended || (!away && offers.length)){ chOff = {offers, sacked: sum.sacked, ended, renew: rndi(1, 3)}; chScreen = 'offers'; } else chScreen = 'hub'; chSave(); break; }
+    case 'ch-stay': chOff = null; chScreen = 'hub'; chSave(); break;
+    case 'ch-renew': car.contract = {years: Number(el.dataset.years) || 1}; car.strike = 0; chOff = null; chScreen = 'hub'; chSave(); break;
+    case 'ch-take': chSwitchTeam(car, el.dataset.id, Number(el.dataset.years) || null); chOff = null; chScreen = 'hub'; chTab = 'liga'; chDivView = null; chSave(); break;
     case 'ch-up': { const c = car.squad.find(x => x.id === el.dataset.id), k = el.dataset.k, cost = chUpCost(c[k]); if(c && car.money >= cost && c[k] + 3 <= CH_CAPATTR[car.div[car.team]]){ car.money -= cost; c[k] = Math.min(99, c[k] + 3); c.tech = Math.max(c.tech, chNota(c)); chSave(); } break; }
     case 'ch-sell': { const c = car.squad.find(x => x.id === el.dataset.id); if(c && car.squad.length > 3){ car.money += Math.round(chPrice(c) * 0.7); car.squad = car.squad.filter(x => x !== c); car.lineup = null; chSave(); } break; }
     case 'ch-sign': { const from = el.dataset.from, list = car[from], c = list.find(x => x.id === el.dataset.id); if(c && car.squad.length < CH_MAXSQ && (from === 'cant' || car.money >= c.price)){ if(from === 'mkt') car.money -= c.price; delete c.price; car.squad.push(c); car[from] = list.filter(x => x !== c); car.lineup = null; chSave(); } break; }
@@ -3167,14 +3273,14 @@ window.__chM = () => chM;
 const CHP_PRESETS = [{n: '2 arriba · 1 atrás', p: [[0.27, 0.64], [0.73, 0.64], [0.5, 0.82]]}, {n: '1 arriba · 2 atrás', p: [[0.5, 0.62], [0.25, 0.80], [0.75, 0.80]]}, {n: 'Línea de 3', p: [[0.2, 0.68], [0.5, 0.68], [0.8, 0.68]]}, {n: 'Muro', p: [[0.24, 0.85], [0.5, 0.85], [0.76, 0.85]]}];
 const chSleep = ms => new Promise(r => setTimeout(r, window.__CH_FAST ? 2 : ms));
 function chStartMatch(){
-  const car = chCar, fx = chNextFixture(car), T = CH_TEAM[fx.opp], me = chCols(car.team);
+  const car = chCar, fx = chFx(), T = CH_TEAM[fx.opp], me = chCols(car.team), qEff = chOppQ(car, fx.opp);
   let oc = T.c.slice(); if(chDist(me[0], oc[0]) < 120){ oc = [oc[1], oc[0]]; if(chDist(me[0], oc[0]) < 120) oc = ['#c0392b', '#ffffff']; }
   const lineup = car.lineup.map(id => car.squad.find(c => c.id === id)), bench = car.squad.filter(c => !car.lineup.includes(c.id) && !c.susp);
   const refLevel = ['suave', 'normal', 'normal', 'riguroso'][Math.floor(Math.random() * 4)]; CHE.setRef(refLevel);
-  const oppCaps = chCapsFor(fx.opp), dv = car.div[fx.opp];
+  const squad6 = chCapsFor(fx.opp, qEff), dv = chQDiv(qEff), ord = squad6.map(c => ({c, k: chNota(c) + rnd(-8, 8)})).sort((a, b) => b.k - a.k).map(x => x.c), oppCaps = ord.slice(0, 3), oppBench = ord.slice(3);
   const form = car.form || CHP_PRESETS[0].p.map(q => q.slice());
   const bf = T.tr === 'defensivo' ? CHP_PRESETS[3].p : (T.tr === 'atacante' ? CHP_PRESETS[0].p : CHP_PRESETS[Math.floor(Math.random() * 4)].p);
-  chM = {fx, opp: fx.opp, T, cols: [me, oc], lineup, bench, oppCaps, dv, rough: T.tr === 'lenero', refLevel, form, botForm: bf, world: CHE.makeWorld(lineup, oppCaps), state: 'setup', score: [0, 0], shots: [10, 10], bonus: [0, 0], turn: 0, wasFree: false,
+  chM = {fx, opp: fx.opp, T, cols: [me, oc], lineup, bench, oppCaps, oppBench, botSubs: 3, dv, rough: T.tr === 'lenero', refLevel, form, botForm: bf, world: CHE.makeWorld(lineup, oppCaps), state: 'setup', score: [0, 0], shots: [10, 10], bonus: [0, 0], turn: 0, wasFree: false,
     sel: -1, aim: null, botAim: null, ev: null, shooter: -1, subs: 3, minutes: {}, goals: {}, yel: {}, red: {}, last: -1, fxs: [], parts: [], trail: [], shake: 0, hitIdx: 0, drag: -1, still: 0, acc: 0, lastT: 0, anim: 0, scale: 1, live: true};
   lineup.forEach(c => { chM.minutes[c.id] = 0; chM.goals[c.id] = 0; chM.yel[c.id] = 0; });
   chPlace();
@@ -3249,6 +3355,7 @@ function chStartTurn(){
 }
 async function chBotTurn(){
   const m = chM, team = m.turn; await chSleep(260); if(m.state !== 'bot' || !m.live) return;
+  if(team === 1 && chBotSub()) return;
   const ch = CHE.botChoose(m.world, team, team === 0 ? 3 : m.dv, Math.random, team === 1 && m.rough);
   if(!ch){ m.shots[team]--; m.turn = 1 - team; return chStartTurn(); }
   m.botAim = {id: ch.id, ang: ch.ang, p: ch.power}; await chSleep(520); m.botAim = null; if(m.state !== 'bot' || !m.live) return;
@@ -3257,7 +3364,7 @@ async function chBotTurn(){
 function chFire(id, ang, power, team){
   const m = chM, o = m.world.b[id];
   if(m.bonus[team] > 0){ m.bonus[team]--; m.wasFree = true; } else { m.shots[team]--; m.wasFree = false; }
-  if(o.team === 0 && o.cap){ const en = o.cap.en == null ? 100 : o.cap.en; ang += (Math.random() - 0.5) * 2 * (1 - en / 100) * 0.06; o.cap.en = Math.max(0, en - 6); }
+  if(o.cap && o.team < 2){ const en = o.cap.en == null ? 100 : o.cap.en; ang += (Math.random() - 0.5) * 2 * (1 - en / 100) * 0.06; o.cap.en = Math.max(0, en - 7); }
   m.shooter = id; m.ev = {hits: [], goal: null}; m.hitIdx = 0; m.trail = []; CHE.shoot(m.world, id, ang, power); m.state = 'moving'; m.sel = -1; m.aim = null;
   m.world.b.slice(0, 3).forEach((q, i) => { if(q.alive) m.minutes[m.lineup[i].id] += 4.5; });
   chRefresh();
@@ -3282,6 +3389,17 @@ function chGoal(team){
   const g = document.getElementById('chGoal'); if(g){ g.hidden = false; g.textContent = team === 0 ? '¡GOOOL! ⚽' : '¡Gol de ' + m.T.n + '!'; }
   chMsg(team === 0 ? '⚽ ¡Gol tuyo!' : '🤖 Gol de ' + m.T.n, team === 0 ? '' : 'bad'); chRefresh();
   setTimeout(() => { if(!m.live) return; const g2 = document.getElementById('chGoal'); if(g2) g2.hidden = true; chPlace(); m.turn = 1 - team; m.bonus = [0, 0]; m.wasFree = false; chStartTurn(); }, window.__CH_FAST ? 20 : 1400);
+}
+function chBotSub(){ // el rival rota: cambia a las cansadas o cubre expulsiones
+  const m = chM, w = m.world; if(!m.oppBench.length) return false;
+  for(let i = 3; i < 6; i++){ const o = w.b[i]; if(!o.alive){ const inc = m.oppBench.shift(); m.oppBench.push(o.cap); CHE.setCap(o, inc); o.alive = true; o.red = false; o.yel = 0; o.x = CHE.W / 2; o.y = CHE.H * 0.2; chMsg('🔄 ' + m.T.n + ' mete a ' + inc.name + ' por el expulsado', 'bot'); chRefresh(); } }
+  if(m.botSubs <= 0 || m.shots[1] <= 1) return false;
+  let wi = -1, we = 80; for(let i = 3; i < 6; i++){ const o = w.b[i]; if(o.alive && o.cap.en < we){ we = o.cap.en; wi = i; } }
+  if(wi < 0) return false;
+  let bi = -1, be = we + 8; m.oppBench.forEach((c, k) => { if(c.en > be){ be = c.en; bi = k; } });
+  if(bi < 0 || Math.random() > 0.75) return false;
+  const o = w.b[wi], out = o.cap, inc = m.oppBench.splice(bi, 1)[0]; m.oppBench.push(out); CHE.setCap(o, inc); m.botSubs--; m.shots[1]--; m.turn = 0;
+  chMsg('🔄 ' + m.T.n + ' cambia: sale ' + out.name + ', entra ' + inc.name, 'bot'); chRefresh(); setTimeout(chStartTurn, window.__CH_FAST ? 10 : 900); return true;
 }
 /* sustituciones */
 function chSubOpen(){
@@ -3367,11 +3485,14 @@ function chBall(ctx, o){
 /* fin del partido */
 function chMoney(gf, ga){ return (gf > ga ? 40 : (gf === ga ? 15 : 5)) + gf * 4; }
 function chApplyMatch(gf, ga, played, opts){
-  const car = chCar, fx = chNextFixture(car), lines = [], userHome = fx.pair[0] === car.team;
+  const car = chCar, fx = chFx(), lines = [], userHome = fx.pair[0] === car.team; let cupInfo = null;
   played.forEach(c => { c._played = true; });
-  chPlayJornada(car, userHome ? {ga: gf, gb: ga} : {ga: ga, gb: gf});
+  if(chKind === 'copa'){ const rn = fx.round, rr = chCupRecordUser(car, fx, gf, ga); cupInfo = {round: rn, pen: rr.pen, won: rr.won}; car.squad.forEach(c => { if(c.susp > 0 && !c._played) c.susp--; }); }
+  else chPlayJornada(car, userHome ? {ga: gf, gb: ga} : {ga: ga, gb: gf});
   car.squad.forEach(c => { delete c._played; });
-  const money = Math.round(chMoney(gf, ga) * (opts.sim ? 0.6 : 1)); car.money += money;
+  let money = Math.round(chMoney(gf, ga) * (opts.sim ? 0.6 : 1));
+  if(cupInfo){ money = cupInfo.won ? CUP_PRIZE[CUP_ROUNDS.indexOf(cupInfo.round)] : 5 + gf * 4; }
+  car.money += money;
   car.squad.forEach(c => { const pl = played.includes(c); c.en = Math.min(100, (c.en == null ? 100 : c.en) + (pl ? 25 : 55)); });
   let yel = 0, red = 0;
   (opts.stat || []).forEach(s => {
@@ -3381,7 +3502,7 @@ function chApplyMatch(gf, ga, played, opts){
     if(s.red){ c.susp = 1; lines.push('🟥 ' + c.name + ' se pierde el próximo partido'); }
     else if(c.yelS >= 3){ c.yelS = 0; c.susp = 1; lines.push('🟨🟨🟨 ' + c.name + ' acumula tres amarillas: sancionada un partido'); }
   });
-  chRes = {opp: fx.opp, gf, ga, money, yel, red, lines, sim: !!opts.sim};
+  chRes = {opp: fx.opp, gf, ga, money, yel, red, lines, sim: !!opts.sim, cup: cupInfo};
   chSave(); chScreen = 'result';
 }
 function chEnd(quit){
@@ -3393,7 +3514,7 @@ function chEnd(quit){
   chApplyMatch(gf, ga, played, {stat}); chM = null; render();
 }
 function chSimMatch(){
-  const car = chCar, fx = chNextFixture(car), gf = chSimGoals(chStrength(car, car.team), CH_TEAM[fx.opp].q), ga = chSimGoals(CH_TEAM[fx.opp].q, chStrength(car, car.team));
+  const car = chCar, fx = chFx(), oq = chOppQ(car, fx.opp), gf = chSimGoals(chStrength(car, car.team), oq), ga = chSimGoals(oq, chStrength(car, car.team));
   const lu = chAutoLineup(car).map(id => car.squad.find(c => c.id === id));
   chApplyMatch(gf, ga, lu, {sim: true, stat: lu.map(c => ({cap: c, min: 90 / 3 * 0.5, gl: 0, yel: 0, red: 0}))}); 
 }
