@@ -2895,6 +2895,7 @@ const CH_CANT = {1: 55, 2: 45, 3: 38, 4: 32, 5: 27, 6: 22};   // nota media de c
 const CH_CAPATTR = {1: 99, 2: 90, 3: 80, 4: 70, 5: 62, 6: 55}; // tope de atributo por división
 const CH_MAXSQ = 8, CH_JORS = 10;
 const rnd = (a, b) => a + Math.random() * (b - a), rndi = (a, b) => Math.floor(rnd(a, b + 1)), clampA = x => Math.max(5, Math.min(99, Math.round(x)));
+function chQ(car, tid){ return Math.max(15, Math.min(97, CH_TEAM[tid].q + ((car.qd || {})[tid] || 0))); }
 function chNota(c){ return Math.round(0.4 * c.pot + 0.3 * c.peso + 0.3 * c.tam); }
 function chPrice(c){ return Math.max(8, Math.round(chNota(c) * chNota(c) / 20)); }
 function chUpCost(v){ return Math.round(v * v / 45); }
@@ -2923,14 +2924,14 @@ function chBuildSeason(car){
   for(let d = 1; d <= 6; d++){ const ids = Object.keys(car.div).filter(t => car.div[t] === d); ids.forEach(t => car.tab[t] = {pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, pts: 0}); car.sched[d] = chSchedule(chShuffle(ids)); }
 }
 function chSort(car, d){
-  return Object.keys(car.div).filter(t => car.div[t] === d).sort((a, b) => { const x = car.tab[a], y = car.tab[b]; return (y.pts - x.pts) || ((y.gf - y.gc) - (x.gf - x.gc)) || (y.gf - x.gf) || (CH_TEAM[b].q - CH_TEAM[a].q); });
+  return Object.keys(car.div).filter(t => car.div[t] === d).sort((a, b) => { const x = car.tab[a], y = car.tab[b]; return (y.pts - x.pts) || ((y.gf - y.gc) - (x.gf - x.gc)) || (y.gf - x.gf) || (chQ(car, b) - chQ(car, a)); });
 }
 function chUserLevel(car){ const s = car.squad.map(chNota).sort((a, b) => b - a).slice(0, 3); return s.reduce((a, b) => a + b, 0) / Math.max(1, s.length); }
-function chOppQ(car, tid){ const b = CH_TEAM[tid].q; return Math.round(b + 0.5 * Math.max(0, chUserLevel(car) - b)); } // los rivales se adaptan a tu plantilla
+function chOppQ(car, tid){ const b = chQ(car, tid); return Math.round(b + 0.5 * Math.max(0, chUserLevel(car) - b)); } // los rivales se adaptan a tu plantilla
 function chQDiv(q){ return q >= 80 ? 1 : q >= 68 ? 2 : q >= 56 ? 3 : q >= 46 ? 4 : q >= 36 ? 5 : 6; }
 function chStrength(car, tid){
   if(tid === car.team){ const s = car.squad.filter(c => !c.susp).map(c => chNota(c) * (0.75 + 0.25 * c.en / 100)).sort((a, b) => b - a).slice(0, 3); return s.reduce((a, b) => a + b, 0) / Math.max(1, s.length); }
-  return CH_TEAM[tid].q;
+  return chQ(car, tid);
 }
 function chSimGoals(sa, sb){ // goles esperados según la diferencia de fuerza
   const f = Math.pow(sa / Math.max(10, sb), 1.6), lam = 1.5 * Math.min(2.6, Math.max(0.4, f)), g = () => { let k = 0, L = Math.exp(-lam), p = 1; do { k++; p *= Math.random(); } while(p > L && k < 9); return k - 1; };
@@ -2970,11 +2971,11 @@ function chCupInit(car){ car.cup = {r: 0, alive: CH_TEAMS.map(t => t.id), byes: 
 function chCupEnsure(car){
   const c = car.cup || chCupInit(car); if(c.pairs || c.r >= 6) return c;
   let list = chShuffle(c.alive);
-  if(c.r === 0){ const sorted = c.alive.slice().sort((a, b) => CH_TEAM[a].q - CH_TEAM[b].q), weak = chShuffle(sorted.slice(0, 8)); c.byes = c.alive.filter(t => !weak.includes(t)); list = weak; } else c.byes = [];
+  if(c.r === 0){ const sorted = c.alive.slice().sort((a, b) => chQ(car, a) - chQ(car, b)), weak = chShuffle(sorted.slice(0, 8)); c.byes = c.alive.filter(t => !weak.includes(t)); list = weak; } else c.byes = [];
   c.pairs = []; for(let i = 0; i + 1 < list.length; i += 2) c.pairs.push([list[i], list[i + 1]]); c.res = {};
   return c;
 }
-function chCupWinner(car, a, b, ga, gb){ if(ga !== gb) return {pen: false, w: ga > gb ? a : b}; const sa = a === car.team ? chUserLevel(car) : CH_TEAM[a].q, sb = b === car.team ? chUserLevel(car) : CH_TEAM[b].q; return {pen: true, w: Math.random() < sa / (sa + sb) ? a : b}; }
+function chCupWinner(car, a, b, ga, gb){ if(ga !== gb) return {pen: false, w: ga > gb ? a : b}; const sa = a === car.team ? chUserLevel(car) : chQ(car, a), sb = b === car.team ? chUserLevel(car) : chQ(car, b); return {pen: true, w: Math.random() < sa / (sa + sb) ? a : b}; }
 function chCupFixture(car){
   const c = car.cup || chCupInit(car); if(c.out || c.r >= 6 || car.jor < CUP_AFTER[c.r]) return null; chCupEnsure(car);
   const p = c.pairs.find(x => x[0] === car.team || x[1] === car.team); if(!p || c.res[p[0] + '|' + p[1]]) return null;
@@ -3010,13 +3011,13 @@ function chNewCantera(car){
   for(let i = 0; i < 3; i++){ const prom = Math.random() < 0.1, c = chNewCap(car, base + (prom ? 12 : 0) + rnd(-4, 4), {age: rndi(1, 2), spread: 8}); c.tech = Math.min(99, chNota(c) + rndi(18, 28) + (6 - d) * 3 + (prom ? 10 : 0)); c.prom = prom; car.cant.push(c); }
 }
 function chInitSquad(car, T){
-  const squad = []; car.squad = squad;
-  for(let i = 0; i < 6; i++) squad.push(chNewCap(car, T.q + rnd(-6, 6), {age: rndi(3, 7)}));
-  [['peso', 'pot'], ['pot', 'peso'], ['tam', 'peso']].forEach((r, i) => { const c = squad[i]; c[r[0]] = clampA(T.q + 10); c[r[1]] = clampA(T.q - 8); c.tech = Math.max(c.tech, chNota(c)); });
+  const squad = []; car.squad = squad; const q = chQ(car, T.id);
+  for(let i = 0; i < 6; i++) squad.push(chNewCap(car, q + rnd(-6, 6), {age: rndi(3, 7)}));
+  [['peso', 'pot'], ['pot', 'peso'], ['tam', 'peso']].forEach((r, i) => { const c = squad[i]; c[r[0]] = clampA(q + 10); c[r[1]] = clampA(q - 8); c.tech = Math.max(c.tech, chNota(c)); });
   return squad;
 }
 function chObjective(car, tid){ // objetivo de la directiva según el nivel del equipo en su división
-  const d = car.div[tid], exp = Object.keys(car.div).filter(t => car.div[t] === d).sort((a, b) => CH_TEAM[b].q - CH_TEAM[a].q).indexOf(tid) + 1;
+  const d = car.div[tid], exp = Object.keys(car.div).filter(t => car.div[t] === d).sort((a, b) => chQ(car, b) - chQ(car, a)).indexOf(tid) + 1;
   const maxPos = exp <= 1 ? 2 : (exp === 2 ? 3 : 4);
   const text = maxPos === 2 ? (d > 1 ? 'Ascender: terminar entre los 2 primeros' : 'Pelear el título: entre los 2 primeros') : (maxPos === 3 ? 'Terminar entre los 3 primeros' : (d < 6 ? 'Evitar el descenso: entre los 4 primeros' : 'Terminar entre los 4 primeros'));
   return {maxPos, text, exp};
@@ -3026,12 +3027,23 @@ function chNewCareer(tid, colors){
   CH_TEAMS.forEach(x => car.div[x.id] = x.d); car.colors[tid] = colors || T.c.slice();
   chInitSquad(car, T); chBuildSeason(car); chNewMarket(car); chNewCantera(car); return car;
 }
+function chEvolveClub(car, tid, club){ // el club ha seguido su camino mientras no estabas
+  const away = Math.max(1, car.season - (club.left || car.season)), q = chQ(car, tid); let squad = club.squad;
+  for(let y = 0; y < away; y++){
+    squad.forEach(c => { c.age++; c.min = c.min || 0; if(c.age > 8){ c.pot = clampA(c.pot - rndi(1, 2)); c.peso = clampA(c.peso - rndi(0, 1)); } else if(c.age <= 5 && chNota(c) < c.tech){ const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + rndi(2, 4)); } c.en = 100; c.susp = 0; c.yelS = 0; });
+    squad = squad.filter(c => !(c.age >= 12 && Math.random() < 0.4) && Math.random() > 0.15); // retiros y traspasos
+  }
+  const old = squad.length;
+  while(squad.length < 6){ car.squad = squad; const c = chNewCap(car, q + rnd(-10, 6), {age: rndi(2, 6)}); squad.push(c); }
+  club.squad = squad; club.money = (club.money || 100) + 30 * away; club.news = {away, left: 6 - old};
+  return club;
+}
 function chSwitchTeam(car, tid, years){ // cambias de club: cada club conserva su plantilla y su dinero
-  car.clubs = car.clubs || {}; car.clubs[car.team] = {squad: car.squad, money: car.money, form: car.form || null};
-  const c = car.clubs[tid];
+  car.clubs = car.clubs || {}; car.clubs[car.team] = {squad: car.squad, money: car.money, form: car.form || null, left: car.season};
+  let c = car.clubs[tid]; if(c) c = chEvolveClub(car, tid, c);
   if(c){ car.squad = c.squad; car.money = c.money; car.form = c.form || null; }
   else { chInitSquad(car, CH_TEAM[tid]); car.money = 100 + (7 - car.div[tid]) * 20; car.form = null; }
-  car.team = tid; car.lineup = null; car.strike = 0; car.contract = tid === car.home ? null : {years: years || rndi(1, 4)}; chNewMarket(car); chNewCantera(car);
+  car.team = tid; car.lineup = null; car.strike = 0; car.contract = tid === car.home ? null : {years: years || rndi(1, 4)}; car.arrival = c && c.news ? {club: tid, away: c.news.away, changed: c.news.left} : null; chNewMarket(car); chNewCantera(car);
 }
 function chOffers(car, sum){ // ofertas según el rendimiento, con contrato de 1 a 4 años
   const me = car.team, nd = car.div[me], P = sum.perf, pool = f => CH_TEAMS.filter(x => x.id !== me && x.id !== car.home && f(car.div[x.id]));
@@ -3060,10 +3072,12 @@ function chSeasonEnd(car){ // calcula ascensos, premios y devuelve el resumen
 }
 function chNewSeason(car, sum){
   const md = car.div[car.team];
+  car.qd = car.qd || {};
+  CH_TEAMS.forEach(t => { if(t.id === car.team) return; const cur = chQ(car, t.id); let nq = cur + (sum.up.includes(t.id) ? 3 : 0) - (sum.down.includes(t.id) ? 3 : 0) + rnd(-2.5, 2.5) + (t.q - cur) * 0.15; car.qd[t.id] = Math.max(-20, Math.min(20, Math.round(nq - t.q))); });
   sum.up.forEach(t => car.div[t]--); sum.down.forEach(t => car.div[t]++);
   car.money += sum.prize;
   const nd = car.div[car.team]; if(nd > md) car.money += 150;
-  car.hist.push({season: car.season, team: car.team, div: md, pos: sum.pos, champ: sum.champ === car.team, nd, money: sum.prize, best: sum.best, cup: sum.cup.won ? 'Campeón de Copa' : (sum.cup.exit || '')});
+  car.hist.push({season: car.season, team: car.team, div: md, pos: sum.pos, champ: sum.champ === car.team, nd, money: sum.prize, best: sum.best, cup: sum.cup.won ? 'Campeón de Copa' : (sum.cup.exit || ''), met: sum.met, obj: sum.obj.text, sacked: !!sum.sacked, cupWon: !!sum.cup.won});
   if(sum.best && sum.best.gl >= 0){ const b = car.squad.find(c => c.name === sum.best.name); if(b){ b.prem.push('Mejor chapa T' + car.season); } }
   if(car.team !== car.home){ if(car.contract) car.contract.years--; car.strike = sum.met ? 0 : (car.strike || 0) + 1; }
   car.season++;
@@ -3119,9 +3133,10 @@ function chHeader(){
   const T = CH_TEAM[chCar.team], d = chCar.div[chCar.team];
   return `<div class="card section" style="display:flex; gap:12px; align-items:center;">${chSvg(chCols(chCar.team), 46, '')}<div style="flex:1; min-width:0;"><div style="font-weight:800; font-size:17px;">${esc(T.n)}</div><div class="hint" style="margin:0;">${chFmtDiv(d)} · Temporada ${chCar.season} · Jornada ${Math.min(chCar.jor + 1, CH_JORS)}/${CH_JORS}${chCar.contract ? ' · contrato: ' + chCar.contract.years + (chCar.contract.years === 1 ? ' año' : ' años') : ''}</div></div><div style="text-align:right;"><div style="font-weight:800; color:var(--gold);">💰 ${chCar.money}</div></div></div>`;
 }
+function chArrivalHtml(){ const a = chCar.arrival; if(!a || a.club !== chCar.team) return ''; return `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);"><div style="font-size:14px;">👋 Vuelves a <b>${esc(CH_TEAM[a.club].n)}</b> tras ${a.away} ${a.away === 1 ? 'temporada' : 'temporadas'}. ${a.changed > 0 ? 'La plantilla ha cambiado: ' + a.changed + ' chapas se han ido y han llegado otras.' : 'Los jugadores han envejecido o mejorado.'}<br><button class="btn small ghost" data-action="ch-dismiss">Entendido</button></div></div>`; }
 function renderChHub(){
   const tabs = [['liga', 'Liga'], ['copa', 'Copa'], ['plantilla', 'Plantel'], ['mercado', 'Mercado'], ['equipo', 'Club']];
-  let html = chHeader() + `<div class="seg" style="margin-bottom:10px;">${tabs.map(t => `<button class="${chTab === t[0] ? 'active' : ''}" data-action="ch-tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`;
+  let html = chHeader() + chArrivalHtml() + `<div class="seg" style="margin-bottom:10px;">${tabs.map(t => `<button class="${chTab === t[0] ? 'active' : ''}" data-action="ch-tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`;
   if(chTab === 'liga') html += chLigaHtml(); else if(chTab === 'copa') html += chCopaHtml(); else if(chTab === 'plantilla') html += chPlantillaHtml(); else if(chTab === 'mercado') html += chMercadoHtml(); else html += chClubHtml();
   viewEl.innerHTML = html;
   ['chCa', 'chCb'].forEach(id => { const el = document.getElementById(id); if(el) el.onchange = () => { chCar.colors[chCar.team] = [document.getElementById('chCa').value, document.getElementById('chCb').value]; chSave(); renderChHub(); }; });
@@ -3140,7 +3155,7 @@ function chLigaHtml(){
   } else if(!fx){ html += `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);"><div class="section-title" style="color:var(--gold);">Temporada terminada</div><button class="btn gold block" data-action="ch-season">Ver resumen y ascensos ▸</button></div>`; }
   else {
     const T = CH_TEAM[fx.opp], av = chAvail(car).length, lvl = chOppQ(car, fx.opp);
-    html += `<div class="card section"><div class="section-title">Próximo partido · jornada ${car.jor + 1}</div><div style="display:flex; align-items:center; gap:10px;">${chSvg(chCols(car.team), 38)}<b>vs</b>${chSvg(T.c, 38)}<div><div style="font-weight:800;">${esc(T.n)}</div><div class="hint" style="margin:0;">Nivel ${lvl}${lvl > T.q ? ' (sube con tu plantilla)' : ''} · ${esc(CH_TRAIT[T.tr].split(':')[0])}</div></div></div>
+    html += `<div class="card section"><div class="section-title">Próximo partido · jornada ${car.jor + 1}</div><div style="display:flex; align-items:center; gap:10px;">${chSvg(chCols(car.team), 38)}<b>vs</b>${chSvg(T.c, 38)}<div><div style="font-weight:800;">${esc(T.n)}</div><div class="hint" style="margin:0;">Nivel ${lvl}${lvl > chQ(car, fx.opp) ? ' (sube con tu plantilla)' : ''} · ${esc(CH_TRAIT[T.tr].split(':')[0])}</div></div></div>
       <div style="display:flex; gap:8px; margin-top:10px;"><button class="btn primary" style="flex:2;" data-action="ch-pre" data-kind="liga" ${av < 3 ? 'disabled' : ''}>⚽ Jugar</button><button class="btn" style="flex:1;" data-action="ch-sim" data-kind="liga" ${av < 3 ? 'disabled' : ''}>Simular</button></div>${av < 3 ? '<div class="hint" style="margin:8px 0 0; color:var(--danger);">Necesitas 3 chapas disponibles (hay sancionadas).</div>' : ''}</div>`;
   }
   const ob = chObjective(car, car.team), curPos = chSort(car, md).indexOf(car.team) + 1;
@@ -3189,9 +3204,19 @@ function chMercadoHtml(){
   car.mkt.slice().sort((a, b) => b.price - a.price).forEach(c => { html += chCapCard(c, `<button class="btn small primary" style="margin-top:6px;" data-action="ch-sign" data-id="${c.id}" data-from="mkt" ${car.money >= c.price && car.squad.length < CH_MAXSQ ? '' : 'disabled'}>Comprar · ${c.price}</button>`); });
   return html;
 }
+function chProfileHtml(){
+  const car = chCar, H = car.hist, tot = H.length, titles = H.filter(h => h.champ), cups = H.filter(h => h.cupWon || h.cup === 'Campeón de Copa'), ups = H.filter(h => h.nd < h.div), met = H.filter(h => h.met === true).length, withObj = H.filter(h => h.met != null).length, sacked = H.filter(h => h.sacked).length;
+  let html = `<div class="card section"><div class="section-title">Mi trayectoria como entrenador</div><div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center;">${[['📅', tot, 'temporadas'], ['🏆', titles.length, 'ligas'], ['🥇', cups.length, 'copas'], ['⬆️', ups.length, 'ascensos'], ['🎯', withObj ? met + '/' + withObj : '–', 'objetivos'], ['📦', sacked, 'despidos']].map(x => `<div style="background:var(--surface-2); border-radius:12px; padding:8px 4px;"><div style="font-size:18px;">${x[0]}</div><div style="font-weight:800; font-size:17px;">${x[1]}</div><div class="hint" style="margin:0; font-size:11px;">${x[2]}</div></div>`).join('')}</div></div>`;
+  const trophies = []; H.forEach(h => { const tn = h.team ? CH_TEAM[h.team].n : ''; if(h.champ) trophies.push(`🏆 T${h.season} · ${esc(tn)} · campeón de ${h.div === 1 ? 'Primera' : 'la ' + chFmtDiv(h.div)}`); if(h.cupWon || h.cup === 'Campeón de Copa') trophies.push(`🥇 T${h.season} · ${esc(tn)} · Copa de Cádiz`); if(h.nd < h.div) trophies.push(`⬆️ T${h.season} · ${esc(tn)} · ascenso a ${chFmtDiv(h.nd)}`); });
+  html += `<div class="card section"><div class="section-title">Vitrina</div>${trophies.length ? trophies.map(t => `<div style="font-size:14px; padding:2px 0;">${t}</div>`).join('') : '<div class="hint" style="margin:0;">Aún no hay trofeos. ¡A por ellos!</div>'}</div>`;
+  const byTeam = {}; H.forEach(h => { if(!h.team) return; const b = byTeam[h.team] = byTeam[h.team] || {n: 0, best: 9, titles: 0, met: 0, obj: 0}; b.n++; b.best = Math.min(b.best, h.pos); if(h.champ) b.titles++; if(h.met != null){ b.obj++; if(h.met) b.met++; } });
+  const teams = Object.keys(byTeam); if(teams.length) html += `<div class="card section"><div class="section-title">Equipos que he entrenado</div>${teams.map(t => { const b = byTeam[t]; return `<div style="display:flex; align-items:center; gap:8px; padding:4px 0; font-size:14px;">${chSvg(chCols(t), 22)}<b style="flex:1;">${esc(CH_TEAM[t].n)}${t === car.home ? ' <span class="hint" style="margin:0;">(mi club)</span>' : ''}${t === car.team ? ' ▸' : ''}</b><span class="hint" style="margin:0;">${b.n} temp. · mejor ${chOrd(b.best)}${b.titles ? ' · 🏆' + b.titles : ''}${b.obj ? ' · 🎯' + b.met + '/' + b.obj : ''}</span></div>`; }).join('')}</div>`;
+  return html;
+}
 function chClubHtml(){
   const car = chCar, cols = chCols(car.team);
   let html = `<div class="card section"><div class="section-title">Colores del equipo</div><div style="display:flex; gap:14px; align-items:center;">${chSvg(cols, 44, '1')}<label class="hint" style="margin:0;">Chapa <input type="color" id="chCa" value="${cols[0]}" style="vertical-align:middle;"></label><label class="hint" style="margin:0;">Borde <input type="color" id="chCb" value="${cols[1]}" style="vertical-align:middle;"></label></div></div>`;
+  html += chProfileHtml();
   html += `<div class="card section"><div class="section-title">Historial</div>${car.hist.length ? car.hist.slice().reverse().map(h => `<div style="padding:3px 0; font-size:14px;">Temporada ${h.season}${h.team ? ' · ' + esc(CH_TEAM[h.team].n) : ''}: ${chOrd(h.pos)} en ${chFmtDiv(h.div)}${h.champ ? ' 🏆' : ''}${h.cup ? '<br><span class="hint" style="margin:0;">Copa: ' + esc(h.cup) + '</span>' : ''}${h.nd < h.div ? ' · ⬆️ asciende' : (h.nd > h.div ? ' · ⬇️ desciende' : '')}${h.best ? `<br><span class="hint" style="margin:0;">Mejor chapa: ${esc(h.best.name)} (${h.best.gl} goles)</span>` : ''}</div>`).join('') : '<div class="hint">Aún no has terminado ninguna temporada.</div>'}</div>`;
   if(car.hall && car.hall.length) html += `<div class="card section"><div class="section-title">Salón de la fama</div>${car.hall.map(h => `<div style="font-size:14px; padding:2px 0;">${esc(h.name)} · nota ${h.nota} · ${h.min}′ · ${h.gl} goles</div>`).join('')}</div>`;
   html += `<button class="btn danger block" data-action="ch-reset">Empezar una carrera nueva…</button>`;
@@ -3257,6 +3282,7 @@ async function chAction(a, el){
     case 'ch-season': chSum = chSeasonEnd(car); chScreen = 'season'; break;
     case 'ch-next': { const sum = chSum; chNewSeason(car, sum); chSum = null; chTab = 'liga'; chDivView = null; const away = car.team !== car.home, ended = away && car.contract && car.contract.years <= 0, offers = (sum.sacked || ended || !away) ? chOffers(car, sum) : [];
       if(sum.sacked || ended || (!away && offers.length)){ chOff = {offers, sacked: sum.sacked, ended, renew: rndi(1, 3)}; chScreen = 'offers'; } else chScreen = 'hub'; chSave(); break; }
+    case 'ch-dismiss': car.arrival = null; chSave(); break;
     case 'ch-stay': chOff = null; chScreen = 'hub'; chSave(); break;
     case 'ch-renew': car.contract = {years: Number(el.dataset.years) || 1}; car.strike = 0; chOff = null; chScreen = 'hub'; chSave(); break;
     case 'ch-take': chSwitchTeam(car, el.dataset.id, Number(el.dataset.years) || null); chOff = null; chScreen = 'hub'; chTab = 'liga'; chDivView = null; chSave(); break;
