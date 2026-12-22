@@ -2705,7 +2705,7 @@ function recGameRow(b, key){
   const who = pvp ? esc(b.playerName) + ' vs ' + esc(b.opp.name) : esc(b.playerName);
   const score = b.kind === 'sudoku' && SU_TIMED.includes(b.su.mode) ? (win ? suFmt(b.stats.time[0]) : '✗') : b.totals[0] + '–' + b.totals[1];
   const sub = [pvp ? '' : BOT_LEVELS[b.level].ic + ' ' + BOT_LEVELS[b.level].n, b.kind === 'sudoku' ? SU_SHORT[b.su.mode] : (b.kind === 'triominos' ? b.rounds + ' ronda' + (b.rounds > 1 ? 's' : '') : (b.kind === 'conecta4' ? 'mejor de ' + b.rounds : '')), fmtDate(b.finishedAt)].filter(Boolean).join(' · ');
-  return `<div class="rechist"><span style="flex:none;">${BOT_REC[key].ic}</span><span style="flex:1; min-width:0;"><b>${who}</b><br><span class="muted" style="font-size:12px;">${sub}</span></span>${pill}<b style="font-family:var(--font-mono); min-width:46px; text-align:right;">${score}</b></div>`;
+  return `<div class="rechist"><span style="flex:none;">${BOT_REC[key].ic}</span><span style="flex:1; min-width:0;"><b>${who}</b><br><span class="muted" style="font-size:12px;">${sub}</span>${b.kind === 'conecta4' && (b.roundLog || []).length ? `<br><span class="muted" style="font-size:12px;">🎯 ${b.roundLog.map(r => (r.mv[0] || 0) + (r.mv[1] || 0)).join(' · ')} jugadas</span>` : ''}</span>${pill}<b style="font-family:var(--font-mono); min-width:46px; text-align:right;">${score}</b></div>`;
 }
 function renderBotRecord(){
   if(!REC_TABS[botRecGame]) botRecGame = 'resumen';
