@@ -2940,24 +2940,25 @@ function chSimGoals(sa, sb){ // goles esperados según la diferencia de fuerza
   const f = Math.pow(sa / Math.max(10, sb), 1.6), lam = 1.5 * Math.min(2.6, Math.max(0.4, f)), g = () => { let k = 0, L = Math.exp(-lam), p = 1; do { k++; p *= Math.random(); } while(p > L && k < 9); return k - 1; };
   return g();
 }
-function chApplyResult(car, a, b, ga, gb){
+function chApplyResult(car, a, b, ga, gb, pw){
   const A = car.tab[a], B = car.tab[b]; A.pj++; B.pj++; A.gf += ga; A.gc += gb; B.gf += gb; B.gc += ga;
-  if(ga > gb){ A.g++; A.pts += 3; B.p++; } else if(ga < gb){ B.g++; B.pts += 3; A.p++; } else { A.e++; B.e++; A.pts++; B.pts++; }
+  if(ga > gb){ A.g++; A.pts += 3; B.p++; } else if(ga < gb){ B.g++; B.pts += 3; A.p++; } else { A.e++; B.e++; if(pw === a){ A.pts += 2; B.pts++; } else if(pw === b){ B.pts += 2; A.pts++; } else { A.pts++; B.pts++; } }
 }
 function chNextFixture(car){
   const d = car.div[car.team]; if(car.jor >= CH_JORS) return null;
   const p = car.sched[d][car.jor].find(x => x[0] === car.team || x[1] === car.team); if(!p) return null;
   return {home: p[0] === car.team, opp: p[0] === car.team ? p[1] : p[0], pair: p};
 }
-function chPlayJornada(car, ur){ // ur = {ga, gb} del partido del usuario según el orden del par
+function chPlayJornada(car, ur, pw){ // ur = {ga, gb} del partido del usuario según el orden del par
   const fx = chNextFixture(car);
   for(let d = 1; d <= 6; d++){
     car.sched[d][car.jor].forEach(p => {
       let ga, gb;
       if(d === car.div[car.team] && p === fx.pair){ ga = ur.ga; gb = ur.gb; }
       else { ga = chSimGoals(CH_TEAM[p[0]].q, CH_TEAM[p[1]].q); gb = chSimGoals(CH_TEAM[p[1]].q, CH_TEAM[p[0]].q); }
-      chApplyResult(car, p[0], p[1], ga, gb);
-      if(d === car.div[car.team]) car.res.push({j: car.jor, a: p[0], b: p[1], ga, gb});
+      let w = null; if(ga === gb){ if(d === car.div[car.team] && p === fx.pair && pw) w = pw; else { const qa = CH_TEAM[p[0]].q, qb = CH_TEAM[p[1]].q; w = Math.random() < qa / (qa + qb) ? p[0] : p[1]; } }
+      chApplyResult(car, p[0], p[1], ga, gb, w);
+      if(d === car.div[car.team]) car.res.push({j: car.jor, a: p[0], b: p[1], ga, gb, pw: w});
     });
   }
   chGestTick(car, fx.home); car.jor++; chCanteraTick(car);
@@ -2978,7 +2979,7 @@ function chCupEnsure(car){
   c.pairs = []; for(let i = 0; i + 1 < list.length; i += 2) c.pairs.push([list[i], list[i + 1]]); c.res = {};
   return c;
 }
-function chCupWinner(car, a, b, ga, gb){ if(ga !== gb) return {pen: false, w: ga > gb ? a : b}; const sa = a === car.team ? chUserLevel(car) : chQ(car, a), sb = b === car.team ? chUserLevel(car) : chQ(car, b); return {pen: true, w: Math.random() < sa / (sa + sb) ? a : b}; }
+function chCupWinner(car, a, b, ga, gb, pw){ if(ga !== gb) return {pen: false, w: ga > gb ? a : b}; if(pw) return {pen: true, w: pw}; const sa = a === car.team ? chUserLevel(car) : chQ(car, a), sb = b === car.team ? chUserLevel(car) : chQ(car, b); return {pen: true, w: Math.random() < sa / (sa + sb) ? a : b}; }
 function chCupFixture(car){
   const c = car.cup || chCupInit(car); if(c.out || c.r >= 6 || car.jor < CUP_AFTER[c.r]) return null; chCupEnsure(car);
   const p = c.pairs.find(x => x[0] === car.team || x[1] === car.team); if(!p || c.res[p[0] + '|' + p[1]]) return null;
@@ -3001,8 +3002,8 @@ function chCupTick(car){
   while(c.r < 6 && car.jor >= CUP_AFTER[c.r]){ chCupEnsure(car); const p = c.pairs.find(x => x[0] === car.team || x[1] === car.team); if(p && !c.out && !c.res[p[0] + '|' + p[1]]) break; chCupRound(car); }
 }
 function chCupFinish(car){ const c = car.cup || chCupInit(car); while(c.r < 6){ chCupEnsure(car); chCupRound(car); } }
-function chCupRecordUser(car, fx, gf, ga){ // devuelve {won, pen}
-  const c = car.cup, k = fx.pair.join('|'), userFirst = fx.pair[0] === car.team, ga0 = userFirst ? gf : ga, gb0 = userFirst ? ga : gf, w = chCupWinner(car, fx.pair[0], fx.pair[1], ga0, gb0);
+function chCupRecordUser(car, fx, gf, ga, pw){ // devuelve {won, pen}
+  const c = car.cup, k = fx.pair.join('|'), userFirst = fx.pair[0] === car.team, ga0 = userFirst ? gf : ga, gb0 = userFirst ? ga : gf, w = chCupWinner(car, fx.pair[0], fx.pair[1], ga0, gb0, pw);
   c.res[k] = {ga: ga0, gb: gb0, pen: w.pen, w: w.w}; chCupRound(car); chCupTick(car); return {won: w.w === car.team, pen: w.pen};
 }
 /* ---------- Copas de España: Champions y Recopa ---------- */
@@ -3045,8 +3046,8 @@ function chEuTick(car){
     while(c.r < E.rounds.length && car.jor >= E.after[c.r]){ chEuEnsure(c); const p = c.pairs.find(x => x[0] === car.team || x[1] === car.team); if(p && !c.out && !c.res[p.join('|')]) break; chEuRound(car, key); } });
 }
 function chEuFinish(car){ ['champ', 'reco'].forEach(key => { const c = car.eu && car.eu[key]; if(!c) return; while(c.r < EU[key].rounds.length){ chEuEnsure(c); chEuRound(car, key); } }); }
-function chEuRecordUser(car, fx, gf, ga){
-  const c = car.eu[fx.eu], k = fx.pair.join('|'), uf = fx.pair[0] === car.team, a0 = uf ? gf : ga, b0 = uf ? ga : gf, w = chCupWinner(car, fx.pair[0], fx.pair[1], a0, b0);
+function chEuRecordUser(car, fx, gf, ga, pw){
+  const c = car.eu[fx.eu], k = fx.pair.join('|'), uf = fx.pair[0] === car.team, a0 = uf ? gf : ga, b0 = uf ? ga : gf, w = chCupWinner(car, fx.pair[0], fx.pair[1], a0, b0, pw);
   c.res[k] = {ga: a0, gb: b0, pen: w.pen, w: w.w}; chEuRound(car, fx.eu); chEuTick(car); return {won: w.w === car.team, pen: w.pen};
 }
 function chEuHtml(car){
@@ -3365,7 +3366,7 @@ function chNewSeason(car, sum){
 let chKind = 'liga', chCar = null, chScreen = 'hub', chTab = 'liga', chDivView = null, chSel = null, chPickCols = null, chM = null, chRes = null, chSum = null, chForce = false, chRaf = 0;
 function chFx(){ return chKind === 'copa' ? chCupFixture(chCar) : (chKind === 'eu' ? chEuFixture(chCar) : chNextFixture(chCar)); }
 function chSave(){ try{ Store.setChapas(chCar); }catch(e){} }
-function chOnStore(doc){ if(chScreen === 'play' && chM) return; chCar = doc; if(currentView === 'chapas') render(); }
+function chOnStore(doc){ if((chScreen === 'play' && chM) || chScreen === 'pen') return; chCar = doc; if(currentView === 'chapas') render(); }
 function chShade(hex, f){ const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, a = Math.abs(f); r = Math.round(r + (t - r) * a); g = Math.round(g + (t - g) * a); b = Math.round(b + (t - b) * a); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
 function chDist(a, b){ const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); return Math.hypot((x >> 16) - (y >> 16), ((x >> 8) & 255) - ((y >> 8) & 255), (x & 255) - (y & 255)); }
 function chCols(tid){ return (chCar && chCar.colors && chCar.colors[tid]) || CH_TEAM[tid].c; }
@@ -3380,6 +3381,7 @@ function renderChapas(){
   if(!chCar) return renderChPick();
   if(chScreen === 'pre') return renderChPre();
   if(chScreen === 'play') return renderChPlay();
+  if(chScreen === 'pen') return renderChPen();
   if(chScreen === 'result') return renderChResult();
   if(chScreen === 'season') return renderChSeason();
   if(chScreen === 'offers') return renderChOffers();
@@ -3565,7 +3567,7 @@ function renderChPre(){
 function renderChResult(){
   const r = chRes; if(!r){ chScreen = 'hub'; return renderChHub(); }
   const T = CH_TEAM[r.opp], w = r.gf > r.ga;
-  let html = `<div class="card section" style="text-align:center;"><div style="font-size:30px;">${w ? '🏆' : (r.gf === r.ga ? '🤝' : '😕')}</div><div style="font-weight:800; font-size:18px;">${w ? '¡Victoria!' : (r.gf === r.ga ? 'Empate' : 'Derrota')}</div>
+  let html = `<div class="card section" style="text-align:center;"><div style="font-size:30px;">${w ? '🏆' : (r.gf === r.ga ? '🤝' : '😕')}</div><div style="font-weight:800; font-size:18px;">${w ? '¡Victoria!' : (r.gf === r.ga ? 'Empate' : 'Derrota')}</div>${r.pen ? `<div style="font-weight:800; color:${r.pen.won ? 'var(--accent)' : '#b42318'};">🎯 Penaltis: ${r.pen.won ? 'los ganas' : 'los pierdes'}${r.pen.liga ? ' · ' + (r.pen.won ? '+2 puntos' : '+1 punto') : ''}</div>` : ''}
     <div style="display:flex; align-items:center; justify-content:center; gap:12px; margin:8px 0;">${chSvg(chCols(chCar.team), 38)}<span style="font-size:32px; font-weight:800;">${r.gf} – ${r.ga}</span>${chSvg(T.c, 38)}</div><div class="hint" style="margin:0;">vs ${esc(T.n)}${r.sim ? ' · simulado' : ''}${r.cup ? ' · ' + esc(r.cup.label || 'Copa') + ' ' + esc(r.cup.round) : ''}</div>${r.cup && r.cup.pen ? '<div style="margin-top:6px; font-weight:700;">Penaltis: ' + (r.cup.won ? '¡los ganas!' : 'los pierdes') + '</div>' : ''}${r.cup ? '<div style="margin-top:6px; font-weight:800;">' + (r.cup.won ? (r.cup.round === 'Final' ? '🏆 ¡CAMPEONES DE COPA!' : '➡️ Pasas de ronda') : '❌ Eliminados de la copa') + '</div>' : ''}</div>`;
   html += `<div class="card section"><div class="section-title">Resumen</div><div style="font-size:14px;">💰 Ingresos del partido: <b>+${r.money}</b><br>🟨 ${r.yel} · 🟥 ${r.red}</div>${r.lines.length ? '<div style="margin-top:8px; font-size:14px;">' + r.lines.map(l => '• ' + l).join('<br>') + '</div>' : ''}</div>`;
   html += `<button class="btn primary block" data-action="ch-cont">Continuar ▸</button>`;
@@ -3622,6 +3624,8 @@ async function chAction(a, el){
     case 'ch-up': { const c = car.squad.find(x => x.id === el.dataset.id), k = el.dataset.k, cost = chUpCost(c[k]); if(c && car.money >= cost && c[k] + 3 <= CH_CAPATTR[car.div[car.team]]){ car.money -= cost; chLed(car, 'gas', 'mejoras', cost); c[k] = Math.min(99, c[k] + 3); c.tech = Math.max(c.tech, chNota(c)); chSave(); } break; }
     case 'ch-mkdiv': chMkDiv = Number(el.dataset.v); chMkTeam = null; break;
     case 'ch-mkteam': chMkTeam = el.dataset.v; break;
+    case 'ch-pen': chPenAct(el.dataset.z); return;
+    case 'ch-penend': chPenEnd(); return;
     case 'ch-renopen': chRenId = chRenId === el.dataset.id ? null : el.dataset.id; break;
     case 'ch-ren': { const c = car.squad.find(x => x.id === el.dataset.id), y = Number(el.dataset.y); if(c && !c.cant && [1, 2, 3].includes(y)){ const cost = chRenCost(c, y); if(car.money >= cost && chCt(c) + y <= 5 && !(c.age > 8 && y > 2) && chProject(car, {cost}).end >= 0){ car.money -= cost; chLed(car, 'gas', 'renovaciones', cost); c.ct = chCt(c) + y; chRenId = null; chSave(); } } break; }
     case 'ch-tac': { const k = Number(el.dataset.k); if(CHP_PRESETS[k]){ car.form = CHP_PRESETS[k].p.map(q => q.slice()); chSave(); } break; }
@@ -3651,7 +3655,7 @@ async function chAction(a, el){
 }
 
 /* ---------- Chapas: el partido ---------- */
-window.__chM = () => chM;
+window.__chM = () => chM; window.__chTurn = () => chStartTurn();
 const CHP_PRESETS = [{n: '2 arriba · 1 atrás', p: [[0.27, 0.64], [0.73, 0.64], [0.5, 0.82]]}, {n: '1 arriba · 2 atrás', p: [[0.5, 0.62], [0.25, 0.80], [0.75, 0.80]]}, {n: 'Línea de 3', p: [[0.2, 0.68], [0.5, 0.68], [0.8, 0.68]]}, {n: 'Muro', p: [[0.24, 0.85], [0.5, 0.85], [0.76, 0.85]]}];
 const chSleep = ms => new Promise(r => setTimeout(r, window.__CH_FAST ? 2 : ms));
 function chStartMatch(){
@@ -3885,9 +3889,9 @@ function chMoney(gf, ga){ return (gf > ga ? 40 : (gf === ga ? 15 : 5)) + gf * 4;
 function chApplyMatch(gf, ga, played, opts){
   const car = chCar, fx = chFx(), lines = [], userHome = fx.pair[0] === car.team; let cupInfo = null;
   played.forEach(c => { c._played = true; });
-  if(chKind === 'copa'){ const rn = fx.round, rr = chCupRecordUser(car, fx, gf, ga); cupInfo = {round: rn, pen: rr.pen, won: rr.won}; car.squad.forEach(c => { if(c.susp > 0 && !c._played) c.susp--; }); }
-  else if(chKind === 'eu'){ const rn = fx.round, rr = chEuRecordUser(car, fx, gf, ga); cupInfo = {round: rn, pen: rr.pen, won: rr.won, eu: fx.eu, label: EU[fx.eu].n}; car.squad.forEach(c => { if(c.susp > 0 && !c._played) c.susp--; }); }
-  else chPlayJornada(car, userHome ? {ga: gf, gb: ga} : {ga: ga, gb: gf});
+  if(chKind === 'copa'){ const rn = fx.round, rr = chCupRecordUser(car, fx, gf, ga, opts.pw); cupInfo = {round: rn, pen: rr.pen, won: rr.won}; car.squad.forEach(c => { if(c.susp > 0 && !c._played) c.susp--; }); }
+  else if(chKind === 'eu'){ const rn = fx.round, rr = chEuRecordUser(car, fx, gf, ga, opts.pw); cupInfo = {round: rn, pen: rr.pen, won: rr.won, eu: fx.eu, label: EU[fx.eu].n}; car.squad.forEach(c => { if(c.susp > 0 && !c._played) c.susp--; }); }
+  else chPlayJornada(car, userHome ? {ga: gf, gb: ga} : {ga: ga, gb: gf}, opts.pw);
   car.squad.forEach(c => { delete c._played; });
   let money = Math.round(chMoney(gf, ga) * (opts.sim ? 0.6 : 1));
   if(cupInfo){ money = cupInfo.won ? (cupInfo.eu ? EU[cupInfo.eu].prize[EU[cupInfo.eu].rounds.indexOf(cupInfo.round)] : CUP_PRIZE[CUP_ROUNDS.indexOf(cupInfo.round)]) : 5 + gf * 4; }
@@ -3902,21 +3906,50 @@ function chApplyMatch(gf, ga, played, opts){
     if(s.red){ c.susp = 1; lines.push('🟥 ' + c.name + ' se pierde el próximo partido'); }
     else if(c.yelS >= 3){ c.yelS = 0; c.susp = 1; lines.push('🟨🟨🟨 ' + c.name + ' acumula tres amarillas: sancionada un partido'); }
   });
-  chRes = {opp: fx.opp, gf, ga, money, yel, red, lines, sim: !!opts.sim, cup: cupInfo};
+  chRes = {opp: fx.opp, gf, ga, money, yel, red, lines, sim: !!opts.sim, cup: cupInfo, pen: opts.pw ? {won: opts.pw === car.team, n: opts.pn || 1, liga: chKind === 'liga'} : null};
   chSave(); chScreen = 'result';
 }
+let chPen = null;
+const CH_ZN = ['◀ Izquierda', '● Centro', 'Derecha ▶'];
+function chPenStart(gf, ga, played, opts){ const car = chCar, fx = chFx(); chPen = {gf, ga, played, opts, opp: fx.opp, oq: chOppQ(car, fx.opp), r: 1, phase: 'shoot', log: [], u: null, o: null, msg: '', done: null}; chScreen = 'pen'; }
+function chPenGoal(q, same, savedP){ if(same) return Math.random() > savedP; return Math.random() < Math.max(0.55, Math.min(0.95, 0.62 + (q - 60) / 130)); }
+function chPenAct(z){
+  const P = chPen, car = chCar; if(!P || P.done) return; z = Number(z);
+  const lu = (car.lineup || chAutoLineup(car)).map(id => car.squad.find(c => c.id === id)).filter(Boolean), sh = lu.length ? lu[(P.r - 1) % lu.length] : car.squad[0];
+  if(P.phase === 'shoot'){ const dive = rndi(0, 2); P.u = chPenGoal(chNota(sh), dive === z, 0.72); P.msg = (P.u ? '⚽ ¡GOL de ' + sh.name + '!' : (dive === z ? '🧤 El portero rival la para' : '🥅 ' + sh.name + ' la manda fuera')); P.phase = 'defend'; }
+  else { const sz = rndi(0, 2); P.o = chPenGoal(P.oq, sz === z, 0.55); P.msg = (P.o ? '😬 Te marcan' : (sz === z ? '🧤 ¡Paradón de tu portero!' : '😮‍💨 El rival la manda fuera')); P.log.push({u: P.u, o: P.o});
+    if(P.u !== P.o){ P.done = P.u ? car.team : P.opp; } else { P.r++; P.phase = 'shoot'; P.u = null; P.o = null; P.msg += ' · Seguimos igualados, otra ronda'; } }
+  render();
+}
+function renderChPen(){
+  const P = chPen; if(!P){ chScreen = 'hub'; return renderChHub(); }
+  const car = chCar, T = CH_TEAM[P.opp], lu = (car.lineup || chAutoLineup(car)).map(id => car.squad.find(c => c.id === id)).filter(Boolean), sh = lu.length ? lu[(P.r - 1) % lu.length] : car.squad[0];
+  const goal = (zones, lbl) => `<svg viewBox="0 0 300 110" width="100%" style="max-width:340px; display:block; margin:6px auto;"><rect x="10" y="20" width="280" height="80" fill="#e9f3ea" stroke="#fff" stroke-width="5"/><line x1="103" y1="20" x2="103" y2="100" stroke="#bcd0bf" stroke-dasharray="3 3"/><line x1="197" y1="20" x2="197" y2="100" stroke="#bcd0bf" stroke-dasharray="3 3"/><circle cx="150" cy="104" r="5" fill="#fff" stroke="#333"/></svg>`;
+  const btns = `<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">${CH_ZN.map((n, i) => `<button class="btn primary" style="padding:16px 4px;" data-action="ch-pen" data-z="${i}">${n}</button>`).join('')}</div>`;
+  let html = `<div class="card section" style="text-align:center;"><div style="font-size:30px;">🎯</div><div style="font-weight:800; font-size:18px;">Penaltis · muerte súbita</div><div class="hint" style="margin:2px 0 0;">${r2(P.gf)} – ${r2(P.ga)} · un penalti cada equipo hasta que uno marque y el otro falle</div></div>`;
+  html += `<div class="card section" style="text-align:center;"><div style="display:flex; justify-content:center; align-items:center; gap:10px;">${chSvg(chCols(car.team), 30)}<b style="font-size:24px;">${P.log.filter(l => l.u).length + (P.u ? 1 : 0)} – ${P.log.filter(l => l.o).length + (P.o ? 1 : 0)}</b>${chSvg(T.c, 30)}</div><div class="hint" style="margin:4px 0 0;">Ronda ${P.r} · vs ${esc(T.n)}</div>`
+    + (P.log.length ? `<div style="margin-top:6px; font-size:16px; letter-spacing:2px;">${P.log.map(l => (l.u ? '⚽' : '✖') + '/' + (l.o ? '⚽' : '✖')).join('  ')}</div>` : '') + `</div>`;
+  if(P.done){ const won = P.done === car.team; html += `<div class="card section" style="text-align:center; border-color:${won ? 'var(--accent)' : '#d92d20'};"><div style="font-size:34px;">${won ? '🏆' : '😕'}</div><div style="font-weight:800; font-size:18px;">${won ? '¡Ganas los penaltis!' : 'Pierdes los penaltis'}</div><div class="hint" style="margin:4px 0 0;">${esc(P.msg)}</div></div><button class="btn primary block" data-action="ch-penend">Continuar ▸</button>`; }
+  else if(P.phase === 'shoot') html += `<div class="card section"><div class="section-title">Tiras tú · ${esc(sh.name)} (${chNota(sh)})</div>${P.msg ? '<div class="hint" style="margin:0 0 4px;">' + esc(P.msg) + '</div>' : ''}${goal()}<div class="hint" style="text-align:center; margin:0 0 6px;">¿A qué lado la mandas?</div>${btns}</div>`;
+  else html += `<div class="card section"><div class="section-title">Tira ${esc(T.n)}</div><div class="hint" style="margin:0 0 4px;"><b>${esc(P.msg)}</b></div>${goal()}<div class="hint" style="text-align:center; margin:0 0 6px;">¿A qué lado se tira tu portero?</div>${btns}</div>`;
+  viewEl.innerHTML = html;
+}
+function r2(n){ return n; }
+function chPenEnd(){ const P = chPen; if(!P || !P.done) return; const o = Object.assign({}, P.opts, {pw: P.done, pn: P.r}); chPen = null; chApplyMatch(P.gf, P.ga, P.played, o); render(); }
 function chEnd(quit){
   const m = chM; m.live = false; cancelAnimationFrame(chRaf);
   const gf = quit ? 0 : m.score[0], ga = quit ? 3 : m.score[1];
   const all = new Set(); m.lineup.forEach(c => all.add(c)); m.bench.forEach(c => { if(m.minutes[c.id]) all.add(c); });
   const stat = []; Object.keys(m.minutes).forEach(id => { const cap = chCar.squad.find(c => c.id === id); if(cap) stat.push({cap, min: quit ? 0 : m.minutes[id], gl: m.goals[id] || 0, yel: m.yel[id] || 0, red: m.red[id] || 0}); });
   const played = stat.filter(s => s.min > 0 || m.lineup.includes(s.cap)).map(s => s.cap);
+  if(gf === ga){ chPenStart(gf, ga, played, {stat}); chM = null; render(); return; }
   chApplyMatch(gf, ga, played, {stat}); chM = null; render();
 }
 function chSimMatch(){
   const car = chCar, fx = chFx(), oq = chOppQ(car, fx.opp), gf = chSimGoals(chStrength(car, car.team), oq), ga = chSimGoals(oq, chStrength(car, car.team));
   const lu = chAutoLineup(car).map(id => car.squad.find(c => c.id === id));
-  chApplyMatch(gf, ga, lu, {sim: true, stat: lu.map(c => ({cap: c, min: 90 / 3 * 0.5, gl: 0, yel: 0, red: 0}))}); 
+  let pw = null; if(gf === ga){ const a = chStrength(car, car.team), b = oq; pw = Math.random() < a / (a + b) ? car.team : fx.opp; }
+  chApplyMatch(gf, ga, lu, {sim: true, pw, stat: lu.map(c => ({cap: c, min: 90 / 3 * 0.5, gl: 0, yel: 0, red: 0}))}); 
 }
 
 /* ---------- Render root ---------- */
