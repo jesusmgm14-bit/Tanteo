@@ -2785,7 +2785,7 @@ const CHE = (function(){
   const lv = x => 1 + 4 * (Math.max(1, Math.min(99, x)) - 1) / 98;
   function mk(team, id){ return {x: 0, y: 0, vx: 0, vy: 0, r: 16, m: 1.4, k: 2.7, team, id, alive: true, yel: 0, red: false}; }
   function setCap(o, c){ o.cap = c; o.name = c.name; o.r = 12 + 2.5 * lv(c.tam); o.m = 0.8 + 0.22 * lv(c.peso) * (0.85 + 0.05 * lv(c.tam)); o.pot = c.pot; }
-  function launchV(o){ const en = o.cap && o.cap.en != null ? o.cap.en : 100; return VMAX * (o.hb || 1) * (0.82 + 0.09 * lv(o.pot)) / Math.pow(o.m, 0.25) * (0.72 + 0.28 * en / 100); }
+  function launchV(o){ const en = o.cap && o.cap.en != null ? o.cap.en : 100; return VMAX * (o.hb || 1) * (1 + 0.04 * ((o.cap && o.cap.fv) || 0) + 0.03 * ((o.cap && o.cap.mood) || 0)) * (0.82 + 0.09 * lv(o.pot)) / Math.pow(o.m, 0.25) * (0.72 + 0.28 * en / 100); }
   function makeWorld(c0, c1){
     const b = [];
     for(let t = 0; t < 2; t++) for(let i = 0; i < 3; i++){ const o = mk(t, t * 3 + i); setCap(o, (t ? c1 : c0)[i]); b.push(o); }
@@ -3150,15 +3150,20 @@ function chEntradasHtml(car){
   else h += `<div class="hint" style="margin:8px 0 0;">Los abonos se venden en las 3 primeras jornadas.</div>`;
   return h + `<div class="hint" style="margin:8px 0 0;">Más caro = menos gente. En Copa y Europa va más público y la entrada sube. Más público = más ventaja en casa.</div></div>`;
 }
-function chMotivHtml(car){ // resumen de lo que mueve a la plantilla: primas, afición y racha
-  const g = chGest(car), P = chPri(car), at = chAtt(car, 'liga'), res = (car.res || []).slice(-3);
+function chMotivHtml(car){ // estado general del equipo: primas, afición, racha, ánimo y forma de la plantilla
+  const g = chGest(car), P = chPri(car), at = chAtt(car, 'liga'), res = (car.res || []).slice(-3), sq = car.squad.filter(c => !c.cant);
   let f = 0; res.forEach(r => { const dif = r.a === car.team ? r.ga - r.gb : r.gb - r.ga; f += dif > 0 ? 1 : (dif < 0 ? -1 : 0); });
-  const rach = res.length ? (f + res.length) / (2 * res.length) : 0.5, pP = P.lvl / 3, pA = Math.min(1, at.ratio), score = Math.round(100 * (0.4 * pP + 0.4 * pA + 0.2 * rach)), lbl = score >= 75 ? 'Eufórica 🔥' : score >= 55 ? 'Alta' : score >= 35 ? 'Normal' : 'Baja';
-  const col = score >= 75 ? '#1e7a3c' : score >= 55 ? '#4caf6a' : score >= 35 ? '#d99a00' : '#b42318', soc = g.abo && g.abo.season === car.season ? g.abo.n : 0;
-  const row = (ic, t, v, w) => `<div style="display:flex; align-items:center; gap:8px; padding:3px 0; font-size:13px;"><span style="width:20px; text-align:center;">${ic}</span><span style="flex:1;">${t}</span><div style="width:60px; height:7px; background:var(--border); border-radius:4px; overflow:hidden;"><div style="width:${Math.round(w * 100)}%; height:100%; background:${col};"></div></div><b style="width:62px; text-align:right;">${v}</b></div>`;
-  return `<div class="card section"><div style="display:flex; justify-content:space-between; align-items:baseline;"><div class="section-title" style="margin:0;">🔥 Motivación</div><b style="color:${col};">${lbl} · ${score}</b></div><div style="height:10px; background:var(--border); border-radius:5px; overflow:hidden; margin:8px 0;"><div style="width:${score}%; height:100%; background:${col};"></div></div>`
-    + row('🎯', 'Primas (' + CH_PRIL[P.lvl].toLowerCase() + ')', P.lvl ? '+' + P.lvl * 10 + '%' : '—', pP) + row('👥', 'Afición (' + at.att + ' · ' + soc + ' socios)', Math.round(at.ratio * 100) + '%', pA) + row('📈', 'Racha (últimos ' + (res.length || 0) + ')', res.length ? (f > 0 ? 'buena' : f < 0 ? 'mala' : 'normal') : '—', rach)
-    + `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;"><span class="gp g">🏟 +${Math.round((chHomeBoost(at.ratio) - 1) * 100)}% en casa</span>${P.lvl ? `<span class="gp g">🌱 +${P.lvl * 10}% crecimiento</span><span class="gp g">😮‍💨 +${P.lvl * 2} descanso</span>` : ''}</div></div>`;
+  const rach = res.length ? (f + res.length) / (2 * res.length) : 0.5, pP = P.lvl / 3, pA = Math.min(1, at.ratio);
+  const avg = k => sq.length ? sq.reduce((a, c) => a + (c[k] || 0), 0) / sq.length : 0, mo = (avg('mood') + 1) / 2, fo = (avg('fv') + 1) / 2;
+  const score = Math.round(100 * (0.2 * pP + 0.25 * pA + 0.1 * rach + 0.25 * mo + 0.2 * fo)), lbl = score >= 70 ? 'Eufórico 🔥' : score >= 55 ? 'Alto' : score >= 40 ? 'Normal' : 'Bajo';
+  const col = score >= 70 ? '#1e7a3c' : score >= 55 ? '#4caf6a' : score >= 40 ? '#d99a00' : '#b42318', soc = g.abo && g.abo.season === car.season ? g.abo.n : 0;
+  const cnt = fn => { const o = {}; sq.forEach(c => { const k = fn(c).ic; o[k] = (o[k] || 0) + 1; }); return Object.keys(o).map(k => k + ' ' + o[k]).join(' · ') || '—'; };
+  const row = (ic, t, v, w) => `<div style="display:flex; align-items:center; gap:8px; padding:3px 0; font-size:13px;"><span style="width:20px; text-align:center;">${ic}</span><span style="flex:1;">${t}</span><div style="width:60px; height:7px; background:var(--border); border-radius:4px; overflow:hidden;"><div style="width:${Math.round(w * 100)}%; height:100%; background:${col};"></div></div><b style="width:78px; text-align:right;">${v}</b></div>`;
+  const dep = chStaffStarsOf(car, 'dep');
+  return `<div class="card section"><div style="display:flex; justify-content:space-between; align-items:baseline;"><div class="section-title" style="margin:0;">🔥 Estado del equipo</div><b style="color:${col};">${lbl} · ${score}</b></div><div style="height:10px; background:var(--border); border-radius:5px; overflow:hidden; margin:8px 0;"><div style="width:${score}%; height:100%; background:${col};"></div></div>`
+    + row('😊', 'Ánimo: ' + cnt(chMoodTxt), '', mo) + row('📈', 'Forma: ' + cnt(chFormTxt), '', fo)
+    + row('🎯', 'Primas (' + CH_PRIL[P.lvl].toLowerCase() + ')', P.lvl ? '+' + P.lvl * 10 + '%' : '—', pP) + row('👥', 'Afición (' + at.att + ' · ' + soc + ' socios)', Math.round(at.ratio * 100) + '%', pA) + row('🏆', 'Racha (últimos ' + (res.length || 0) + ')', res.length ? (f > 0 ? 'buena' : f < 0 ? 'mala' : 'normal') : '—', rach)
+    + `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;"><span class="gp g">🏟 +${Math.round((chHomeBoost(at.ratio) - 1) * 100)}% en casa</span>${P.lvl ? `<span class="gp g">🌱 +${P.lvl * 10}% crecimiento</span><span class="gp g">😮‍💨 +${P.lvl * 2} descanso</span>` : ''}<span class="gp ${dep ? 'g' : ''}">🏃 ${dep ? 'Dir. deportivo ' + chStarsStr(dep) : 'Sin director deportivo'}</span></div><div class="hint" style="margin:6px 0 0;">El ánimo sube con victorias, goles, minutos y primas, y baja si no juega. La forma sube si rinde. Ambos mueven un poco el tiro de cada chapa y lo que cuesta renovarla. El director deportivo ayuda a recuperarse.</div></div>`;
 }
 function chHomeBoost(ratio){ return 1.015 + 0.06 * ratio; }
 function chGestEst(car){
@@ -3458,6 +3463,7 @@ function chNewSeason(car, sum){
   const keep = []; car.squad.forEach(c => { if(c.age >= 12 && Math.random() < 0.3 * (c.age - 11) && car.squad.length - (car.squad.length - keep.length - 1) > 0){ car.hall = (car.hall || []).concat([{name: c.name, nota: chNota(c), age: c.age, min: Math.round(c.min), gl: c.gl}]); car.money += Math.round(chPrice(c) / 4); } else keep.push(c); });
   if(keep.length >= 3) car.squad = keep;
   chPideGen(car, 0.75);
+  car.squad.forEach(c => { c.mood = (c.mood || 0) * 0.5; c.fv = 0; });
   car.squad.forEach(c => { c.gl = 0; });
   chContractsSeason(car);
   chBuildSeason(car); chEuSetup(car); chNewMarket(car); chCanteraSeason(car); chNewCantera(car); car.lineup = null;
@@ -3557,8 +3563,20 @@ function chCopaHtml(){
   if(last.length) html += `<div class="card section"><div class="section-title">${CUP_ROUNDS[c.r - 1]}</div>${last.map(l => `<div style="font-size:13px; padding:1px 0; ${l.w === car.team ? 'font-weight:800;' : ''}">${esc(CH_TEAM[l.a].n)} ${l.ga}–${l.gb} ${esc(CH_TEAM[l.b].n)}${l.pen ? ' (pen.)' : ''}</div>`).join('')}</div>`;
   return html;
 }
+function chMoodTxt(c){ const m = c.mood || 0; return m > 0.3 ? {ic: '😄', t: 'Contenta', col: '#1e7a3c'} : m < -0.3 ? {ic: '😠', t: 'Descontenta', col: '#b42318'} : {ic: '😐', t: 'Normal', col: '#6b7a72'}; }
+function chFormTxt(c){ const f = c.fv || 0; return f > 0.25 ? {ic: '📈', t: 'Buena forma', col: '#1e7a3c'} : f < -0.25 ? {ic: '📉', t: 'Mala forma', col: '#b42318'} : {ic: '➖', t: 'Forma normal', col: '#6b7a72'}; }
+function chStaffStarsOf(car, role){ const st = car.gest && car.gest.staff && car.gest.staff[role]; return st ? chStaffStars(st) : 0; }
+function chMoodTick(car, played, gf, ga, stat){ // tras cada partido: ánimo y forma de cada chapa; el director deportivo ayuda
+  const res = gf > ga ? 1 : (gf < ga ? -1 : 0), fis = chStaffSk(car, 'dep', 'a'), stars = chStaffStarsOf(car, 'dep'), lvl = chPri(car).lvl;
+  car.squad.forEach(c => {
+    const pl = played.includes(c), st = (stat || []).find(x => x.cap === c), gl = st ? st.gl : 0;
+    let dm = (pl ? 0.05 + 0.1 * res + 0.08 * gl : -0.06) + 0.03 * lvl - (chCt(c) <= 1 && !c.cant ? 0.02 : 0), df = pl ? 0.14 * res + 0.2 * gl : -0.25 * (c.fv || 0);
+    dm *= dm >= 0 ? 1 + 0.1 * stars : 1 - 0.1 * stars; df *= df >= 0 ? 1 + 0.08 * fis : 1 - 0.1 * fis;
+    c.mood = Math.max(-1, Math.min(1, (c.mood || 0) * 0.92 + dm)); c.fv = Math.max(-1, Math.min(1, (c.fv || 0) * 0.78 + df));
+  });
+}
 function chCt(c){ return c.ct == null ? 2 : c.ct; }
-function chRenCost(c, y){ return Math.round(chPrice(c) * 0.3 * Math.pow(y, 0.9) * (c.age > 8 ? 0.7 : 1)); }
+function chRenCost(c, y){ return Math.round(chPrice(c) * 0.3 * Math.pow(y, 0.9) * (c.age > 8 ? 0.7 : 1) * (1 - 0.12 * (c.mood || 0))); }
 function chCtTxt(c){ if(c.cant) return {t: '🌿 Sin ficha (cantera)', col: '#3b82c4'}; const n = chCt(c); return n <= 1 ? {t: '📄 Último año de contrato', col: '#b42318'} : {t: '📄 Contrato: ' + n + ' temporadas', col: '#444'}; }
 let chRenId = null, chLendId = null, chLendOptsC = {};
 function chLendOpts(car, c){ // 3 clubes que ofrecen cesión; cuanto mejor el club, más minutos y más crece
@@ -3582,7 +3600,7 @@ function chCapCard(c, extra){
   const n = chNota(c), tr = chTrend(c);
   return `<div class="chcap${c.cant ? ' cant' : ''}"><div style="flex:none; text-align:center;"><div class="chn">${n}</div><div style="font-size:11px; font-weight:800; margin-top:2px; color:${tr.col};" title="${tr.txt}">${tr.ic}</div></div><div style="flex:1; min-width:0;"><div style="font-weight:800;">${esc(c.name)} <span class="hint" style="margin:0;">· ${chRole(c)} · ${c.age} ${c.age === 1 ? "año" : "años"}</span>${c.susp ? (c.inj ? ' ' + CH_INJ[c.injK || 0].ic : ' 🟥') : ''}${c.venta ? ' 🏷' : ''}</div>
     <div class="chat"><span>Pot</span>${chBar(c.pot)}<span>${c.pot}</span><span>Peso</span>${chBar(c.peso, 'w')}<span>${c.peso}</span><span>Tam</span>${chBar(c.tam, 't')}<span>${c.tam}</span></div>
-    <div class="hint" style="margin:2px 0 0;">⚡ ${Math.round(c.en)}% · ⏱ ${Math.round(c.min)}′ · ⚽ ${c.gl} ${c.cant ? '' : ' · techo ' + c.tech}<br><b style="color:${tr.col};">${tr.ic} ${tr.txt}</b>${c.susp && c.inj ? '<br><b style="color:' + CH_INJ[c.injK || 0].col + ';">' + CH_INJ[c.injK || 0].ic + ' ' + esc(c.injName || 'Lesionada') + ' · ' + c.susp + (c.susp === 1 ? ' jornada' : ' jornadas') + ' de baja</b>' : ''}${c.prem && c.prem.length ? ' · 🏅' + c.prem.length : ''}${c.cant ? `<br>🌿 <b>Cantera</b> · temporada ${Math.min(c.cy || 1, 3)}/3 · llegará a <b>${c.tech}</b> como máximo` : ''}<br>🌱 ${c.org && CH_TEAM[c.org] ? 'Origen: ' + esc(CH_TEAM[c.org].n) : 'Origen desconocido'}<br>🔐 Cláusula ${chClause(c)}${chCar && (chCar.squad.includes(c) || (chCar.cant || []).includes(c)) ? `<br><b style="color:${chCtTxt(c).col};">${chCtTxt(c).t}</b>` : ''}</div>${extra || ''}</div></div>`;
+    <div class="hint" style="margin:2px 0 0;">⚡ ${Math.round(c.en)}% · ⏱ ${Math.round(c.min)}′ · ⚽ ${c.gl} ${c.cant ? '' : ' · techo ' + c.tech}<br><b style="color:${tr.col};">${tr.ic} ${tr.txt}</b>${chCar && chCar.squad.includes(c) ? '<br><span style="font-weight:700; color:' + chMoodTxt(c).col + ';">' + chMoodTxt(c).ic + ' ' + chMoodTxt(c).t + '</span> · <span style="font-weight:700; color:' + chFormTxt(c).col + ';">' + chFormTxt(c).ic + ' ' + chFormTxt(c).t + '</span>' : ''}${c.susp && c.inj ? '<br><b style="color:' + CH_INJ[c.injK || 0].col + ';">' + CH_INJ[c.injK || 0].ic + ' ' + esc(c.injName || 'Lesionada') + ' · ' + c.susp + (c.susp === 1 ? ' jornada' : ' jornadas') + ' de baja</b>' : ''}${c.prem && c.prem.length ? ' · 🏅' + c.prem.length : ''}${c.cant ? `<br>🌿 <b>Cantera</b> · temporada ${Math.min(c.cy || 1, 3)}/3 · llegará a <b>${c.tech}</b> como máximo` : ''}<br>🌱 ${c.org && CH_TEAM[c.org] ? 'Origen: ' + esc(CH_TEAM[c.org].n) : 'Origen desconocido'}<br>🔐 Cláusula ${chClause(c)}${chCar && (chCar.squad.includes(c) || (chCar.cant || []).includes(c)) ? `<br><b style="color:${chCtTxt(c).col};">${chCtTxt(c).t}</b>` : ''}</div>${extra || ''}</div></div>`;
 }
 function chPlantillaHtml(){
   const car = chCar, cap = CH_CAPATTR[car.div[car.team]];
@@ -3734,7 +3752,7 @@ async function chAction(a, el){
     case 'ch-penend': chPenEnd(); return;
     case 'ch-penstop': chPenShot(); return;
     case 'ch-pyes': { const c = car.squad.find(x => x.id === el.dataset.id); if(c && c.pide && car.money >= c.pide.cost && chProject(car, {cost: c.pide.cost}).end >= 0){ car.money -= c.pide.cost; chLed(car, 'gas', 'renovaciones', c.pide.cost); c.ct = Math.min(5, chCt(c) + 2); delete c.pide; chSave(); } break; }
-    case 'ch-pno': { const c = car.squad.find(x => x.id === el.dataset.id); if(c && c.pide){ c.pide.no = true; chSave(); } break; }
+    case 'ch-pno': { const c = car.squad.find(x => x.id === el.dataset.id); if(c && c.pide){ c.pide.no = true; c.mood = Math.max(-1, (c.mood || 0) - 0.3); chSave(); } break; }
     case 'ch-pri': { const P = chPri(car), l = Number(el.dataset.l); if(car.jor <= 2 && l >= 0 && l <= 3){ P.lvl = l; chSave(); } break; }
     case 'ch-pr': { const l = Number(el.dataset.l); if(l >= 1 && l <= 5){ chGest(car).pr = l; chSave(); } break; }
     case 'ch-abo': { const g = chGest(car), j = Number(el.dataset.j); if(car.jor <= 2 && j >= 1 && j <= 3 && !(g.abo && g.abo.season === car.season)){ const cap = CH_STAD[g.stad - 1], pm = CH_PRICE[(g.pr || 3) - 1].m, df = CH_ABO[j].df, I = chInterest(car, 'liga'), frac = Math.min(0.6, I * 0.65 * Math.pow(pm * df / 0.8, -0.9)), n = Math.round(cap * frac), pr = Math.round(chTicket(car.div[car.team]) * pm * 5 * df * 100) / 100, tot = Math.round(n * pr); car.money += tot; chLed(car, 'ing', 'abonos', tot); g.abo = {season: car.season, j, n, pr, tot}; chSave(); } break; }
@@ -4025,6 +4043,7 @@ function chApplyMatch(gf, ga, played, opts){
   car.money += money; chLed(car, 'ing', 'premios', money);
   if(cupInfo && userHome && !fx.neutral){ const at = chAtt(car, cupInfo.eu ? 'eu' : 'copa'); car.money += at.gate; chLed(car, 'ing', 'taquilla', at.gate); lines.push('🎟 ' + at.att + ' espectadores · taquilla +' + at.gate); }
   if(chKind === 'liga'){ const gl = chGest(car).last; if(gl && gl.home && gl.att) lines.push('🎟 ' + gl.att + ' espectadores en el estadio'); if(gl) lines.push('💼 Gestión: +' + gl.ti + ' (taquilla, tienda, publicidad) · −' + gl.tg + ' (sueldos y estadio)'); }
+  chMoodTick(car, played, gf, ga, opts.stat);
   car.squad.forEach(c => { const pl = played.includes(c); c.en = Math.min(100, (c.en == null ? 100 : c.en) + (pl ? 25 : 55) + 4 * chStaffSk(car, 'dep', 'a') + 3 * chStaffSk(car, 'med', 'b') + 2 * chPri(car).lvl); });
   let yel = 0, red = 0;
   (opts.stat || []).forEach(s => {
