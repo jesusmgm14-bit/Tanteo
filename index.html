@@ -402,7 +402,24 @@ body.bplay .topbar, body.bplay .storage-banner{display:none !important;}
 .chmsg.bot{background:#e6eefb;border-color:#a9c0ea;}.chmsg.bad{background:#fbe0dc;border-color:#e5a69d;}
 .chwrap{position:relative;display:flex;justify-content:center;}.chwrap canvas{border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.25);touch-action:none;}
 @keyframes chpop{0%{transform:scale(.4);opacity:0}40%{transform:scale(1.25);opacity:1}100%{transform:scale(1);opacity:1}}
-.chgoal{position:absolute;left:0;right:0;top:38%;text-align:center;font-size:40px;font-weight:900;color:#fff;text-shadow:0 3px 10px rgba(0,0,0,.6);pointer-events:none;animation:chpop .5s ease-out;}.chgoal[hidden],.chsub[hidden],#chSetup[hidden]{display:none;}
+.chgoal{position:absolute;left:0;right:0;top:38%;text-align:center;font-size:40px;font-weight:900;color:#fff;text-shadow:0 3px 10px rgba(0,0,0,.6);pointer-events:none;animation:chpop .5s ease-out;}.chgoal[hidden],.chsub[hidden],#chSetup[hidden],.chban[hidden]{display:none;}
+.chban{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;pointer-events:none;font-family:'Courier New',Courier,monospace;text-align:center;padding:0 10px;background:repeating-linear-gradient(0deg,rgba(0,0,0,.55) 0 3px,rgba(0,0,0,.35) 3px 6px);animation:chflick .12s steps(2) 3;}
+.chban::before{content:'';position:absolute;inset:8px;border:4px solid #fff;box-shadow:inset 0 0 0 4px #000,0 0 0 4px #000;pointer-events:none;}
+.chban .bt{font-size:27px;max-width:92%;font-weight:900;color:#ffe14a;letter-spacing:.06em;line-height:1.1;text-transform:uppercase;text-shadow:3px 3px 0 #d62828,6px 6px 0 #000;animation:chslam .5s steps(5) both;}
+.chban .bs{font-size:15px;font-weight:900;color:#fff;letter-spacing:.08em;text-transform:uppercase;text-shadow:2px 2px 0 #000;animation:chblink .7s steps(1) infinite;}
+.chban .bi{font-size:46px;filter:contrast(1.4) saturate(1.5);animation:chbob .5s steps(2) infinite;image-rendering:pixelated;}
+.chban .cards{display:flex;gap:14px;}
+.chban .cd{width:46px;height:64px;border:4px solid #000;box-shadow:4px 4px 0 #000,inset 3px 3px 0 rgba(255,255,255,.55),inset -3px -3px 0 rgba(0,0,0,.25);animation:chcard .6s .15s steps(6) both;}
+.chban .cd.y{background:#ffd800;}.chban .cd.r{background:#e8262b;animation-delay:.4s;}
+.chban .ln{height:6px;background:repeating-linear-gradient(90deg,#ffe14a 0 8px,#d62828 8px 16px);box-shadow:0 0 0 3px #000;animation:chline .7s .1s steps(10) both;}
+.chban.foul .bt{color:#ff9f1c;}.chban.half .bt{color:#4fd8ff;text-shadow:3px 3px 0 #1d4fae,6px 6px 0 #000;}.chban.h2 .bt{color:#7dff5a;text-shadow:3px 3px 0 #1b7a1b,6px 6px 0 #000;}
+@keyframes chslam{from{transform:translateY(-120px) scale(1.5);opacity:0}to{transform:translateY(0) scale(1);opacity:1}}
+@keyframes chcard{from{transform:translateY(-150px) rotate(-30deg);opacity:0}to{transform:translateY(0) rotate(-6deg);opacity:1}}
+@keyframes chfade{from{opacity:0}to{opacity:1}}
+@keyframes chflick{0%{opacity:0}50%{opacity:1}100%{opacity:.6}}
+@keyframes chblink{0%,60%{opacity:1}61%,100%{opacity:.25}}
+@keyframes chbob{from{transform:translateY(0)}to{transform:translateY(-6px)}}
+@keyframes chline{from{width:0}to{width:70%}}
 .chinfo{display:flex;gap:6px;margin-top:8px;}.chic{flex:1;min-width:0;background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:6px 7px;font-size:11px;}.chic.sel{border-color:var(--accent);}.chic.off{opacity:.45;}.chic b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px;}
 .chnum{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;font-size:10px;margin-right:4px;vertical-align:1px;}
 .chbar{height:5px;border-radius:3px;background:#e7e3d8;overflow:hidden;}.chbar i{display:block;height:100%;background:#2f7d5b;}.chbar.w i{background:#8a6d3b;}.chbar.t i{background:#6a5acd;}
@@ -3852,7 +3869,7 @@ async function chAction(a, el){
 }
 
 /* ---------- Chapas: el partido ---------- */
-window.__chM = () => chM; window.__chTurn = () => chStartTurn();
+window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a);
 const CHP_PRESETS = [{n: '2 arriba · 1 atrás', p: [[0.27, 0.64], [0.73, 0.64], [0.5, 0.82]]}, {n: '1 arriba · 2 atrás', p: [[0.5, 0.62], [0.25, 0.80], [0.75, 0.80]]}, {n: 'Línea de 3', p: [[0.2, 0.68], [0.5, 0.68], [0.8, 0.68]]}, {n: 'Muro', p: [[0.24, 0.85], [0.5, 0.85], [0.76, 0.85]]}];
 const chSleep = ms => new Promise(r => setTimeout(r, window.__CH_FAST ? 2 : ms));
 function chStartMatch(){
@@ -3882,7 +3899,7 @@ function chRefresh(){
   const s0 = document.getElementById('chS0'), s1 = document.getElementById('chS1'); if(s0){ s0.textContent = m.score[0]; s1.textContent = m.score[1]; }
   const inf = document.getElementById('chInfo');
   if(inf) inf.innerHTML = m.lineup.map((c, i) => { const o = m.world.b[i]; return `<div class="chic ${m.sel === i ? 'sel' : ''} ${o.alive ? '' : 'off'}"><b><span class="chnum" style="background:${m.cols[0][0]};color:${m.cols[0][1]}">${i + 1}</span>${esc(c.name)} ${c.cant ? '🌿' : ''}${o.red ? '🟥' : (o.yel ? '🟨' : '')}</b><span>Nota ${chNota(c)}</span>${chBar(c.en)}</div>`; }).join('');
-  const t = document.getElementById('chTurns'); if(t) t.innerHTML = `<b>${esc(CH_TEAM[chCar.team].n)}</b> ${m.shots[0]} tiros · ${esc(m.T.n)} ${m.shots[1]} · ${CHE.REFS[m.refLevel].n} ${m.att ? '<br>👥 ' + m.att.att + ' espectadores (' + Math.round(m.att.ratio * 100) + '%)' + (m.att.abo ? ' · ' + m.att.abo + ' socios' : '') + ' ' : ''}· 🏟 ${m.neutral ? 'campo neutral' : (m.hbMine ? 'tu casa' : 'su casa') + ' +' + Math.round((m.hb - 1) * 100) + '%'}${m.bonus[0] ? ' · 🎯 extra' : ''}`;
+  const t = document.getElementById('chTurns'); if(t) t.innerHTML = `<b>${m.half2 ? '2ª' : '1ª'} parte</b> · <b>${esc(CH_TEAM[chCar.team].n)}</b> ${m.shots[0]} tiros · ${esc(m.T.n)} ${m.shots[1]} · ${CHE.REFS[m.refLevel].n} ${m.att ? '<br>👥 ' + m.att.att + ' espectadores (' + Math.round(m.att.ratio * 100) + '%)' + (m.att.abo ? ' · ' + m.att.abo + ' socios' : '') + ' ' : ''}· 🏟 ${m.neutral ? 'campo neutral' : (m.hbMine ? 'tu casa' : 'su casa') + ' +' + Math.round((m.hb - 1) * 100) + '%'}${m.bonus[0] ? ' · 🎯 extra' : ''}`;
   const sb = document.getElementById('chSubBtn'); if(sb){ sb.textContent = '🔄 Cambios (' + m.subs + ')'; sb.disabled = !(m.state === 'aim') || !m.bench.length || (m.subs <= 0 && !m.world.b.slice(0, 3).some(o => !o.alive)); }
   const a = document.getElementById('chTop'); if(a){ a.children[0].classList.toggle('act', m.state === 'aim' || (m.state === 'moving' && m.turn === 0)); a.children[2].classList.toggle('act', m.state === 'bot' || (m.state === 'moving' && m.turn === 1)); }
 }
@@ -3890,7 +3907,7 @@ function renderChPlay(){
   const m = chM; if(!m){ chScreen = 'hub'; return renderChHub(); }
   const T = m.T;
   viewEl.innerHTML = `<div class="chp"><div class="chscore" id="chTop"><div class="chtm">${chSvg(m.cols[0], 22)}<b>${esc(CH_TEAM[chCar.team].n)}</b></div><div class="chsc"><span id="chS0">0</span><i>:</i><span id="chS1">0</span></div><div class="chtm" style="justify-content:flex-end;"><b>${esc(T.n)}</b>${chSvg(m.cols[1], 22)}</div></div>
-  <div class="chmsg" id="chMsg"></div><div class="chwrap" id="chWrap"><canvas id="chCv"></canvas><div class="chgoal" id="chGoal" hidden></div></div>
+  <div class="chmsg" id="chMsg"></div><div class="chwrap" id="chWrap"><canvas id="chCv"></canvas><div class="chgoal" id="chGoal" hidden></div><div class="chban" id="chBan" hidden></div></div>
   <div id="chSetup" ${m.state === 'setup' ? '' : 'hidden'}><div class="seg chpre" id="chPre">${CHP_PRESETS.map((q, k) => `<button data-k="${k}">${q.n}</button>`).join('')}</div><button class="btn primary block" id="chKick">⚽ ¡Sacar!</button></div>
   <div class="chinfo" id="chInfo"></div><div class="chrow"><span id="chTurns"></span></div>
   <div style="display:flex; gap:8px; margin-top:6px;"><button class="btn small" id="chSubBtn" style="flex:1;">🔄 Cambios</button><button class="btn small danger" id="chQuit" style="flex:1;">⏸ Abandonar</button></div>
@@ -3930,9 +3947,18 @@ function chInitCanvas(){
 }
 function chLayoutBound(){ if(chM && chScreen === 'play') chLayout(); }
 function chAlive(t){ return chM.world.b.slice(t * 3, t * 3 + 3).filter(o => o.alive); }
+function chBanner(cls, icon, title, sub, cards, ms){ // anuncio animado sobre el campo
+  const b = document.getElementById('chBan'); if(!b) return; clearTimeout(chM && chM._banT);
+  b.className = 'chban ' + cls; b.innerHTML = (icon ? `<div class="bi">${icon}</div>` : '') + `<div class="bt">${title}</div>` + (cards ? `<div class="cards">${cards.map(c => `<div class="cd ${c}"></div>`).join('')}</div>` : '<div class="ln"></div>') + (sub ? `<div class="bs">${sub}</div>` : ''); b.hidden = false;
+  if(chM) chM._banT = setTimeout(() => { b.hidden = true; }, ms);
+}
 function chStartTurn(){
   const m = chM; if(!m || !m.live) return;
   if(m.shots[0] <= 0 && m.shots[1] <= 0 && m.bonus[0] <= 0 && m.bonus[1] <= 0) return chEnd(false);
+  if(!m.half2 && m.shots[0] + m.shots[1] <= 10){ // descanso: fin de la primera parte y arranque de la segunda
+    m.half2 = true; if(!window.__CH_FAST){ m.state = 'half'; chRefresh(); chBanner('half', '⏸️', 'FIN DE LA<br>1ª PARTE', m.score[0] + ' – ' + m.score[1] + ' · ' + esc(CH_TEAM[chCar.team].n) + ' vs ' + esc(m.T.n), null, 1900);
+      setTimeout(() => { if(!m.live) return; chBanner('h2', '🔔', '¡EMPIEZA LA<br>2ª PARTE!', '¡A jugar!', null, 1500); setTimeout(() => { if(m.live) chStartTurn(); }, 1500); }, 2000); return; }
+  }
   if(m.bonus[m.turn] <= 0 && m.shots[m.turn] <= 0) m.turn = 1 - m.turn;
   if(!chAlive(m.turn).length) m.turn = 1 - m.turn;
   const free = m.bonus[m.turn] > 0;
@@ -3965,7 +3991,10 @@ function chAfterShot(){
     if(foul.v >= CHE.redV()){ by.red = true; by.alive = false; txt = '🟥 ¡Falta violenta de ' + by.name + '! Roja directa. Tiro extra para el rival'; if(mine) m.red[m.lineup[ci].id] = 1; }
     else { by.yel++; if(by.yel >= 2){ by.red = true; by.alive = false; txt = '🟨🟥 Segunda amarilla: ' + by.name + ' expulsado. Tiro extra para el rival'; if(mine) m.red[m.lineup[ci].id] = 1; } else { txt = '🟨 Falta de ' + by.name + ' (amarilla). Tiro extra para el rival'; } if(mine) m.yel[m.lineup[ci].id]++; }
     { const vic = w.b[foul.on]; if(vic && vic.team === 0 && m.lineup[vic.id] && !vic.red && Math.random() < 0.28){ const cp = m.lineup[vic.id], ij = chInjRoll(foul.v, foul.v >= CHE.redV()); m.inj = m.inj || {}; if(!m.inj[cp.id] || m.inj[cp.id].k < ij.k) m.inj[cp.id] = ij; txt += ' · ' + CH_INJ[ij.k].ic + ' ' + cp.name + ': ' + ij.name.toLowerCase() + (ij.k >= 2 ? ' (¡' + ij.sev + '!)' : ''); } }
-    chMsg(txt, mine ? 'bad' : ''); m.bonus[other]++; m.turn = other; chRefresh(); setTimeout(chStartTurn, window.__CH_FAST ? 10 : 1100); return;
+    chMsg(txt, mine ? 'bad' : ''); m.bonus[other]++; m.turn = other; chRefresh();
+    { const rojaDirecta = foul.v >= CHE.redV(), dobleAm = !rojaDirecta && by.red, who = esc(by.name) + (mine ? ' (tuya)' : ' · ' + esc(m.T.n));
+      chBanner('foul', '🧑‍⚖️', rojaDirecta ? '¡ROJA DIRECTA!' : (dobleAm ? '¡DOBLE AMARILLA!' : '¡FALTA!'), who + '<br>▶ TIRO EXTRA PARA ' + (mine ? esc(m.T.n) : 'TI'), rojaDirecta ? ['r'] : (dobleAm ? ['y', 'r'] : ['y']), 2200); }
+    setTimeout(chStartTurn, window.__CH_FAST ? 10 : 2300); return;
   }
   m.turn = m.wasFree ? sh.team : 1 - sh.team; chStartTurn();
 }
