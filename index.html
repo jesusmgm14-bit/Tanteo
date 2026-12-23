@@ -432,6 +432,38 @@ body.bplay .topbar, body.bplay .storage-banner{display:none !important;}
 .chcap{display:flex;gap:10px;background:var(--surface);border:1.5px solid var(--border);border-radius:14px;padding:10px;margin-bottom:8px;}.chcap.cant{border-color:#3b82c4;background:#eef5fc;}.chcap.cant .chn{background:#3b82c4;}.chn{flex:none;width:42px;height:42px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;}
 .chat{display:grid;grid-template-columns:32px 1fr 24px;gap:2px 6px;align-items:center;font-size:11px;color:var(--text-muted);margin-top:4px;}
 .chlu{display:flex;align-items:center;gap:10px;width:100%;background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:8px;margin-bottom:6px;font:inherit;cursor:pointer;color:var(--text);}.chlu.sel{border-color:var(--accent);background:var(--accent-soft);}.chlu.off{opacity:.45;}.chlu .chn{width:36px;height:36px;font-size:15px;}
+
+/* ===== Chapas · estilo vintage (cromos y prensa deportiva) ===== */
+body.chvin{--bg:#e9e0c8;--surface:#fbf4de;--surface-2:#f1e6c6;--border:#1c1a17;--text:#1c1a17;--text-muted:#5c5546;--accent:#1d4fae;--accent-strong:#1d4fae;--accent-soft:#f6dc8a;--gold:#b97f12;--gold-soft:#f6dc8a;--danger:#c8312b;--danger-soft:#fbe0dc;--radius:0;--shadow:3px 3px 0 #1c1a17;--font-display:Georgia,'Times New Roman',serif;--font-body:'Courier New',Courier,monospace;background:#e9e0c8 radial-gradient(rgba(120,80,40,.13) 1px,transparent 1.6px) 0 0/6px 6px;font-family:var(--font-body)}
+body.chvin *{font-style:normal !important}
+body.chvin .card{border:2px solid #1c1a17;border-radius:0;box-shadow:3px 3px 0 #1c1a17;background:#fbf4de;min-width:0}
+body.chvin .section-title{font-family:Georgia,serif;font-weight:900;font-size:13px;letter-spacing:.04em;color:#1c1a17;border-bottom:2px solid #1c1a17;padding-bottom:5px;margin-bottom:10px}
+body.chvin .hint{color:#5c5546;font-size:12px}
+body.chvin .btn{border:2px solid #1c1a17;border-radius:0;box-shadow:3px 3px 0 #1c1a17;background:#fff;color:#1c1a17;font-family:Georgia,serif;font-weight:900;text-transform:uppercase;letter-spacing:.04em;font-size:13px;white-space:normal;line-height:1.2;min-width:0}
+body.chvin .btn.primary{background:#1d4fae;color:#fbf4de;border-color:#1c1a17}
+body.chvin .btn.gold{background:#e8a72a;color:#1c1a17;border-color:#1c1a17}
+body.chvin .btn.danger{background:#fbe0dc;color:#c8312b;border-color:#c8312b;box-shadow:3px 3px 0 #c8312b}
+body.chvin .btn.ghost{box-shadow:none;border-color:transparent;background:transparent}
+body.chvin .btn:disabled{box-shadow:none}
+body.chvin .seg{gap:4px}
+body.chvin .seg button{border:2px solid #1c1a17;border-radius:0;background:#fff;color:#1c1a17;font-family:"Courier New",monospace;font-weight:700;font-size:11px;padding:8px 0;white-space:nowrap;letter-spacing:-.02em}
+body.chvin .seg button.active{background:#1c1a17;color:#fbf4de}
+body.chvin .chip{border:2px solid #1c1a17;border-radius:0;background:#fff;color:#1c1a17;font-weight:700;white-space:normal}
+body.chvin .chip.selected{background:#e8a72a;color:#1c1a17;border-color:#1c1a17}
+body.chvin .chcap,body.chvin .chlu,body.chvin .chic,body.chvin .chteam,body.chvin .chsubin{border:2px solid #1c1a17;border-radius:0;background:#fffaf0;box-shadow:2px 2px 0 #1c1a17}
+body.chvin .chcap.cant{background:#eaf0fb;border-color:#1d4fae}
+body.chvin .chteam.sel,body.chvin .chlu.sel,body.chvin .chic.sel{background:#f6dc8a}
+body.chvin .chbar{border-radius:0;border:1.5px solid #1c1a17;background:#e6dcc0;height:7px}
+body.chvin .chbar i{background:#c8312b}body.chvin .chbar.w i{background:#1d4fae}body.chvin .chbar.t i{background:#e8a72a}
+body.chvin .cht th{color:#1c1a17;font-family:Georgia,serif;font-weight:900;text-transform:uppercase;border-bottom:2px solid #1c1a17}
+body.chvin .cht td{border-top:1px dashed #9a8a66}
+body.chvin .cht tr.me td{background:#f6dc8a;font-weight:700}
+body.chvin .chhd{background:#b83b31;color:#fbf4de;border-color:#1c1a17}
+body.chvin .chhd .hint,body.chvin .chhd div{color:#fbf4de !important}
+body.chvin .chhd div:first-child+div div:first-child{font-family:Georgia,serif;text-transform:uppercase;font-size:18px !important;letter-spacing:.03em}
+body.chvin .chmsg{border-radius:0;border:2px solid #1c1a17;background:#fbf4de;box-shadow:2px 2px 0 #1c1a17}
+body.chvin .tabs,body.chvin .tabbar{font-family:Georgia,serif}
+body.chvin .nbadge{border-radius:0}
 </style>
 </head>
 <body>
@@ -3558,6 +3590,8 @@ function chBar(v, cls){ return `<div class="chbar ${cls || ''}"><i style="width:
 function chAvail(car){ return car.squad.filter(c => !c.susp); }
 function chAutoLineup(car){ return chAvail(car).sort((a, b) => chNota(b) * (0.75 + 0.25 * b.en / 100) - chNota(a) * (0.75 + 0.25 * a.en / 100)).slice(0, 3).map(c => c.id); }
 
+let chStyle = (function(){ try{ return localStorage.getItem('tanteo_chstyle') === 'cla' ? 'cla' : 'vin'; }catch(e){ return 'vin'; } })();
+function chStyleHtml(){ return `<div class="card section"><div class="section-title">Estilo visual</div><div class="seg" style="margin:0;"><button class="${chStyle === 'vin' ? 'active' : ''}" data-action="ch-style" data-v="vin">Vintage</button><button class="${chStyle === 'cla' ? 'active' : ''}" data-action="ch-style" data-v="cla">Clásico</button></div></div>`; }
 function renderChapas(){
   if(!chCar) return renderChPick();
   if(chScreen === 'pre') return renderChPre();
@@ -3569,7 +3603,7 @@ function renderChapas(){
   return renderChHub();
 }
 function renderChPick(){
-  let html = `<h2 style="margin:0 0 4px; font-family:var(--font-display);">⚽ Liga de chapas</h2><div class="hint" style="margin:0 0 10px;">Elige tu equipo. Empiezas en su división y puedes subir hasta lo más alto.</div>`;
+  let html = `<h2 style="margin:0 0 4px; font-family:var(--font-display);">⚽ Liga de chapas</h2><div class="hint" style="margin:0 0 10px;">Elige tu equipo. Empiezas en su división y puedes subir hasta lo más alto.</div>` + chStyleHtml();
   if(chSel){
     const T = CH_TEAM[chSel], cols = chPickCols || T.c;
     html += `<div class="card section"><div style="display:flex; gap:12px; align-items:center;">${chSvg(cols, 64, '1')}<div><div style="font-weight:800; font-size:18px;">${esc(T.n)}</div><div class="hint" style="margin:0;">${chFmtDiv(T.d)} · ${esc(CH_TRAIT[T.tr])}</div></div></div>
@@ -3587,7 +3621,7 @@ function renderChPick(){
 }
 function chHeader(){
   const T = CH_TEAM[chCar.team], d = chCar.div[chCar.team];
-  return `<div class="card section" style="display:flex; gap:12px; align-items:center;">${chSvg(chCols(chCar.team), 46, '')}<div style="flex:1; min-width:0;"><div style="font-weight:800; font-size:17px;">${esc(T.n)}</div><div class="hint" style="margin:0;">${chFmtDiv(d)} · Temporada ${chCar.season} · Jornada ${Math.min(chCar.jor + 1, CH_JORS)}/${CH_JORS}${chCar.contract ? ' · contrato: ' + chCar.contract.years + (chCar.contract.years === 1 ? ' año' : ' años') : ''}</div></div><div style="text-align:right;"><div style="font-weight:800; color:var(--gold);">💰 ${chCar.money}</div></div></div>`;
+  return `<div class="card section chhd" style="display:flex; gap:12px; align-items:center;">${chSvg(chCols(chCar.team), 46, '')}<div style="flex:1; min-width:0;"><div style="font-weight:800; font-size:17px;">${esc(T.n)}</div><div class="hint" style="margin:0;">${chFmtDiv(d)} · Temporada ${chCar.season} · Jornada ${Math.min(chCar.jor + 1, CH_JORS)}/${CH_JORS}${chCar.contract ? ' · contrato: ' + chCar.contract.years + (chCar.contract.years === 1 ? ' año' : ' años') : ''}</div></div><div style="text-align:right;"><div style="font-weight:800; color:var(--gold);">💰 ${chCar.money}</div></div></div>`;
 }
 function chArrivalHtml(){ const a = chCar.arrival; if(!a || a.club !== chCar.team) return ''; return `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);"><div style="font-size:14px;">👋 Vuelves a <b>${esc(CH_TEAM[a.club].n)}</b> tras ${a.away} ${a.away === 1 ? 'temporada' : 'temporadas'}. ${a.changed > 0 ? 'La plantilla ha cambiado: ' + a.changed + ' chapas se han ido y han llegado otras.' : 'Los jugadores han envejecido o mejorado.'}<br><button class="btn small ghost" data-action="ch-dismiss">Entendido</button></div></div>`; }
 function renderChHub(){
@@ -3741,7 +3775,7 @@ function chProfileHtml(){
 }
 function chClubHtml(){
   const car = chCar, cols = chCols(car.team);
-  let html = `<div class="card section"><div class="section-title">Colores del equipo</div><div style="display:flex; gap:14px; align-items:center;">${chSvg(cols, 44, '1')}<label class="hint" style="margin:0;">Chapa <input type="color" id="chCa" value="${cols[0]}" style="vertical-align:middle;"></label><label class="hint" style="margin:0;">Borde <input type="color" id="chCb" value="${cols[1]}" style="vertical-align:middle;"></label></div></div>`;
+  let html = chStyleHtml() + `<div class="card section"><div class="section-title">Colores del equipo</div><div style="display:flex; gap:14px; align-items:center;">${chSvg(cols, 44, '1')}<label class="hint" style="margin:0;">Chapa <input type="color" id="chCa" value="${cols[0]}" style="vertical-align:middle;"></label><label class="hint" style="margin:0;">Borde <input type="color" id="chCb" value="${cols[1]}" style="vertical-align:middle;"></label></div></div>`;
   html += chProfileHtml();
   html += `<div class="card section"><div class="section-title">Historial</div>${car.hist.length ? car.hist.slice().reverse().map(h => `<div style="padding:3px 0; font-size:14px;">Temporada ${h.season}${h.team ? ' · ' + esc(CH_TEAM[h.team].n) : ''}: ${chOrd(h.pos)} en ${chFmtDiv(h.div)}${h.champ ? ' 🏆' : ''}${h.cup ? '<br><span class="hint" style="margin:0;">Copa: ' + esc(h.cup) + '</span>' : ''}${h.nd < h.div ? ' · ⬆️ asciende' : (h.nd > h.div ? ' · ⬇️ desciende' : '')}${h.best ? `<br><span class="hint" style="margin:0;">Mejor chapa: ${esc(h.best.name)} (${h.best.gl} goles)</span>` : ''}</div>`).join('') : '<div class="hint">Aún no has terminado ninguna temporada.</div>'}</div>`;
   if(car.hall && car.hall.length) html += `<div class="card section"><div class="section-title">Salón de la fama</div>${car.hall.map(h => `<div style="font-size:14px; padding:2px 0;">${esc(h.name)} · nota ${h.nota} · ${h.min}′ · ${h.gl} goles</div>`).join('')}</div>`;
@@ -3815,6 +3849,7 @@ async function chAction(a, el){
     case 'ch-colreset': chPickCols = null; renderChPick(); return;
     case 'ch-start': chCar = chNewCareer(chSel, chPickCols); chScreen = 'hub'; chTab = 'liga'; chSave(); break;
     case 'ch-tab': chTab = el.dataset.v; break;
+    case 'ch-style': chStyle = el.dataset.v === 'cla' ? 'cla' : 'vin'; try{ localStorage.setItem('tanteo_chstyle', chStyle); }catch(e){} break;
     case 'ch-divview': chDivView = Number(el.dataset.v); break;
     case 'ch-back': chScreen = 'hub'; break;
     case 'ch-pre': chKind = el.dataset.kind || 'liga'; chScreen = 'pre'; car.lineup = chAutoLineup(car); break;
@@ -4231,6 +4266,7 @@ function render(){
   // Mientras se puntúa una partida la barra inferior se oculta: más sitio y sin toques accidentales (se sale con ⏸ Pausa).
   const scoring = (currentView === 'partida' && !!liveMatch && !resultScreenMatchId) || (currentView === 'bot' && botScreen === 'play') || (currentView === 'chapas' && chScreen === 'play' && !!chM);
   tabsEl.hidden = scoring;
+  document.body.classList.toggle('chvin', currentView === 'chapas' && chStyle === 'vin');
   document.body.classList.toggle('bplay', (currentView === 'bot' && botScreen === 'play' && !!botLive) || (currentView === 'chapas' && chScreen === 'play' && !!chM));
   document.querySelector('.app').style.paddingBottom = scoring ? '' : 'calc(84px + env(safe-area-inset-bottom))';
   Array.from(tabsEl.children).forEach(btn => btn.classList.toggle('active', btn.dataset.view === currentView));
