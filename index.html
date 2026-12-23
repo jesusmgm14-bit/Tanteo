@@ -3149,6 +3149,16 @@ function chEntradasHtml(car){
   else h += `<div class="hint" style="margin:8px 0 0;">Los abonos se venden en las 3 primeras jornadas.</div>`;
   return h + `<div class="hint" style="margin:8px 0 0;">Más caro = menos gente. En Copa y Europa va más público y la entrada sube. Más público = más ventaja en casa.</div></div>`;
 }
+function chMotivHtml(car){ // resumen de lo que mueve a la plantilla: primas, afición y racha
+  const g = chGest(car), P = chPri(car), at = chAtt(car, 'liga'), res = (car.res || []).slice(-3);
+  let f = 0; res.forEach(r => { const dif = r.a === car.team ? r.ga - r.gb : r.gb - r.ga; f += dif > 0 ? 1 : (dif < 0 ? -1 : 0); });
+  const rach = res.length ? (f + res.length) / (2 * res.length) : 0.5, pP = P.lvl / 3, pA = Math.min(1, at.ratio), score = Math.round(100 * (0.4 * pP + 0.4 * pA + 0.2 * rach)), lbl = score >= 75 ? 'Eufórica 🔥' : score >= 55 ? 'Alta' : score >= 35 ? 'Normal' : 'Baja';
+  const col = score >= 75 ? '#1e7a3c' : score >= 55 ? '#4caf6a' : score >= 35 ? '#d99a00' : '#b42318', soc = g.abo && g.abo.season === car.season ? g.abo.n : 0;
+  const row = (ic, t, v, w) => `<div style="display:flex; align-items:center; gap:8px; padding:3px 0; font-size:13px;"><span style="width:20px; text-align:center;">${ic}</span><span style="flex:1;">${t}</span><div style="width:60px; height:7px; background:var(--border); border-radius:4px; overflow:hidden;"><div style="width:${Math.round(w * 100)}%; height:100%; background:${col};"></div></div><b style="width:62px; text-align:right;">${v}</b></div>`;
+  return `<div class="card section"><div style="display:flex; justify-content:space-between; align-items:baseline;"><div class="section-title" style="margin:0;">🔥 Motivación</div><b style="color:${col};">${lbl} · ${score}</b></div><div style="height:10px; background:var(--border); border-radius:5px; overflow:hidden; margin:8px 0;"><div style="width:${score}%; height:100%; background:${col};"></div></div>`
+    + row('🎯', 'Primas (' + CH_PRIL[P.lvl].toLowerCase() + ')', P.lvl ? '+' + P.lvl * 10 + '%' : '—', pP) + row('👥', 'Afición (' + at.att + ' · ' + soc + ' socios)', Math.round(at.ratio * 100) + '%', pA) + row('📈', 'Racha (últimos ' + (res.length || 0) + ')', res.length ? (f > 0 ? 'buena' : f < 0 ? 'mala' : 'normal') : '—', rach)
+    + `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;"><span class="gp g">🏟 +${Math.round((chHomeBoost(at.ratio) - 1) * 100)}% en casa</span>${P.lvl ? `<span class="gp g">🌱 +${P.lvl * 10}% crecimiento</span><span class="gp g">😮‍💨 +${P.lvl * 2} descanso</span>` : ''}</div></div>`;
+}
 function chHomeBoost(ratio){ return 1.015 + 0.06 * ratio; }
 function chGestEst(car){
   const g = chGest(car), d = car.div[car.team], fill = chFill(car), cap = CH_STAD[g.stad - 1], at = chAtt(car, 'liga');
@@ -3579,6 +3589,7 @@ function chPlantillaHtml(){
   let html = nw.length ? `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);">${nw.map(n => `<div style="font-size:14px; padding:2px 0;">${esc(n)}</div>`).join('')}<button class="btn small ghost" data-action="ch-news">Entendido</button></div>` : '';
   const ult = car.squad.filter(c => !c.cant && chCt(c) <= 1);
   if(ult.length) html += `<div class="card section" style="border-color:#d92d20; background:#fdecea; padding:10px 12px;">⚠️ <b>${ult.length}</b> ${ult.length === 1 ? 'chapa acaba' : 'chapas acaban'} contrato esta temporada: ${ult.map(c => esc(c.name)).join(', ')}. Renueva o se irán libres.</div>`;
+  html += chMotivHtml(car);
   html += `<div class="hint" style="margin:0 0 8px;">Plantilla ${car.squad.length}/${CH_MAXSQ}. Los atributos suben hasta ${cap} en esta división.</div>`;
   car.squad.slice().sort((a, b) => chNota(b) - chNota(a)).forEach(c => {
     const ups = [['pot', 'Pot'], ['peso', 'Peso'], ['tam', 'Tam']].map(k => { const cost = chUpCost(c[k[0]]), ok = c[k[0]] + 3 <= cap && car.money >= cost; return `<button class="btn small" data-action="ch-up" data-id="${c.id}" data-k="${k[0]}" ${ok ? '' : 'disabled'}>+3 ${k[1]} · ${cost}</button>`; }).join('');
