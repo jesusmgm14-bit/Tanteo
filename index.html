@@ -3002,20 +3002,23 @@ function chCupRecordUser(car, fx, gf, ga){ // devuelve {won, pen}
   const c = car.cup, k = fx.pair.join('|'), userFirst = fx.pair[0] === car.team, ga0 = userFirst ? gf : ga, gb0 = userFirst ? ga : gf, w = chCupWinner(car, fx.pair[0], fx.pair[1], ga0, gb0);
   c.res[k] = {ga: ga0, gb: gb0, pen: w.pen, w: w.w}; chCupRound(car); chCupTick(car); return {won: w.w === car.team, pen: w.pen};
 }
-function chClause(c){ return Math.round(chPrice(c) * 2.5); }
+function chClause(c){ return Math.round(chPrice(c) * 5); }
+function chRoster(car, tid){ // plantilla de cualquier club (se genera al consultarla y dura lo que la ventana)
+  car.rosters = car.rosters || {};
+  if(!car.rosters[tid]){ const q = chQ(car, tid), list = []; for(let i = 0; i < 6; i++){ const c = chNewCap(car, q + rnd(-10, 12), {age: rndi(3, 10)}); c.club = tid; c.cl = chClause(c); list.push(c); } car.rosters[tid] = list; }
+  return car.rosters[tid];
+}
 function chWinInfo(car){ // dos ventanas: mitad de liga y arranque de temporada, 2 jornadas cada una
   const j = car.jor;
-  if(j === 0 || j === 1) return {kind: 'inicio', label: 'Mercado de inicio de temporada', left: 2 - j};
-  if(j === 5 || j === 6) return {kind: 'mitad', label: 'Mercado de mitad de temporada', left: 7 - j};
+  if(j === 0) return {kind: 'inicio', label: 'Mercado de inicio de temporada', left: 1};
+  if(j === 5) return {kind: 'mitad', label: 'Mercado de mitad de temporada', left: 1};
   return null;
 }
 function chNextWin(car){ return car.jor < 5 ? 'tras la jornada 5 (mitad de liga)' : 'al empezar la próxima temporada'; }
-function chWindowTick(car){ // abre la ventana una vez: renueva libres, objetivos de cláusula y, a veces, un rival ejerce la tuya
+function chWindowTick(car){ // abre la ventana (1 jornada): renueva libres y plantillas rivales y, a veces, un rival ejerce tu cláusula
   const w = chWinInfo(car); if(!w) return false;
   const key = car.season + ':' + w.kind + ':' + car.team; if(car.winKey === key) return false;
-  car.winKey = key; chNewMarket(car); car.cls = []; car.news = car.news || [];
-  const others = chShuffle(CH_TEAMS.filter(t => t.id !== car.team)).slice(0, rndi(0, 3)); // 0 a 3 objetivos: no siempre hay
-  others.forEach(t => { const c = chNewCap(car, chQ(car, t.id) + rnd(-8, 12), {age: rndi(3, 9)}); c.club = t.id; c.cl = chClause(c); car.cls.push(c); });
+  car.winKey = key; chNewMarket(car); car.cls = []; car.rosters = {}; car.news = car.news || [];
   const first = car.season === 1 && car.jor === 0 && !car.hist.length;
   if(!first && car.squad.length > 3 && Math.random() < 0.3){
     const pool = car.squad.map(c => ({c, w: chNota(c)})), tot = pool.reduce((a, x) => a + x.w, 0); let r = Math.random() * tot, pick = pool[0].c;
@@ -3222,19 +3225,22 @@ function chPlantillaHtml(){
   car.cant.forEach(c => { html += chCapCard(c, `<button class="btn small primary" style="margin-top:6px;" data-action="ch-sign" data-id="${c.id}" data-from="cant" ${car.squad.length >= CH_MAXSQ ? 'disabled' : ''}>${c.prom ? '⭐ ' : ''}Fichar gratis</button>`); });
   return html;
 }
+let chMkDiv = null, chMkTeam = null;
 function chMercadoHtml(){
   const car = chCar, w = chWinInfo(car), news = car.news || [];
   let html = news.length ? `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);">${news.map(n => `<div style="font-size:14px; padding:2px 0;">${esc(n)}</div>`).join('')}<button class="btn small ghost" data-action="ch-news">Entendido</button></div>` : '';
   if(!w){
-    return html + `<div class="card section" style="text-align:center;"><div style="font-size:26px;">🔒</div><div style="font-weight:800;">Mercado cerrado</div><div class="hint" style="margin:4px 0 0;">Abre ${chNextWin(car)} y dura 2 jornadas. Mientras tanto no se puede fichar ni vender (la cantera sí).</div></div><div class="hint">Plantilla ${car.squad.length}/${CH_MAXSQ} · 💰 ${car.money}. Ojo: cada chapa tiene una cláusula y, de vez en cuando, un rival puede pagarla cuando se abre el mercado.</div>`;
+    return html + `<div class="card section" style="text-align:center;"><div style="font-size:26px;">🔒</div><div style="font-weight:800;">Mercado cerrado</div><div class="hint" style="margin:4px 0 0;">Abre ${chNextWin(car)} y dura una sola jornada. Mientras tanto no se puede fichar ni vender (la cantera sí).</div></div><div class="hint">Plantilla ${car.squad.length}/${CH_MAXSQ} · 💰 ${car.money}. Ojo: cada chapa tiene una cláusula y, de vez en cuando, un rival puede pagarla cuando se abre el mercado.</div>`;
   }
-  html += `<div class="card section" style="border-color:var(--accent); background:var(--accent-soft);"><div style="font-weight:800;">🟢 ${w.label}</div><div class="hint" style="margin:2px 0 0;">Abierto: ${w.left === 1 ? 'esta es la última jornada' : 'quedan ' + w.left + ' jornadas'} · Plantilla ${car.squad.length}/${CH_MAXSQ} · 💰 ${car.money}</div></div>`;
+  html += `<div class="card section" style="border-color:var(--accent); background:var(--accent-soft);"><div style="font-weight:800;">🟢 ${w.label}</div><div class="hint" style="margin:2px 0 0;">Abierto solo esta jornada · Plantilla ${car.squad.length}/${CH_MAXSQ} · 💰 ${car.money}</div></div>`;
   html += `<div class="section-title" style="margin:6px 2px;">Libres</div>`;
   if(!car.mkt.length) html += `<div class="hint">No queda nadie libre.</div>`;
   car.mkt.slice().sort((a, b) => b.price - a.price).forEach(c => { html += chCapCard(c, `<button class="btn small primary" style="margin-top:6px;" data-action="ch-sign" data-id="${c.id}" data-from="mkt" ${car.money >= c.price && car.squad.length < CH_MAXSQ ? '' : 'disabled'}>Comprar · ${c.price}</button>`); });
-  html += `<div class="section-title" style="margin:14px 2px 6px;">Cláusulas de otros clubes</div><div class="hint" style="margin:0 0 8px;">Pagando su cláusula te llevas a la chapa de otro club. Cada mercado aparecen unas pocas, y a veces ninguna.</div>`;
-  if(!(car.cls || []).length) html += `<div class="hint">Este mercado no hay ninguna al alcance.</div>`;
-  (car.cls || []).slice().sort((a, b) => b.cl - a.cl).forEach(c => { html += chCapCard(c, `<div class="hint" style="margin:4px 0 0;">De <b>${esc(CH_TEAM[c.club].n)}</b> (${chFmtDiv(car.div[c.club])})</div><button class="btn small gold" style="margin-top:6px;" data-action="ch-sign" data-id="${c.id}" data-from="cls" ${car.money >= c.cl && car.squad.length < CH_MAXSQ ? '' : 'disabled'}>Pagar cláusula · ${c.cl}</button>`); });
+  const md = chMkDiv || car.div[car.team], teams = CH_TEAMS.filter(t => t.id !== car.team && car.div[t.id] === md), tm = (chMkTeam && teams.find(t => t.id === chMkTeam)) ? chMkTeam : (teams[0] && teams[0].id);
+  html += `<div class="section-title" style="margin:14px 2px 6px;">Cláusulas: elige cualquier chapa de cualquier club</div><div class="hint" style="margin:0 0 8px;">Pagas su cláusula (cara) y se viene contigo. Solo se puede esta jornada.</div>`;
+  html += `<div class="chip-row scroll" style="margin-bottom:6px;">${[1, 2, 3, 4, 5, 6].map(d => `<button class="chip ${md === d ? 'selected' : ''}" data-action="ch-mkdiv" data-v="${d}">${d}ª</button>`).join('')}</div>`;
+  html += `<div class="chip-row scroll" style="margin-bottom:8px;">${teams.map(t => `<button class="chip ${tm === t.id ? 'selected' : ''}" data-action="ch-mkteam" data-v="${t.id}">${esc(t.n)}</button>`).join('')}</div>`;
+  if(tm) chRoster(car, tm).slice().sort((a, b) => chNota(b) - chNota(a)).forEach(c => { html += chCapCard(c, `<button class="btn small gold" style="margin-top:6px;" data-action="ch-sign" data-id="${c.id}" data-from="ros" data-club="${tm}" ${car.money >= c.cl && car.squad.length < CH_MAXSQ ? '' : 'disabled'}>Pagar cláusula · ${c.cl}</button>`); });
   return html;
 }
 function chProfileHtml(){
@@ -3320,9 +3326,11 @@ async function chAction(a, el){
     case 'ch-renew': car.contract = {years: Number(el.dataset.years) || 1}; car.strike = 0; chOff = null; chScreen = 'hub'; chSave(); break;
     case 'ch-take': chSwitchTeam(car, el.dataset.id, Number(el.dataset.years) || null); chOff = null; chScreen = 'hub'; chTab = 'liga'; chDivView = null; chSave(); break;
     case 'ch-up': { const c = car.squad.find(x => x.id === el.dataset.id), k = el.dataset.k, cost = chUpCost(c[k]); if(c && car.money >= cost && c[k] + 3 <= CH_CAPATTR[car.div[car.team]]){ car.money -= cost; c[k] = Math.min(99, c[k] + 3); c.tech = Math.max(c.tech, chNota(c)); chSave(); } break; }
+    case 'ch-mkdiv': chMkDiv = Number(el.dataset.v); chMkTeam = null; break;
+    case 'ch-mkteam': chMkTeam = el.dataset.v; break;
     case 'ch-news': car.news = []; chSave(); break;
     case 'ch-sell': { const c = car.squad.find(x => x.id === el.dataset.id); if(c && car.squad.length > 3 && chWinInfo(car)){ car.money += Math.round(chPrice(c) * 0.7); car.squad = car.squad.filter(x => x !== c); car.lineup = null; chSave(); } break; }
-    case 'ch-sign': { const from = el.dataset.from, list = car[from] || [], c = list.find(x => x.id === el.dataset.id), price = from === 'cls' ? (c && c.cl) : (c && c.price); if(c && car.squad.length < CH_MAXSQ && (from === 'cant' || (chWinInfo(car) && car.money >= price))){ if(from !== 'cant') car.money -= price; delete c.price; delete c.cl; delete c.club; car.squad.push(c); car[from] = list.filter(x => x !== c); car.lineup = null; chSave(); } break; }
+    case 'ch-sign': { const from = el.dataset.from, list = from === 'ros' ? chRoster(car, el.dataset.club) : (car[from] || []), c = list.find(x => x.id === el.dataset.id), price = from === 'ros' ? (c && c.cl) : (c && c.price); if(c && car.squad.length < CH_MAXSQ && (from === 'cant' || (chWinInfo(car) && car.money >= price))){ if(from !== 'cant') car.money -= price; delete c.price; delete c.cl; delete c.club; car.squad.push(c); if(from === 'ros') car.rosters[el.dataset.club] = list.filter(x => x !== c); else car[from] = list.filter(x => x !== c); car.lineup = null; chSave(); } break; }
     case 'ch-reset': openConfirm('Carrera nueva', '<p class="hint">Se borrará tu liga actual (equipo, plantilla e historial). ¿Seguro?</p>', 'Borrar y empezar', true, () => { chCar = null; chSel = null; chScreen = 'hub'; Store.setChapas(null); closeModal(); render(); }); return;
   }
   if(chCar && chScreen === 'hub' && chWindowTick(chCar)) chSave();
