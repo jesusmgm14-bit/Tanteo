@@ -3917,23 +3917,26 @@ function chPenGoal(q, same, savedP){ if(same) return Math.random() > savedP; ret
 function chPenAct(z){
   const P = chPen, car = chCar; if(!P || P.done) return; z = Number(z);
   const lu = (car.lineup || chAutoLineup(car)).map(id => car.squad.find(c => c.id === id)).filter(Boolean), sh = lu.length ? lu[(P.r - 1) % lu.length] : car.squad[0];
-  if(P.phase === 'shoot'){ P.z = z; P.phase = 'power'; P.t0 = performance.now(); render(); chPenBar(); return; }
+  if(P.phase === 'shoot'){ P.z = z; P.phase = 'power'; P.dif = chPenDiff(P, chPenShOf(car, P)); P.t0 = performance.now(); render(); chPenBar(); return; }
   else if(P.phase === 'defend' && false){}
   else { const sz = rndi(0, 2); P.o = chPenGoal(P.oq, sz === z, 0.55); P.msg = (P.o ? '😬 Te marcan' : (sz === z ? '🧤 ¡Paradón de tu portero!' : '😮‍💨 El rival la manda fuera')); P.log.push({u: P.u, o: P.o});
     if(P.u !== P.o){ P.done = P.u ? car.team : P.opp; } else { P.r++; P.phase = 'shoot'; P.u = null; P.o = null; P.msg += ' · Seguimos igualados, otra ronda'; } }
   render();
 }
-const CH_PEN_PER = 1900, CH_PEN_PERF = 0.07, CH_PEN_GOOD = 0.22;
-function chPenPos(P){ const k = ((performance.now() - P.t0) % CH_PEN_PER) / CH_PEN_PER; return k < 0.5 ? k * 2 : 2 - k * 2; }
+function chPenDiff(P, sh){ // más difícil: tirador flojo o rival fuerte -> barra más rápida, zona buena más estrecha y perfecta más corta
+  const f = Math.max(0.05, Math.min(0.95, 0.5 + (P.oq - chNota(sh)) / 70)); return {f, per: Math.round(2300 - 1300 * f), good: 0.29 - 0.17 * f, perf: 0.085 - 0.055 * f, lbl: f < 0.33 ? 'Fácil' : f < 0.66 ? 'Media' : 'Difícil'};
+}
+function chPenShOf(car, P){ const lu = (car.lineup || chAutoLineup(car)).map(id => car.squad.find(c => c.id === id)).filter(Boolean); return lu.length ? lu[(P.r - 1) % lu.length] : car.squad[0]; }
+function chPenPos(P){ const k = ((performance.now() - P.t0) % P.dif.per) / P.dif.per; return k < 0.5 ? k * 2 : 2 - k * 2; }
 function chPenBar(){ const P = chPen; if(!P || P.phase !== 'power') return; const mk = document.getElementById('chPenMk'); if(!mk) return; mk.style.left = (chPenPos(P) * 100) + '%'; requestAnimationFrame(chPenBar); }
 function chPenShot(){
   const P = chPen, car = chCar; if(!P || P.phase !== 'power') return;
   const lu = (car.lineup || chAutoLineup(car)).map(id => car.squad.find(c => c.id === id)).filter(Boolean), sh = lu.length ? lu[(P.r - 1) % lu.length] : car.squad[0], pos = chPenPos(P), d = Math.abs(pos - 0.5), dive = rndi(0, 2), same = dive === P.z, q = chNota(sh);
   let qual, goal;
-  if(d <= CH_PEN_PERF){ qual = '🎯 ¡Perfecto!'; goal = true; }
-  else if(d <= CH_PEN_GOOD){ qual = '👍 Buen tiro'; goal = chPenGoal(q + 8, same, 0.6); }
+  if(d <= P.dif.perf){ qual = '🎯 ¡Perfecto!'; goal = true; }
+  else if(d <= P.dif.good){ qual = '👍 Buen tiro'; goal = chPenGoal(q + 8, same, 0.6); }
   else { qual = '😬 Tiro flojo'; goal = Math.random() < 0.35 ? chPenGoal(q, same, 0.85) : false; }
-  P.u = goal; P.msg = qual + ' · ' + (goal ? '⚽ ¡GOL de ' + sh.name + '!' : (d > CH_PEN_GOOD && !same ? '🥅 La manda fuera' : '🧤 El portero rival la para'));
+  P.u = goal; P.msg = qual + ' · ' + (goal ? '⚽ ¡GOL de ' + sh.name + '!' : (d > P.dif.good && !same ? '🥅 La manda fuera' : '🧤 El portero rival la para'));
   P.phase = 'defend'; render();
 }
 function renderChPen(){
@@ -3945,7 +3948,7 @@ function renderChPen(){
   html += `<div class="card section" style="text-align:center;"><div style="display:flex; justify-content:center; align-items:center; gap:10px;">${chSvg(chCols(car.team), 30)}<b style="font-size:24px;">${P.log.filter(l => l.u).length + (P.u ? 1 : 0)} – ${P.log.filter(l => l.o).length + (P.o ? 1 : 0)}</b>${chSvg(T.c, 30)}</div><div class="hint" style="margin:4px 0 0;">Ronda ${P.r} · vs ${esc(T.n)}</div>`
     + (P.log.length ? `<div style="margin-top:6px; font-size:16px; letter-spacing:2px;">${P.log.map(l => (l.u ? '⚽' : '✖') + '/' + (l.o ? '⚽' : '✖')).join('  ')}</div>` : '') + `</div>`;
   if(P.done){ const won = P.done === car.team; html += `<div class="card section" style="text-align:center; border-color:${won ? 'var(--accent)' : '#d92d20'};"><div style="font-size:34px;">${won ? '🏆' : '😕'}</div><div style="font-weight:800; font-size:18px;">${won ? '¡Ganas los penaltis!' : 'Pierdes los penaltis'}</div><div class="hint" style="margin:4px 0 0;">${esc(P.msg)}</div></div><button class="btn primary block" data-action="ch-penend">Continuar ▸</button>`; }
-  else if(P.phase === 'power') html += `<div class="card section" style="text-align:center;"><div class="section-title">Tiras tú · ${esc(sh.name)} (${chNota(sh)})</div>${goal()}<div class="hint" style="margin:0 0 8px;">Has elegido <b>${CH_ZN[P.z]}</b>. Para la barra en el centro: ¡cuanto más al medio, mejor el tiro!</div><div style="position:relative; height:26px; border-radius:13px; overflow:hidden; background:linear-gradient(90deg,#e8b4ae 0 28%,#bfe3c6 28% 43%,#4caf6a 43% 57%,#bfe3c6 57% 72%,#e8b4ae 72% 100%); border:1px solid var(--border);"><div id="chPenMk" style="position:absolute; top:0; bottom:0; width:6px; margin-left:-3px; background:#1f2a24; border-radius:3px; left:50%;"></div></div><button class="btn primary block" style="margin-top:12px; padding:16px;" data-action="ch-penstop">🎯 ¡Disparar!</button></div>`;
+  else if(P.phase === 'power') html += `<div class="card section" style="text-align:center;"><div class="section-title">Tiras tú · ${esc(sh.name)} (${chNota(sh)})</div>${goal()}<div class="hint" style="margin:0 0 8px;">Has elegido <b>${CH_ZN[P.z]}</b>. Para la barra en el centro. Dificultad: <b>${P.dif.lbl}</b> (${chNota(sh)} vs rival ${Math.round(P.oq)})</div><div style="position:relative; height:26px; border-radius:13px; overflow:hidden; background:linear-gradient(90deg,#e8b4ae 0 ${(50 - P.dif.good * 100).toFixed(1)}%,#bfe3c6 ${(50 - P.dif.good * 100).toFixed(1)}% ${(50 - P.dif.perf * 100).toFixed(1)}%,#4caf6a ${(50 - P.dif.perf * 100).toFixed(1)}% ${(50 + P.dif.perf * 100).toFixed(1)}%,#bfe3c6 ${(50 + P.dif.perf * 100).toFixed(1)}% ${(50 + P.dif.good * 100).toFixed(1)}%,#e8b4ae ${(50 + P.dif.good * 100).toFixed(1)}% 100%); border:1px solid var(--border);"><div id="chPenMk" style="position:absolute; top:0; bottom:0; width:6px; margin-left:-3px; background:#1f2a24; border-radius:3px; left:50%;"></div></div><button class="btn primary block" style="margin-top:12px; padding:16px;" data-action="ch-penstop">🎯 ¡Disparar!</button></div>`;
   else if(P.phase === 'shoot') html += `<div class="card section"><div class="section-title">Tiras tú · ${esc(sh.name)} (${chNota(sh)})</div>${P.msg ? '<div class="hint" style="margin:0 0 4px;">' + esc(P.msg) + '</div>' : ''}${goal()}<div class="hint" style="text-align:center; margin:0 0 6px;">¿A qué lado la mandas?</div>${btns}</div>`;
   else html += `<div class="card section"><div class="section-title">Tira ${esc(T.n)}</div><div class="hint" style="margin:0 0 4px;"><b>${esc(P.msg)}</b></div>${goal()}<div class="hint" style="text-align:center; margin:0 0 6px;">¿A qué lado se tira tu portero?</div>${btns}</div>`;
   viewEl.innerHTML = html;
