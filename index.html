@@ -3941,7 +3941,7 @@ function chInitCanvas(){
   cv.addEventListener('pointerup', () => { if(m.drag >= 0){ m.drag = -1; m.sel = -1; chCar.form = m.form; chRefresh(); } if(m.aim && m.aim.drag){ const a = m.aim; a.drag = false; if(a.p > 0.12 && m.state === 'aim') chFire(a.id, a.ang, a.p, 0); else { m.aim = null; m.sel = -1; chRefresh(); } } });
   cv.addEventListener('pointercancel', () => { m.aim = null; m.drag = -1; });
   document.getElementById('chPre').onclick = e => { const b = e.target.closest('button'); if(!b || m.state !== 'setup') return; m.form = CHP_PRESETS[Number(b.dataset.k)].p.map(q => q.slice()); chCar.form = m.form; chPlace(); };
-  document.getElementById('chKick').onclick = () => { if(m.state !== 'setup') return; document.getElementById('chSetup').hidden = true; m.turn = 0; chStartTurn(); };
+  document.getElementById('chKick').onclick = () => { if(m.state !== 'setup') return; document.getElementById('chSetup').hidden = true; m.turn = 0; if(window.__CH_FAST){ chStartTurn(); return; } m.state = 'half'; chRefresh(); chBanner('h2', '⚽', '¡PITIDO<br>INICIAL!', esc(CH_TEAM[chCar.team].n) + ' vs ' + esc(m.T.n), null, 1500); setTimeout(() => { if(m.live) chStartTurn(); }, 1600); };
   document.getElementById('chSubBtn').onclick = chSubOpen;
   document.getElementById('chQuit').onclick = () => openConfirm('Abandonar el partido', '<p class="hint">Se da por perdido 0-3. ¿Seguro?</p>', 'Abandonar', true, () => { closeModal(); chEnd(true); });
   window.removeEventListener('resize', chLayoutBound); window.addEventListener('resize', chLayoutBound);
@@ -3956,7 +3956,10 @@ function chBanner(cls, icon, title, sub, cards, ms){ // anuncio animado sobre el
 }
 function chStartTurn(){
   const m = chM; if(!m || !m.live) return;
-  if(m.shots[0] <= 0 && m.shots[1] <= 0 && m.bonus[0] <= 0 && m.bonus[1] <= 0) return chEnd(false);
+  if(m.shots[0] <= 0 && m.shots[1] <= 0 && m.bonus[0] <= 0 && m.bonus[1] <= 0){
+    if(window.__CH_FAST || m._fin) return chEnd(false);
+    m._fin = true; m.state = 'half'; chRefresh(); chBanner('half', '🏁', 'FINAL DEL<br>PARTIDO', m.score[0] + ' – ' + m.score[1] + ' · ' + esc(CH_TEAM[chCar.team].n) + ' vs ' + esc(m.T.n), null, 2300); setTimeout(() => { if(m.live) chEnd(false); }, 2400); return;
+  }
   if(!m.half2 && m.shots[0] + m.shots[1] <= 10){ // descanso: fin de la primera parte y arranque de la segunda
     m.half2 = true; if(!window.__CH_FAST){ m.state = 'half'; chRefresh(); chBanner('half', '⏸️', 'FIN DE LA<br>1ª PARTE', m.score[0] + ' – ' + m.score[1] + ' · ' + esc(CH_TEAM[chCar.team].n) + ' vs ' + esc(m.T.n), null, 1900);
       setTimeout(() => { if(!m.live) return; chBanner('h2', '🔔', '¡EMPIEZA LA<br>2ª PARTE!', '¡A jugar!', null, 1500); setTimeout(() => { if(m.live) chStartTurn(); }, 1500); }, 2000); return; }
