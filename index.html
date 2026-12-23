@@ -3570,9 +3570,10 @@ function chMoodTick(car, played, gf, ga, stat){ // tras cada partido: ánimo y f
   const res = gf > ga ? 1 : (gf < ga ? -1 : 0), fis = chStaffSk(car, 'dep', 'a'), stars = chStaffStarsOf(car, 'dep'), lvl = chPri(car).lvl;
   car.squad.forEach(c => {
     const pl = played.includes(c), st = (stat || []).find(x => x.cap === c), gl = st ? st.gl : 0;
-    let dm = (pl ? 0.05 + 0.1 * res + 0.08 * gl : -0.06) + 0.03 * lvl - (chCt(c) <= 1 && !c.cant ? 0.02 : 0), df = pl ? 0.14 * res + 0.2 * gl : -0.25 * (c.fv || 0);
+    const mn = st ? st.min : 0, luck = rnd(-0.12, 0.12), why = {luck, min: pl ? 0.08 * Math.max(0.2, Math.min(1, mn / 30)) : -0.06, team: pl ? 0.12 * res : 0, pers: pl ? 0.2 * gl - (st && st.red ? 0.15 : 0) : 0};
+    let dm = (pl ? 0.05 + 0.1 * res + 0.08 * gl : -0.06) + 0.03 * lvl - (chCt(c) <= 1 && !c.cant ? 0.02 : 0), df = pl ? why.luck + why.min + why.team + why.pers : -0.25 * (c.fv || 0) + luck / 2;
     dm *= dm >= 0 ? 1 + 0.1 * stars : 1 - 0.1 * stars; df *= df >= 0 ? 1 + 0.08 * fis : 1 - 0.1 * fis;
-    c.mood = Math.max(-1, Math.min(1, (c.mood || 0) * 0.92 + dm)); c.fv = Math.max(-1, Math.min(1, (c.fv || 0) * 0.78 + df));
+    c.fvWhy = why; c.mood = Math.max(-1, Math.min(1, (c.mood || 0) * 0.92 + dm)); c.fv = Math.max(-1, Math.min(1, (c.fv || 0) * 0.78 + df));
   });
 }
 function chCt(c){ return c.ct == null ? 2 : c.ct; }
@@ -3693,6 +3694,8 @@ function renderChResult(){
   let html = `<div class="card section" style="text-align:center;"><div style="font-size:30px;">${w ? '🏆' : (r.gf === r.ga ? '🤝' : '😕')}</div><div style="font-weight:800; font-size:18px;">${w ? '¡Victoria!' : (r.gf === r.ga ? 'Empate' : 'Derrota')}</div>${r.pen ? `<div style="font-weight:800; color:${r.pen.won ? 'var(--accent)' : '#b42318'};">🎯 Penaltis: ${r.pen.won ? 'los ganas' : 'los pierdes'}${r.pen.liga ? ' · ' + (r.pen.won ? '+2 puntos' : '+1 punto') : ''}</div>` : ''}
     <div style="display:flex; align-items:center; justify-content:center; gap:12px; margin:8px 0;">${chSvg(chCols(chCar.team), 38)}<span style="font-size:32px; font-weight:800;">${r.gf} – ${r.ga}</span>${chSvg(T.c, 38)}</div><div class="hint" style="margin:0;">vs ${esc(T.n)}${r.sim ? ' · simulado' : ''}${r.cup ? ' · ' + esc(r.cup.label || 'Copa') + ' ' + esc(r.cup.round) : ''}</div>${r.cup && r.cup.pen ? '<div style="margin-top:6px; font-weight:700;">Penaltis: ' + (r.cup.won ? '¡los ganas!' : 'los pierdes') + '</div>' : ''}${r.cup ? '<div style="margin-top:6px; font-weight:800;">' + (r.cup.won ? (r.cup.round === 'Final' ? '🏆 ¡CAMPEONES DE COPA!' : '➡️ Pasas de ronda') : '❌ Eliminados de la copa') + '</div>' : ''}</div>`;
   html += `<div class="card section"><div class="section-title">Resumen</div><div style="font-size:14px;">💰 Ingresos del partido: <b>+${r.money}</b><br>🟨 ${r.yel} · 🟥 ${r.red}</div>${r.lines.length ? '<div style="margin-top:8px; font-size:14px;">' + r.lines.map(l => '• ' + l).join('<br>') + '</div>' : ''}</div>`;
+  if(r.evo && r.evo.length){ const sg = v => (v > 0.02 ? '▲' : v < -0.02 ? '▼' : '＝'), cl = v => (v > 0.02 ? '#1e7a3c' : v < -0.02 ? '#b42318' : '#6b7a72'), tg = (ic, v) => Math.abs(v) < 0.01 ? '' : `<span style="color:${cl(v)}; font-weight:700;">${ic}${v > 0 ? '+' : '−'}${Math.abs(Math.round(v * 100))}</span>`;
+    html += `<div class="card section"><div class="section-title">📊 Evolución tras el partido</div>${r.evo.map((e, i) => `<div style="padding:6px 0; ${i ? 'border-top:1px solid var(--border);' : ''} ${e.pl ? '' : 'opacity:.6;'}"><div style="display:flex; justify-content:space-between; font-size:14px;"><b>${esc(e.name)}${e.pl ? '' : ' <span class="hint" style="margin:0;">(no jugó)</span>'}</b><span>${e.n1 !== e.n0 ? '<b style="color:#1e7a3c;">' + e.n0 + ' → ' + e.n1 + '</b>' : 'nota ' + e.n1}</span></div><div style="font-size:13px; margin-top:2px;"><span style="color:${cl(e.fv1 - e.fv0)}; font-weight:700;">${sg(e.fv1 - e.fv0)} ${e.f1.ic} ${e.f1.t}</span>${e.m1.t !== e.m0.t ? ' · ' + e.m0.ic + '→' + e.m1.ic + ' ánimo' : ' · ' + e.m1.ic + ' ' + e.m1.t}</div>${e.why ? `<div style="font-size:12px; margin-top:2px; display:flex; gap:8px; flex-wrap:wrap;">${tg('🍀', e.why.luck)}${tg('⏱', e.why.min)}${tg('🏆', e.why.team)}${tg('⚽', e.why.pers)}</div>` : ''}${e.d.length ? `<div style="font-size:13px; margin-top:2px; color:#1e7a3c; font-weight:700;">💪 ${e.d.map(x => x[0] + ' +' + x[1]).join(' · ')}</div>` : ''}</div>`).join('')}<div class="hint" style="margin:6px 0 0;">La forma suma suerte (🍀), minutos (⏱), resultado del equipo (🏆) y rendimiento personal (⚽).</div></div>`; }
   html += `<button class="btn primary block" data-action="ch-cont">Continuar ▸</button>`;
   viewEl.innerHTML = html;
 }
@@ -4043,6 +4046,7 @@ function chApplyMatch(gf, ga, played, opts){
   car.money += money; chLed(car, 'ing', 'premios', money);
   if(cupInfo && userHome && !fx.neutral){ const at = chAtt(car, cupInfo.eu ? 'eu' : 'copa'); car.money += at.gate; chLed(car, 'ing', 'taquilla', at.gate); lines.push('🎟 ' + at.att + ' espectadores · taquilla +' + at.gate); }
   if(chKind === 'liga'){ const gl = chGest(car).last; if(gl && gl.home && gl.att) lines.push('🎟 ' + gl.att + ' espectadores en el estadio'); if(gl) lines.push('💼 Gestión: +' + gl.ti + ' (taquilla, tienda, publicidad) · −' + gl.tg + ' (sueldos y estadio)'); }
+  const snap = {}; car.squad.forEach(c => { snap[c.id] = {fv: c.fv || 0, mood: c.mood || 0, pot: c.pot, peso: c.peso, tam: c.tam, n: chNota(c)}; });
   chMoodTick(car, played, gf, ga, opts.stat);
   car.squad.forEach(c => { const pl = played.includes(c); c.en = Math.min(100, (c.en == null ? 100 : c.en) + (pl ? 25 : 55) + 4 * chStaffSk(car, 'dep', 'a') + 3 * chStaffSk(car, 'med', 'b') + 2 * chPri(car).lvl); });
   let yel = 0, red = 0;
@@ -4055,7 +4059,7 @@ function chApplyMatch(gf, ga, played, opts){
     if(s.red){ c.susp = 1; c.inj = false; lines.push('🟥 ' + c.name + ' se pierde el próximo partido'); }
     else if(c.yelS >= 3 && !s.inj){ c.yelS = 0; c.susp = 1; c.inj = false; lines.push('🟨🟨🟨 ' + c.name + ' acumula tres amarillas: sancionada un partido'); }
   });
-  chRes = {opp: fx.opp, gf, ga, money, yel, red, lines, sim: !!opts.sim, cup: cupInfo, pen: opts.pw ? {won: opts.pw === car.team, n: opts.pn || 1, liga: chKind === 'liga'} : null};
+  chRes = {evo: car.squad.filter(c => snap[c.id]).map(c => { const o = snap[c.id], f0 = chFormTxt({fv: o.fv}), f1 = chFormTxt(c); return {name: c.name, pl: played.includes(c), fv0: o.fv, fv1: c.fv || 0, f0, f1, m0: chMoodTxt({mood: o.mood}), m1: chMoodTxt(c), d: [['Pot', c.pot - o.pot], ['Peso', c.peso - o.peso], ['Tam', c.tam - o.tam]].filter(x => x[1]), n0: o.n, n1: chNota(c), why: c.fvWhy}; }).sort((a, b) => (b.pl - a.pl) || (b.n1 - a.n1)), opp: fx.opp, gf, ga, money, yel, red, lines, sim: !!opts.sim, cup: cupInfo, pen: opts.pw ? {won: opts.pw === car.team, n: opts.pn || 1, liga: chKind === 'liga'} : null};
   chSave(); chScreen = 'result';
 }
 let chPen = null;
