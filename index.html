@@ -2904,13 +2904,19 @@ function chPrice(c){ return Math.max(8, Math.round(chNota(c) * chNota(c) / 20));
 function chUpCost(v){ return Math.round(v * v / 45); }
 function chRole(c){ const a = [['Cañón', c.pot], ['Muro', c.peso], ['Torre', c.tam]].sort((x, y) => y[1] - x[1]); return a[0][0]; }
 const CH_LEG = 'Pelé|Brasil;Maradona|Argentina;Messi|Argentina;Cristiano|Portugal;Cruyff|Países Bajos;Di Stéfano|Argentina;Beckenbauer|Alemania;Zidane|Francia;Ronaldo|Brasil;Ronaldinho|Brasil;Garrincha|Brasil;Eusébio|Mozambique;Puskás|Hungría;Platini|Francia;Müller|Alemania;Best|Irlanda del Norte;Charlton|Inglaterra;Moore|Inglaterra;Maldini|Italia;Baggio|Italia;Zico|Brasil;Romário|Brasil;Van Basten|Países Bajos;Gullit|Países Bajos;Matthäus|Alemania;Baresi|Italia;Rivera|Italia;Meazza|Italia;Kopa|Francia;Fontaine|Francia;Kocsis|Hungría;Hidegkuti|Hungría;Sindelar|Austria;Bican|Austria;Matthews|Inglaterra;Dalglish|Escocia;Cantona|Francia;Henry|Francia;Vieira|Senegal;Drogba|Costa de Marfil;Eto\'o|Camerún;Weah|Liberia;Milla|Camerún;Abedi Pelé|Ghana;Touré|Costa de Marfil;Okocha|Nigeria;Iniesta|España;Xavi|España;Ramos|España;Raúl|España;Hierro|España;Puyol|España;Villa|España;Torres|España;Zarra|España;Gento|España;Kubala|Hungría;Butragueño|España;Camacho|España;Pirri|España;Amancio|España;Quini|España;Juanito|España;Figo|Portugal;Rui Costa|Portugal;Deco|Portugal;Suárez|Uruguay;Francescoli|Uruguay;Forlán|Uruguay;Cavani|Uruguay;Schiaffino|Uruguay;Scarone|Uruguay;Kempes|Argentina;Batistuta|Argentina;Riquelme|Argentina;Zanetti|Argentina;Di María|Argentina;Agüero|Argentina;Tévez|Argentina;Sívori|Argentina;Passarella|Argentina;Crespo|Argentina;Valderrama|Colombia;James|Colombia;Falcao|Colombia;Rincón|Colombia;Zamorano|Chile;Alexis|Chile;Figueroa|Chile;Hugo Sánchez|México;Cuauhtémoc|México;Márquez|México;Hagi|Rumanía;Popescu|Rumanía;Stoichkov|Bulgaria;Šuker|Croacia;Modrić|Croacia;Boban|Croacia;Prosinečki|Croacia;Savićević|Montenegro;Džajić|Serbia;Mihajlović|Serbia;Nedvěd|Chequia;Masopust|Chequia;Shevchenko|Ucrania;Blokhin|Ucrania;Robben|Países Bajos;Bergkamp|Países Bajos;Van Nistelrooy|Países Bajos;Van Persie|Países Bajos;Seedorf|Surinam;Davids|Surinam;Schweinsteiger|Alemania;Klose|Polonia;Lahm|Alemania;Klinsmann|Alemania;Rummenigge|Alemania;Seeler|Alemania;Walter|Alemania;Beckham|Inglaterra;Rooney|Inglaterra;Gerrard|Inglaterra;Lampard|Inglaterra;Scholes|Inglaterra;Shearer|Inglaterra;Lineker|Inglaterra;Giggs|Gales;Bale|Gales;Nakata|Japón;Son|Corea del Sur;Cha Bum-kun|Corea del Sur;Daei|Irán;Park|Corea del Sur;Cahill|Australia;Kewell|Australia;Yorke|Trinidad y Tobago;Jairzinho|Brasil;Didi|Brasil;Tostão|Brasil;Dunga|Brasil;Rivaldo|Brasil;Kaká|Brasil;Neymar|Brasil;Roberto Carlos|Brasil'.split(';').map(x => x.split('|'));
-function chLegCap(car, idx){ // leyenda extranjera: más arriba en la lista = mejor
-  const [name, pais] = CH_LEG[idx], nota = Math.round(97 - idx * 0.085 + rnd(-1.5, 1.5)), c = chNewCap(car, nota, {spread: 4, age: rndi(4, 7)});
-  c.name = name; c.leg = pais; c.li = idx; c.org = null; c.tech = Math.min(99, Math.max(chNota(c), nota) + rndi(0, 2)); c.price = Math.round(chPrice(c) * 2.5); return c;
+function chLegFree(car){ // leyendas que aún no están en tu plantilla, cantera ni mercado
+  const own = new Set((car.squad || []).concat(car.cant || [], car.fore || [], car.mkt || []).map(c => c.name)); return CH_LEG.map((x, i) => i).filter(i => !own.has(CH_LEG[i][0]));
 }
-function chLegRelease(car, n){ // cada ventana salen leyendas nuevas de clubes extranjeros (las que no compras siguen unas ventanas)
-  car.fore = (car.fore || []).slice(-5); car.legNext = car.legNext || 0; const own = new Set(car.squad.concat(car.cant || [], car.fore).map(c => c.name));
-  for(let k = 0; k < n && car.legNext < CH_LEG.length; k++){ const idx = car.legNext++; if(own.has(CH_LEG[idx][0])) continue; car.fore.push(chLegCap(car, idx)); }
+function chLegify(car, c, idx){ // convierte una chapa normal en leyenda: nivel normal, progresión muy alta
+  if(idx == null){ const f = chLegFree(car); if(!f.length) return c; idx = f[rndi(0, f.length - 1)]; }
+  c.name = CH_LEG[idx][0]; c.leg = CH_LEG[idx][1]; c.li = idx; c.org = null; c.age = Math.min(c.age, rndi(1, 3)); c.tech = Math.min(99, Math.max(chNota(c) + 22, 99 - Math.round(idx * 0.07) + rndi(-2, 0))); return c;
+}
+function chLegCap(car, nota){ // leyenda joven de un club extranjero: normal hoy, estrella mañana
+  const c = chNewCap(car, nota, {spread: 6, age: 2}); chLegify(car, c); c.price = Math.round(chPrice(c) * (1 + (c.tech - chNota(c)) / 40)); return c;
+}
+function chLegRelease(car, n){ // cada ventana puede salir alguna leyenda joven de fuera, sin orden fijo
+  car.fore = (car.fore || []).slice(-4); const base = CH_DQ[car.div[car.team]];
+  for(let k = 0; k < n; k++) if(chLegFree(car).length) car.fore.push(chLegCap(car, base + rnd(-4, 14)));
 }
 function chNewCap(car, nota, opts){
   opts = opts || {}; const used = new Set((car.squad || []).concat(car.mkt || [], car.cant || []).map(c => c.name));
@@ -2976,7 +2982,7 @@ function chPlayJornada(car, ur, pw){ // ur = {ga, gb} del partido del usuario se
 }
 function chGrow(c){ // los minutos hacen crecer a los jóvenes
   while(c.age <= 8 && c.min >= (c.nx || 150) && chNota(c) < c.tech){
-    c.nx = (c.nx || 150) + Math.round(150 * (1 - 0.07 * chStaffSk(chCar, 'dep', 'b'))); const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + rndi(2, 4));
+    c.nx = (c.nx || 150) + Math.round(150 * (c.leg ? 0.5 : 1) * (1 - 0.07 * chStaffSk(chCar, 'dep', 'b'))); const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + rndi(2, 4));
   }
 }
 const CUP_ROUNDS = ['Previa', 'Dieciseisavos', 'Octavos', 'Cuartos', 'Semifinales', 'Final'], CUP_AFTER = [1, 3, 5, 6, 8, 10], CUP_PRIZE = [15, 25, 40, 65, 100, 200];
@@ -3097,7 +3103,9 @@ function chCampsHtml(car){
 function chClause(c){ return Math.round(chPrice(c) * 5); }
 function chRoster(car, tid){ // plantilla de cualquier club (se genera al consultarla y dura lo que la ventana)
   car.rosters = car.rosters || {};
-  if(!car.rosters[tid]){ const q = chQ(car, tid), list = []; for(let i = 0; i < 6; i++){ const c = chNewCap(car, q + rnd(-10, 12), {age: rndi(3, 10), org: tid}); c.club = tid; c.cl = chClause(c); list.push(c); } car.rosters[tid] = list; }
+  if(!car.rosters[tid]){ const q = chQ(car, tid), list = []; for(let i = 0; i < 6; i++){ const c = chNewCap(car, q + rnd(-10, 12), {age: rndi(3, 10), org: tid}); c.club = tid; c.cl = chClause(c); list.push(c); }
+    if(Math.random() < [0.5, 0.4, 0.25, 0.12, 0.06, 0.03][car.div[tid] - 1] && chLegFree(car).length){ const c = chLegify(car, list[rndi(0, 5)]); c.org = null; c.cl = chClause(c) + Math.round(chPrice(c) * (c.tech - chNota(c)) / 20); }
+    car.rosters[tid] = list; }
   return car.rosters[tid];
 }
 function chWinInfo(car){ // dos ventanas: mitad de liga y arranque de temporada, 2 jornadas cada una
@@ -3356,7 +3364,7 @@ function chWindowTick(car){ // abre la ventana (1 jornada): renueva libres y pla
   car.squad.concat(car.cant || []).filter(c => c.venta && Math.random() < 0.6).forEach(c => { const t = CH_TEAMS.filter(x => x.id !== car.team)[rndi(0, 34)]; car.offers.push({cid: c.id, club: t.id, amt: chOfferValue(c)}); });
   car.squad.filter(c => c.pide).forEach(c => { if(car.squad.length > 3){ const cl = chClause(c), t = CH_TEAM[c.pide.club]; car.squad = car.squad.filter(x => x !== c); car.money += cl; chLed(car, 'ing', 'traspasos', cl); car.lineup = null; car.news.unshift('📩 ' + t.n + ' ha pagado la cláusula de ' + c.name + ' (no le mejoraste el contrato): recibes ' + cl + ' monedas.'); } else { delete c.pide; } });
   if(car.jor >= 5) chPideGen(car, 0.6);
-  chLegRelease(car, car.season === 1 && car.jor === 0 ? 1 : (car.jor >= 5 ? 2 : 3));
+  chLegRelease(car, Math.random() < 0.6 ? 1 : (Math.random() < 0.5 ? 2 : 0));
   const first = car.season === 1 && car.jor === 0 && !car.hist.length;
   if(!first && car.squad.length > 3 && Math.random() < 0.3){
     const pool = car.squad.map(c => ({c, w: chNota(c)})), tot = pool.reduce((a, x) => a + x.w, 0); let r = Math.random() * tot, pick = pool[0].c;
@@ -3375,7 +3383,7 @@ const CH_MAXCANT = 4, CH_CANT_YEARS = 3;
 function chCantTotal(car){ return (car.cant || []).length + car.squad.filter(c => c.cant).length; }
 function chNewCantera(car){ // cada temporada se presentan 2 candidatos; solo entran si haces hueco
   const d = car.div[car.team], base = CH_CANT[d]; car.cant = car.cant || []; car.cantNew = [];
-  for(let i = 0; i < 2; i++){ const ojo = chStaffSk(car, 'can', 'a'), prom = Math.random() < 0.1 + 0.02 * ojo, c = chNewCap(car, base + 2 * ojo + (prom ? 12 : 0) + rnd(-4, 4), {age: rndi(1, 2), spread: 8}); c.tech = Math.min(99, chNota(c) + rndi(18, 28) + (6 - d) * 3 + (prom ? 10 : 0) + Math.round(ojo)); c.prom = prom; c.cant = 1; c.cy = 1; car.cantNew.push(c); }
+  for(let i = 0; i < 2; i++){ const ojo = chStaffSk(car, 'can', 'a'), prom = Math.random() < 0.1 + 0.02 * ojo, c = chNewCap(car, base + 2 * ojo + (prom ? 12 : 0) + rnd(-4, 4), {age: rndi(1, 2), spread: 8}); c.tech = Math.min(99, chNota(c) + rndi(18, 28) + (6 - d) * 3 + (prom ? 10 : 0) + Math.round(ojo)); c.prom = prom; c.cant = 1; c.cy = 1; if(Math.random() < 0.06 && chLegFree(car).length){ chLegify(car, c); c.org = car.team; } car.cantNew.push(c); }
 }
 function chCanteraSeason(car){ // pasa una temporada: a la tercera dejan de ser canteranos
   car.news = car.news || []; const gone = [];
@@ -3656,7 +3664,7 @@ function chMercadoHtml(){
   if(!car.mkt.length) html += `<div class="hint">No queda nadie libre.</div>`;
   car.mkt.slice().sort((a, b) => b.price - a.price).forEach(c => { html += chCapCard(c, `<button class="btn small primary" style="margin-top:6px;" data-action="ch-sign" data-id="${c.id}" data-from="mkt" ${car.money >= c.price && car.squad.length < CH_MAXSQ ? '' : 'disabled'}>${car.squad.length >= CH_MAXSQ ? 'Sin hueco (' + car.squad.length + '/' + CH_MAXSQ + ')' : 'Comprar · ' + c.price}</button>`); });
   if(!car.fore) chLegRelease(car, 2);
-  html += `<div class="section-title" style="margin:14px 2px 6px;">🌍 Leyendas en clubes extranjeros</div><div class="hint" style="margin:0 0 8px;">Cada ventana se abren fichajes de estrellas de fuera. Son carísimos, pero muy buenos. Llegan poco a poco: los mejores, primero.</div>`;
+  html += `<div class="section-title" style="margin:14px 2px 6px;">🌍 Leyendas en clubes extranjeros</div><div class="hint" style="margin:0 0 8px;">Cada ventana puede aparecer alguna leyenda joven de fuera, sin orden fijo. Hoy tienen nivel normal, pero su progresión es altísima. También se ven en clubes de buena división (con cláusula alta) y, rara vez, en tu cantera.</div>`;
   if(!car.fore.length) html += `<div class="hint">Ahora no hay ninguna disponible.</div>`;
   car.fore.slice().sort((a, b) => b.price - a.price).forEach(c => { html += chCapCard(c, `<button class="btn small gold" style="margin-top:6px;" data-action="ch-sign" data-id="${c.id}" data-from="fore" ${car.money >= c.price && car.squad.length < CH_MAXSQ ? '' : 'disabled'}>${car.squad.length >= CH_MAXSQ ? 'Sin hueco (' + car.squad.length + '/' + CH_MAXSQ + ')' : 'Fichar · ' + c.price}</button>`); });
   const md = chMkDiv || car.div[car.team], teams = CH_TEAMS.filter(t => t.id !== car.team && car.div[t.id] === md), tm = (chMkTeam && teams.find(t => t.id === chMkTeam)) ? chMkTeam : (teams[0] && teams[0].id);
