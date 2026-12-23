@@ -3261,6 +3261,16 @@ function chGestionHtml(){
   return html;
 }
 function chNextWin(car){ return car.jor < 5 ? 'tras la jornada 5 (mitad de liga)' : 'al empezar la próxima temporada'; }
+const CH_INJ = [
+  {sev: 'leve', ic: '🩹', col: '#b7791f', d: [1, 1], n: ['Rayón en la pintura', 'Pequeña abolladura', 'Muesca en el borde', 'Roce con la grapa']},
+  {sev: 'media', ic: '🤕', col: '#c05621', d: [2, 3], n: ['Borde doblado', 'Óxido en la corona', 'Grieta en el reborde', 'Pérdida de adherencia del corcho']},
+  {sev: 'grave', ic: '🚑', col: '#b42318', d: [4, 5], n: ['Aplastamiento del tapón', 'Corrosión profunda', 'Fractura del reborde']},
+  {sev: 'muy grave', ic: '🏥', col: '#7a1010', d: [6, 10], n: ['Chapa partida por la mitad', 'Rotura total de la corona', 'Deformación irreversible del casquillo']}
+];
+function chInjRoll(v, violent){ // gravedad: casi siempre leve; la muy grave es rara pero posible
+  let r = Math.random() * 100; const sh = violent ? 12 : 0, w = [55 - sh * 2, 30 + sh, 12 + sh, 3 + (violent ? 1 : 0)], tot = w.reduce((a, b) => a + b, 0); r *= tot / 100; let k = 0; while(k < 3 && (r -= w[k]) > 0) k++;
+  const T = CH_INJ[k]; return {k, sev: T.sev, name: T.n[rndi(0, T.n.length - 1)], dur: rndi(T.d[0], T.d[1])};
+}
 function chPideGen(car, prob){ // una chapa con buen rendimiento pide mejora de contrato y avisa de que otro club pagaría su cláusula
   car.news = car.news || []; if(Math.random() > prob || car.squad.some(c => c.pide)) return;
   const best = car.squad.filter(c => !c.cant && !c.loan).map(c => ({c, p: c.gl * 3 + c.min / 30})).sort((a, b) => b.p - a.p)[0];
@@ -3513,9 +3523,9 @@ function chTrend(c){ // ¿sube, baja o está estable?
 }
 function chCapCard(c, extra){
   const n = chNota(c), tr = chTrend(c);
-  return `<div class="chcap${c.cant ? ' cant' : ''}"><div style="flex:none; text-align:center;"><div class="chn">${n}</div><div style="font-size:11px; font-weight:800; margin-top:2px; color:${tr.col};" title="${tr.txt}">${tr.ic}</div></div><div style="flex:1; min-width:0;"><div style="font-weight:800;">${esc(c.name)} <span class="hint" style="margin:0;">· ${chRole(c)} · ${c.age} ${c.age === 1 ? "año" : "años"}</span>${c.susp ? (c.inj ? ' 🩹' : ' 🟥') : ''}${c.venta ? ' 🏷' : ''}</div>
+  return `<div class="chcap${c.cant ? ' cant' : ''}"><div style="flex:none; text-align:center;"><div class="chn">${n}</div><div style="font-size:11px; font-weight:800; margin-top:2px; color:${tr.col};" title="${tr.txt}">${tr.ic}</div></div><div style="flex:1; min-width:0;"><div style="font-weight:800;">${esc(c.name)} <span class="hint" style="margin:0;">· ${chRole(c)} · ${c.age} ${c.age === 1 ? "año" : "años"}</span>${c.susp ? (c.inj ? ' ' + CH_INJ[c.injK || 0].ic : ' 🟥') : ''}${c.venta ? ' 🏷' : ''}</div>
     <div class="chat"><span>Pot</span>${chBar(c.pot)}<span>${c.pot}</span><span>Peso</span>${chBar(c.peso, 'w')}<span>${c.peso}</span><span>Tam</span>${chBar(c.tam, 't')}<span>${c.tam}</span></div>
-    <div class="hint" style="margin:2px 0 0;">⚡ ${Math.round(c.en)}% · ⏱ ${Math.round(c.min)}′ · ⚽ ${c.gl} ${c.cant ? '' : ' · techo ' + c.tech}<br><b style="color:${tr.col};">${tr.ic} ${tr.txt}</b>${c.susp && c.inj ? '<br><b style="color:#b42318;">🩹 Lesionada: ' + c.susp + (c.susp === 1 ? ' jornada' : ' jornadas') + ' de baja</b>' : ''}${c.prem && c.prem.length ? ' · 🏅' + c.prem.length : ''}${c.cant ? `<br>🌿 <b>Cantera</b> · temporada ${Math.min(c.cy || 1, 3)}/3 · llegará a <b>${c.tech}</b> como máximo` : ''}<br>🌱 ${c.org && CH_TEAM[c.org] ? 'Origen: ' + esc(CH_TEAM[c.org].n) : 'Origen desconocido'}<br>🔐 Cláusula ${chClause(c)}${chCar && (chCar.squad.includes(c) || (chCar.cant || []).includes(c)) ? `<br><b style="color:${chCtTxt(c).col};">${chCtTxt(c).t}</b>` : ''}</div>${extra || ''}</div></div>`;
+    <div class="hint" style="margin:2px 0 0;">⚡ ${Math.round(c.en)}% · ⏱ ${Math.round(c.min)}′ · ⚽ ${c.gl} ${c.cant ? '' : ' · techo ' + c.tech}<br><b style="color:${tr.col};">${tr.ic} ${tr.txt}</b>${c.susp && c.inj ? '<br><b style="color:' + CH_INJ[c.injK || 0].col + ';">' + CH_INJ[c.injK || 0].ic + ' ' + esc(c.injName || 'Lesionada') + ' · ' + c.susp + (c.susp === 1 ? ' jornada' : ' jornadas') + ' de baja</b>' : ''}${c.prem && c.prem.length ? ' · 🏅' + c.prem.length : ''}${c.cant ? `<br>🌿 <b>Cantera</b> · temporada ${Math.min(c.cy || 1, 3)}/3 · llegará a <b>${c.tech}</b> como máximo` : ''}<br>🌱 ${c.org && CH_TEAM[c.org] ? 'Origen: ' + esc(CH_TEAM[c.org].n) : 'Origen desconocido'}<br>🔐 Cláusula ${chClause(c)}${chCar && (chCar.squad.includes(c) || (chCar.cant || []).includes(c)) ? `<br><b style="color:${chCtTxt(c).col};">${chCtTxt(c).t}</b>` : ''}</div>${extra || ''}</div></div>`;
 }
 function chPlantillaHtml(){
   const car = chCar, cap = CH_CAPATTR[car.div[car.team]];
@@ -3595,7 +3605,7 @@ function renderChPre(){
   html += chTacHtml(car) + `<div class="section-title" style="margin:10px 2px 6px;">Elige tus 3 titulares (${car.lineup.length}/3)</div>`;
   car.squad.slice().sort((a, b) => chNota(b) - chNota(a)).forEach(c => {
     const on = car.lineup.includes(c.id);
-    html += `<button class="chlu ${on ? 'sel' : ''} ${c.susp ? 'off' : ''}" data-action="ch-lu" data-id="${c.id}" ${c.susp ? 'disabled' : ''}><span class="chn">${chNota(c)}</span><span style="flex:1; text-align:left;"><b>${esc(c.name)}</b> <span class="hint" style="margin:0;">${chRole(c)}</span><br><span class="hint" style="margin:0;">⚡ ${Math.round(c.en)}%${c.susp ? (c.inj ? ' · 🩹 lesionada ' + c.susp + ' jor.' : ' · 🟥 sancionada') : ''}${c.yelS ? ' · 🟨' + c.yelS : ''}</span></span><span>${on ? '✅' : ''}</span></button>`;
+    html += `<button class="chlu ${on ? 'sel' : ''} ${c.susp ? 'off' : ''}" data-action="ch-lu" data-id="${c.id}" ${c.susp ? 'disabled' : ''}><span class="chn">${chNota(c)}</span><span style="flex:1; text-align:left;"><b>${esc(c.name)}</b> <span class="hint" style="margin:0;">${chRole(c)}</span><br><span class="hint" style="margin:0;">⚡ ${Math.round(c.en)}%${c.susp ? (c.inj ? ' · ' + CH_INJ[c.injK || 0].ic + ' ' + esc(c.injName || 'lesionada') + ' ' + c.susp + ' jor.' : ' · 🟥 sancionada') : ''}${c.yelS ? ' · 🟨' + c.yelS : ''}</span></span><span>${on ? '✅' : ''}</span></button>`;
   });
   html += `<div class="hint" style="margin:8px 0;">Las no elegidas se quedan de suplentes: puedes hacer hasta 3 cambios (cada uno cuesta un tiro, salvo si entra un canterano: ese es gratis).</div><button class="btn primary block" data-action="ch-go" ${car.lineup.length === 3 ? '' : 'disabled'}>Colocar y jugar ▸</button>`;
   viewEl.innerHTML = html;
@@ -3806,7 +3816,7 @@ function chAfterShot(){
     let txt;
     if(foul.v >= CHE.redV()){ by.red = true; by.alive = false; txt = '🟥 ¡Falta violenta de ' + by.name + '! Roja directa. Tiro extra para el rival'; if(mine) m.red[m.lineup[ci].id] = 1; }
     else { by.yel++; if(by.yel >= 2){ by.red = true; by.alive = false; txt = '🟨🟥 Segunda amarilla: ' + by.name + ' expulsado. Tiro extra para el rival'; if(mine) m.red[m.lineup[ci].id] = 1; } else { txt = '🟨 Falta de ' + by.name + ' (amarilla). Tiro extra para el rival'; } if(mine) m.yel[m.lineup[ci].id]++; }
-    { const vic = w.b[foul.on]; if(vic && vic.team === 0 && m.lineup[vic.id] && !vic.red && Math.random() < 0.28){ const cp = m.lineup[vic.id], base = 1 + (foul.v >= CHE.redV() ? 1 : 0) + rndi(0, 1); m.inj = m.inj || {}; m.inj[cp.id] = Math.max(m.inj[cp.id] || 0, base); txt += ' · 🩹 ' + cp.name + ' se resiente del golpe'; } }
+    { const vic = w.b[foul.on]; if(vic && vic.team === 0 && m.lineup[vic.id] && !vic.red && Math.random() < 0.28){ const cp = m.lineup[vic.id], ij = chInjRoll(foul.v, foul.v >= CHE.redV()); m.inj = m.inj || {}; if(!m.inj[cp.id] || m.inj[cp.id].k < ij.k) m.inj[cp.id] = ij; txt += ' · ' + CH_INJ[ij.k].ic + ' ' + cp.name + ': ' + ij.name.toLowerCase() + (ij.k >= 2 ? ' (¡' + ij.sev + '!)' : ''); } }
     chMsg(txt, mine ? 'bad' : ''); m.bonus[other]++; m.turn = other; chRefresh(); setTimeout(chStartTurn, window.__CH_FAST ? 10 : 1100); return;
   }
   m.turn = m.wasFree ? sh.team : 1 - sh.team; chStartTurn();
@@ -3956,7 +3966,7 @@ function chApplyMatch(gf, ga, played, opts){
     const c = s.cap; c.min += s.min; c.gl += s.gl; yel += s.yel; red += s.red; c.yelS = (c.yelS || 0) + s.yel;
     const before = chNota(c); chGrow(c); if(chNota(c) > before) lines.push(c.name + ' sube a nota ' + chNota(c) + ' por sus minutos');
     if(s.gl) lines.push(c.name + ': ' + s.gl + (s.gl > 1 ? ' goles' : ' gol'));
-    if(s.inj){ const dur = Math.max(1, Math.round(s.inj * (1 - 0.1 * chStaffSk(car, 'med', 'a') - 0.04 * chStaffSk(car, 'dep', 'a')))); c.susp = Math.max(c.susp || 0, dur); c.inj = true; chGest(car).injS = (chGest(car).injS || 0) + 1; lines.push('🩹 ' + c.name + ' se lesiona: ' + dur + (dur === 1 ? ' jornada' : ' jornadas') + ' de baja'); }
+    if(s.inj){ const ij = s.inj, dur = Math.max(1, Math.round(ij.dur * (1 - 0.1 * chStaffSk(car, 'med', 'a') - 0.04 * chStaffSk(car, 'dep', 'a')))); c.susp = Math.max(c.susp || 0, dur); c.inj = true; c.injName = ij.name; c.injK = ij.k; chGest(car).injS = (chGest(car).injS || 0) + 1; lines.push(CH_INJ[ij.k].ic + ' ' + c.name + ' — ' + ij.name + (ij.k >= 2 ? ' (' + ij.sev + ')' : '') + ': ' + dur + (dur === 1 ? ' jornada' : ' jornadas') + ' de baja'); if(ij.k === 3){ c.pot = clampA(c.pot - 3); lines.push('💔 Secuelas: ' + c.name + ' pierde 3 de potencial para siempre'); } }
     if(s.red){ c.susp = 1; c.inj = false; lines.push('🟥 ' + c.name + ' se pierde el próximo partido'); }
     else if(c.yelS >= 3 && !s.inj){ c.yelS = 0; c.susp = 1; c.inj = false; lines.push('🟨🟨🟨 ' + c.name + ' acumula tres amarillas: sancionada un partido'); }
   });
