@@ -2904,7 +2904,7 @@ function chNewCap(car, nota, opts){
   opts = opts || {}; const used = new Set((car.squad || []).concat(car.mkt || [], car.cant || []).map(c => c.name));
   let name = CH_NAMES.filter(n => !used.has(n)); name = name.length ? name[rndi(0, name.length - 1)] : 'Chapa ' + (++car.nid);
   const sp = opts.spread == null ? 12 : opts.spread;
-  const c = {id: 'c' + (++car.nid), name, pot: clampA(nota + rnd(-sp, sp)), peso: clampA(nota + rnd(-sp, sp)), tam: clampA(nota + rnd(-sp, sp)), en: 100, min: 0, age: opts.age || rndi(3, 7), gl: 0, yelS: 0, susp: 0, hist: [], prem: [], up: 0};
+  const c = {id: 'c' + (++car.nid), name, pot: clampA(nota + rnd(-sp, sp)), peso: clampA(nota + rnd(-sp, sp)), tam: clampA(nota + rnd(-sp, sp)), en: 100, min: 0, age: opts.age || rndi(3, 7), gl: 0, yelS: 0, susp: 0, hist: [], prem: [], up: 0, org: opts.org || car.team};
   c.tech = opts.tech || Math.min(99, chNota(c) + rndi(0, 6)); if(c.tech < chNota(c)) c.tech = chNota(c);
   return c;
 }
@@ -3005,7 +3005,7 @@ function chCupRecordUser(car, fx, gf, ga){ // devuelve {won, pen}
 function chClause(c){ return Math.round(chPrice(c) * 5); }
 function chRoster(car, tid){ // plantilla de cualquier club (se genera al consultarla y dura lo que la ventana)
   car.rosters = car.rosters || {};
-  if(!car.rosters[tid]){ const q = chQ(car, tid), list = []; for(let i = 0; i < 6; i++){ const c = chNewCap(car, q + rnd(-10, 12), {age: rndi(3, 10)}); c.club = tid; c.cl = chClause(c); list.push(c); } car.rosters[tid] = list; }
+  if(!car.rosters[tid]){ const q = chQ(car, tid), list = []; for(let i = 0; i < 6; i++){ const c = chNewCap(car, q + rnd(-10, 12), {age: rndi(3, 10), org: tid}); c.club = tid; c.cl = chClause(c); list.push(c); } car.rosters[tid] = list; }
   return car.rosters[tid];
 }
 function chWinInfo(car){ // dos ventanas: mitad de liga y arranque de temporada, 2 jornadas cada una
@@ -3031,7 +3031,7 @@ function chWindowTick(car){ // abre la ventana (1 jornada): renueva libres y pla
 }
 function chNewMarket(car){
   const base = CH_DQ[car.div[car.team]]; car.mkt = [];
-  for(let i = 0; i < 6; i++){ const c = chNewCap(car, base + rnd(-10, 22), {age: rndi(3, 10)}); c.price = chPrice(c); car.mkt.push(c); }
+  for(let i = 0; i < 6; i++){ const c = chNewCap(car, base + rnd(-10, 22), {age: rndi(3, 10), org: CH_TEAMS[rndi(0, CH_TEAMS.length - 1)].id}); c.price = chPrice(c); car.mkt.push(c); }
 }
 function chNewCantera(car){
   const d = car.div[car.team], base = CH_CANT[d]; car.cant = [];
@@ -3039,7 +3039,7 @@ function chNewCantera(car){
 }
 function chInitSquad(car, T){
   const squad = []; car.squad = squad; const q = chQ(car, T.id);
-  for(let i = 0; i < 6; i++) squad.push(chNewCap(car, q + rnd(-6, 6), {age: rndi(3, 7)}));
+  for(let i = 0; i < 6; i++) squad.push(chNewCap(car, q + rnd(-6, 6), {age: rndi(3, 7), org: T.id}));
   [['peso', 'pot'], ['pot', 'peso'], ['tam', 'peso']].forEach((r, i) => { const c = squad[i]; c[r[0]] = clampA(q + 10); c[r[1]] = clampA(q - 8); c.tech = Math.max(c.tech, chNota(c)); });
   return squad;
 }
@@ -3061,7 +3061,7 @@ function chEvolveClub(car, tid, club){ // el club ha seguido su camino mientras 
     squad = squad.filter(c => !(c.age >= 12 && Math.random() < 0.4) && Math.random() > 0.15); // retiros y traspasos
   }
   const old = squad.length;
-  while(squad.length < 6){ car.squad = squad; const c = chNewCap(car, q + rnd(-10, 6), {age: rndi(2, 6)}); squad.push(c); }
+  while(squad.length < 6){ car.squad = squad; const c = chNewCap(car, q + rnd(-10, 6), {age: rndi(2, 6), org: tid}); squad.push(c); }
   club.squad = squad; club.money = (club.money || 100) + 30 * away; club.news = {away, left: 6 - old};
   return club;
 }
@@ -3211,7 +3211,7 @@ function chCapCard(c, extra){
   const n = chNota(c);
   return `<div class="chcap"><div class="chn">${n}</div><div style="flex:1; min-width:0;"><div style="font-weight:800;">${esc(c.name)} <span class="hint" style="margin:0;">· ${chRole(c)} · ${c.age} t.</span>${c.susp ? ' 🟥' : ''}</div>
     <div class="chat"><span>Pot</span>${chBar(c.pot)}<span>${c.pot}</span><span>Peso</span>${chBar(c.peso, 'w')}<span>${c.peso}</span><span>Tam</span>${chBar(c.tam, 't')}<span>${c.tam}</span></div>
-    <div class="hint" style="margin:2px 0 0;">⚡ ${Math.round(c.en)}% · ⏱ ${Math.round(c.min)}′ · ⚽ ${c.gl} · techo ${c.tech}${c.prem && c.prem.length ? ' · 🏅' + c.prem.length : ''}<br>🔐 Cláusula ${chClause(c)}</div>${extra || ''}</div></div>`;
+    <div class="hint" style="margin:2px 0 0;">⚡ ${Math.round(c.en)}% · ⏱ ${Math.round(c.min)}′ · ⚽ ${c.gl} · techo ${c.tech}${c.prem && c.prem.length ? ' · 🏅' + c.prem.length : ''}<br>🌱 ${c.org && CH_TEAM[c.org] ? 'Origen: ' + esc(CH_TEAM[c.org].n) : 'Origen desconocido'}<br>🔐 Cláusula ${chClause(c)}</div>${extra || ''}</div></div>`;
 }
 function chPlantillaHtml(){
   const car = chCar, cap = CH_CAPATTR[car.div[car.team]];
