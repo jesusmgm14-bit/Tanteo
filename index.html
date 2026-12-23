@@ -393,9 +393,9 @@ body.bplay .topbar, body.bplay .storage-banner{display:none !important;}
 .bacts .btn{flex:1;}
 
 .chp{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
-.chscore{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface);border:1.5px solid var(--border);border-radius:14px;padding:6px 10px;margin-bottom:6px;}
-.chtm{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:13px;}.chtm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.chtm.act b{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px;}
-.chsc{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;}
+.chscore{display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(#1c241f,#101512);color:#f3e9cf;border:5px solid #6b4423;border-image:none;border-radius:10px;box-shadow:inset 0 0 0 2px #3a2412,inset 0 2px 8px rgba(0,0,0,.7),0 2px 0 #3a2412,0 4px 8px rgba(0,0,0,.25);padding:7px 9px;margin-bottom:6px;font-family:Georgia,'Times New Roman',serif;}
+.chtm{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;}.chtm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.chtm.act b{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px;}
+.chsc{display:flex;align-items:center;gap:5px;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;color:#f3e9cf;}.chsc span{display:inline-block;min-width:30px;text-align:center;line-height:40px;background:linear-gradient(#26231e 49%,#000 49%,#000 51%,#1a1814 51%);border:1px solid #000;border-radius:4px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 1px 2px rgba(0,0,0,.6);}.chsc i{font-style:normal;color:#b9a77a;font-size:18px;}
 .chmsg{min-height:36px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;font-size:14px;border-radius:12px;background:#fff6d6;border:1.5px solid #e6d48a;padding:5px 10px;margin-bottom:6px;}
 .chmsg.bot{background:#e6eefb;border-color:#a9c0ea;}.chmsg.bad{background:#fbe0dc;border-color:#e5a69d;}
 .chwrap{position:relative;display:flex;justify-content:center;}.chwrap canvas{border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.25);touch-action:none;}
@@ -3870,7 +3870,7 @@ function chRefresh(){
 function renderChPlay(){
   const m = chM; if(!m){ chScreen = 'hub'; return renderChHub(); }
   const T = m.T;
-  viewEl.innerHTML = `<div class="chp"><div class="chscore" id="chTop"><div class="chtm">${chSvg(m.cols[0], 22)}<b>${esc(CH_TEAM[chCar.team].n)}</b></div><div class="chsc"><span id="chS0">0</span> – <span id="chS1">0</span></div><div class="chtm" style="justify-content:flex-end;"><b>${esc(T.n)}</b>${chSvg(m.cols[1], 22)}</div></div>
+  viewEl.innerHTML = `<div class="chp"><div class="chscore" id="chTop"><div class="chtm">${chSvg(m.cols[0], 22)}<b>${esc(CH_TEAM[chCar.team].n)}</b></div><div class="chsc"><span id="chS0">0</span><i>:</i><span id="chS1">0</span></div><div class="chtm" style="justify-content:flex-end;"><b>${esc(T.n)}</b>${chSvg(m.cols[1], 22)}</div></div>
   <div class="chmsg" id="chMsg"></div><div class="chwrap" id="chWrap"><canvas id="chCv"></canvas><div class="chgoal" id="chGoal" hidden></div></div>
   <div id="chSetup" ${m.state === 'setup' ? '' : 'hidden'}><div class="seg chpre" id="chPre">${CHP_PRESETS.map((q, k) => `<button data-k="${k}">${q.n}</button>`).join('')}</div><button class="btn primary block" id="chKick">⚽ ¡Sacar!</button></div>
   <div class="chinfo" id="chInfo"></div><div class="chrow"><span id="chTurns"></span></div>
