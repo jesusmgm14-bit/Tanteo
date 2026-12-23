@@ -2902,6 +2902,7 @@ const CH_TEAMS = (function(){
     conil: 'bl az', chipiona: 'az bl', barbate: 'ce bl', tarifa: 've bl', vejer: 'am ve', medina: 'ro bl', paterna: 'na bl', benalup: 'ro ne',
     villamartin: 'bl ve', ubrique: 'ro bl', valdelagrana: 'az bl', villaluenga: 've na', alcala: 'am ve', trebujena: 'gr am', puertoserrano: 'mo bl', pradodelrey: 'ce bl'};
   [1, 2, 3, 4].forEach(d => { const seen = []; t.filter(x => x.d === d).forEach(x => { const k = PC[x.id]; if(!k) return; let c = k.split(' ').map(y => K[y]); if(seen.includes(c[0])) c = [c[1], c[0]]; seen.push(c[0]); x.c = c; }); });
+  t.find(x => x.id === 'bahiablanca').c = ['#1d4fae', '#f5c518'];
   return t;
 })();
 const CH_TEAM = {}; CH_TEAMS.forEach(x => CH_TEAM[x.id] = x);
