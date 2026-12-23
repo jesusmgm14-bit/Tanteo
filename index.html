@@ -2889,6 +2889,12 @@ const CH_TEAMS = (function(){
   add('villamartin', 'Villamartín', 4, 46, 'defensivo'); add('ubrique', 'Ubrique', 4, 45, 'tecnico'); add('valdelagrana', 'Valdelagrana', 4, 44, 'atacante'); add('villaluenga', 'Villaluenga', 4, 43, 'equilibrado'); add('alcala', 'Alcalá de los Gazules', 4, 42, 'lenero'); add('trebujena', 'Trebujena', 4, 41, 'tecnico');
   [['lavina', 'La Viña', 38], ['mentidero', 'Mentidero', 37], ['santamaria', 'Santa María', 36], ['loreto', 'Loreto', 35], ['puntales', 'Puntales', 34], ['laslaguna', 'La Laguna', 33]].forEach((x, i) => add(x[0], x[1], 5, x[2], ['equilibrado', 'tecnico', 'defensivo', 'atacante', 'equilibrado', 'tecnico'][i]));
   [['bahiablanca', 'Bahía Blanca', 30], ['barriada', 'Barriada', 29], ['populo', 'Populo', 28], ['cerromoro', 'Cerro del Moro', 27], ['cortadura', 'Cortadura', 26], ['astilleros', 'Astilleros', 25]].forEach((x, i) => add(x[0], x[1], 6, x[2], x[0] === 'cerromoro' ? 'lenero' : ['equilibrado', 'defensivo', 'atacante', 'x', 'tecnico', 'equilibrado'][i] === 'x' ? 'lenero' : ['equilibrado', 'defensivo', 'atacante', 'x', 'tecnico', 'equilibrado'][i]));
+  add('losbarrios', 'Los Barrios', 1, 69, 'equilibrado'); add('elbosque', 'El Bosque', 1, 67, 'defensivo');
+  add('bornos', 'Bornos', 2, 57, 'tecnico'); add('olvera', 'Olvera', 2, 56, 'equilibrado');
+  add('paterna', 'Paterna', 3, 48, 'atacante'); add('benalup', 'Benalup', 3, 47, 'defensivo');
+  add('puertoserrano', 'Puerto Serrano', 4, 40, 'equilibrado'); add('pradodelrey', 'Prado del Rey', 4, 39, 'tecnico');
+  add('sanjose', 'San José', 5, 32, 'defensivo'); add('callejones', 'Callejones', 5, 31, 'atacante');
+  add('guillenmoreno', 'Guillén Moreno', 6, 24, 'lenero'); add('alameda', 'Alameda', 6, 23, 'tecnico');
   return t;
 })();
 const CH_TEAM = {}; CH_TEAMS.forEach(x => CH_TEAM[x.id] = x);
@@ -2896,7 +2902,7 @@ const CH_TRAIT = {lenero: 'Leñero: pega fuerte y comete más faltas', defensivo
 const CH_DQ = {1: 72, 2: 60, 3: 52, 4: 45, 5: 38, 6: 32};      // nivel medio de plantilla / mercado por división
 const CH_CANT = {1: 55, 2: 45, 3: 38, 4: 32, 5: 27, 6: 22};   // nota media de cantera
 const CH_CAPATTR = {1: 99, 2: 90, 3: 80, 4: 70, 5: 62, 6: 55}; // tope de atributo por división
-const CH_MAXSQ = 8, CH_JORS = 10;
+const CH_MAXSQ = 8, CH_JORS = 14, CH_MID = 7;
 const rnd = (a, b) => a + Math.random() * (b - a), rndi = (a, b) => Math.floor(rnd(a, b + 1)), clampA = x => Math.max(5, Math.min(99, Math.round(x)));
 function chQ(car, tid){ return Math.max(15, Math.min(97, CH_TEAM[tid].q + ((car.qd || {})[tid] || 0))); }
 function chNota(c){ return Math.round(0.4 * c.pot + 0.3 * c.peso + 0.3 * c.tam); }
@@ -2985,12 +2991,12 @@ function chGrow(c){ // los minutos hacen crecer a los jóvenes
     c.nx = (c.nx || 150) + Math.round(150 * (c.leg ? 0.5 : 1) * (1 - 0.07 * chStaffSk(chCar, 'dep', 'b'))); const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + rndi(2, 4));
   }
 }
-const CUP_ROUNDS = ['Previa', 'Dieciseisavos', 'Octavos', 'Cuartos', 'Semifinales', 'Final'], CUP_AFTER = [1, 3, 5, 6, 8, 10], CUP_PRIZE = [15, 25, 40, 65, 100, 200];
+const CUP_ROUNDS = ['Previa', 'Dieciseisavos', 'Octavos', 'Cuartos', 'Semifinales', 'Final'], CUP_AFTER = [1, 4, 7, 9, 11, 14], CUP_PRIZE = [15, 25, 40, 65, 100, 200];
 function chCupInit(car){ car.cup = {r: 0, alive: CH_TEAMS.map(t => t.id), byes: [], pairs: null, res: {}, log: [], out: false, exit: null, champ: null}; return car.cup; }
 function chCupEnsure(car){
   const c = car.cup || chCupInit(car); if(c.pairs || c.r >= 6) return c;
   let list = chShuffle(c.alive);
-  if(c.r === 0){ const sorted = c.alive.slice().sort((a, b) => chQ(car, a) - chQ(car, b)), weak = chShuffle(sorted.slice(0, 8)); c.byes = c.alive.filter(t => !weak.includes(t)); list = weak; } else c.byes = [];
+  if(c.r === 0){ const sorted = c.alive.slice().sort((a, b) => chQ(car, a) - chQ(car, b)), weak = chShuffle(sorted.slice(0, 2 * (c.alive.length - 32))); c.byes = c.alive.filter(t => !weak.includes(t)); list = weak; } else c.byes = [];
   c.pairs = []; for(let i = 0; i + 1 < list.length; i += 2) c.pairs.push([list[i], list[i + 1]]); if(c.r < 5) chOrient(c.pairs, t => t === car.team ? chUserLevel(car) : chQ(car, t)); c.res = {};
   return c;
 }
@@ -3026,7 +3032,7 @@ function chCupRecordUser(car, fx, gf, ga, pw){ // devuelve {won, pen}
 const CH_ESP_RAW = [['madrid','Madrid',3300],['barcelona','Barcelona',1660],['valencia','Valencia',800],['sevilla','Sevilla',684],['zaragoza','Zaragoza',681],['malaga','Málaga',578],['murcia','Murcia',460],['palma','Palma',424],['laspalmas','Las Palmas',379],['bilbao','Bilbao',345],['alicante','Alicante',337],['cordoba','Córdoba',322],['valladolid','Valladolid',299],['vitoria','Vitoria',255],['acoruna','A Coruña',249],['granada','Granada',231],['oviedo','Oviedo',220],['tenerife','Santa Cruz de Tenerife',209],['pamplona','Pamplona',203],['almeria','Almería',198],['sansebastian','San Sebastián',187],['burgos','Burgos',175],['albacete','Albacete',174],['santander','Santander',172],['castellon','Castellón',171],['logrono','Logroño',150],['badajoz','Badajoz',150],['salamanca','Salamanca',144],['huelva','Huelva',143],['lleida','Lleida',140],['tarragona','Tarragona',135],['leon','León',124],['jaen','Jaén',113],['ourense','Ourense',105],['girona','Girona',103],['lugo','Lugo',98],['caceres','Cáceres',96],['guadalajara','Guadalajara',88],['toledo','Toledo',85],['pontevedra','Pontevedra',83],['palencia','Palencia',78],['ciudadreal','Ciudad Real',75],['zamora','Zamora',61],['avila','Ávila',58],['cuenca','Cuenca',55],['huesca','Huesca',53],['segovia','Segovia',51],['soria','Soria',40],['teruel','Teruel',36]];
 const CH_ESP = CH_ESP_RAW.map(x => 'e_' + x[0]);
 (function(){ const a = Math.log(36), b = Math.log(3300), trs = ['equilibrado', 'tecnico', 'atacante', 'defensivo', 'equilibrado', 'lenero']; CH_ESP_RAW.forEach((x, i) => { CH_TEAM['e_' + x[0]] = {id: 'e_' + x[0], n: x[1], d: 0, q: Math.round(40 + 50 * (Math.log(x[2]) - a) / (b - a)), tr: trs[i % 6], c: CH_PAL[(i * 7 + 3) % CH_PAL.length], esp: 1, pop: x[2]}; }); })();
-const EU = {champ: {n: 'Champions', ic: '🌟', rounds: ['Cuartos', 'Semifinales', 'Final'], after: [2, 4, 7], prize: [60, 110, 220], size: 8}, reco: {n: 'Recopa', ic: '🥈', rounds: ['Semifinales', 'Final'], after: [4, 9], prize: [45, 100], size: 4}};
+const EU = {champ: {n: 'Champions', ic: '🌟', rounds: ['Cuartos', 'Semifinales', 'Final'], after: [3, 6, 10], prize: [60, 110, 220], size: 8}, reco: {n: 'Recopa', ic: '🥈', rounds: ['Semifinales', 'Final'], after: [6, 12], prize: [45, 100], size: 4}};
 function chEuPick(n, exclude){ const pool = CH_ESP.filter(t => !exclude.includes(t)), out = []; while(out.length < n && pool.length){ const w = pool.map(t => Math.pow(CH_TEAM[t].q / 50, 5)), tot = w.reduce((a, b) => a + b, 0); let r = Math.random() * tot, i = 0; while(i < pool.length - 1 && (r -= w[i]) > 0) i++; out.push(pool.splice(i, 1)[0]); } return out; }
 function chEuInit(key, first, exclude){ const E = EU[key], teams = chShuffle([first].concat(chEuPick(E.size - 1, exclude))); return {key, r: 0, alive: teams, pairs: null, res: {}, log: [], out: false, exit: null, champ: null, fin: null}; }
 function chEuSetup(car){ // al empezar temporada: los clasificados del año anterior
@@ -3112,7 +3118,7 @@ function chWinInfo(car){ // dos ventanas: mitad de liga y arranque de temporada,
   const j = car.jor;
   if(j === 0) return {kind: 'inicio', label: 'Mercado de inicio de temporada (2 jornadas)', left: 2};
   if(j === 1) return {kind: 'inicio', label: 'Mercado de inicio de temporada: última jornada', left: 1};
-  if(j === 5) return {kind: 'mitad', label: 'Mercado de mitad de temporada', left: 1};
+  if(j === CH_MID) return {kind: 'mitad', label: 'Mercado de mitad de temporada', left: 1};
   return null;
 }
 function chVentaBtn(c){ return `<button class="btn small ${c.venta ? 'primary' : ''}" data-action="ch-venta" data-id="${c.id}">${c.venta ? '🏷 En venta ✓' : '🏷 Poner en venta'}</button>`; }
@@ -3327,7 +3333,7 @@ function chGestionHtml(){
   if(hs.length) html += `<div class="card section"><div class="section-title">Temporadas anteriores</div>${hs.map(h => { const a = sm(h.ing), b = sm(h.gas); return `<div style="display:flex; gap:6px; align-items:center; padding:2px 0; font-size:13px;"><b style="width:34px;">T${h.season}</b><span class="gp g">+${a}</span><span class="gp r">−${b}</span><b style="margin-left:auto;">${a - b >= 0 ? '+' : '−'}${Math.abs(a - b)}</b></div>`; }).join('')}</div>`;
   return html;
 }
-function chNextWin(car){ return car.jor < 5 ? 'tras la jornada 5 (mitad de liga)' : 'al empezar la próxima temporada'; }
+function chNextWin(car){ return car.jor < CH_MID ? 'tras la jornada ' + CH_MID + ' (mitad de liga)' : 'al empezar la próxima temporada'; }
 const CH_INJ = [
   {sev: 'leve', ic: '🩹', col: '#b7791f', d: [1, 1], n: ['Rayón en la pintura', 'Pequeña abolladura', 'Muesca en el borde', 'Roce con la grapa']},
   {sev: 'media', ic: '🤕', col: '#c05621', d: [2, 3], n: ['Borde doblado', 'Óxido en la corona', 'Grieta en el reborde', 'Pérdida de adherencia del corcho']},
@@ -3359,22 +3365,22 @@ function chPriEnd(car, sum){ // al acabar la temporada: se pagan las primas de l
 function chPideGen(car, prob){ // una chapa con buen rendimiento pide mejora de contrato y avisa de que otro club pagaría su cláusula
   car.news = car.news || []; if(Math.random() > prob || car.squad.some(c => c.pide)) return;
   const best = car.squad.filter(c => !c.cant && !c.loan).map(c => ({c, p: c.gl * 3 + c.min / 30})).sort((a, b) => b.p - a.p)[0];
-  if(!best || best.p < 6) return; const c = best.c, rival = CH_TEAMS.filter(t => t.id !== car.team)[rndi(0, 34)];
+  if(!best || best.p < 6) return; const c = best.c, rival = CH_TEAMS.filter(t => t.id !== car.team)[rndi(0, CH_TEAMS.length - 2)];
   c.pide = {club: rival.id, cost: Math.round(chRenCost(c, 2) * 1.25), season: car.season}; car.news.unshift('💬 ' + c.name + ' pide una mejora de contrato: dice que ' + rival.n + ' pagaría su cláusula.'); car.news = car.news.slice(0, 6);
 }
 function chWindowTick(car){ // abre la ventana (1 jornada): renueva libres y plantillas rivales y, a veces, un rival ejerce tu cláusula
   const w = chWinInfo(car); if(!w) return false;
   const key = car.season + ':' + w.kind + ':' + car.team; if(car.winKey === key) return false;
   car.winKey = key; chNewMarket(car); car.cls = []; car.rosters = {}; car.news = car.news || []; car.offers = [];
-  car.squad.concat(car.cant || []).filter(c => c.venta && Math.random() < 0.6).forEach(c => { const t = CH_TEAMS.filter(x => x.id !== car.team)[rndi(0, 34)]; car.offers.push({cid: c.id, club: t.id, amt: chOfferValue(c)}); });
+  car.squad.concat(car.cant || []).filter(c => c.venta && Math.random() < 0.6).forEach(c => { const t = CH_TEAMS.filter(x => x.id !== car.team)[rndi(0, CH_TEAMS.length - 2)]; car.offers.push({cid: c.id, club: t.id, amt: chOfferValue(c)}); });
   car.squad.filter(c => c.pide).forEach(c => { if(car.squad.length > 3){ const cl = chClause(c), t = CH_TEAM[c.pide.club]; car.squad = car.squad.filter(x => x !== c); car.money += cl; chLed(car, 'ing', 'traspasos', cl); car.lineup = null; car.news.unshift('📩 ' + t.n + ' ha pagado la cláusula de ' + c.name + ' (no le mejoraste el contrato): recibes ' + cl + ' monedas.'); } else { delete c.pide; } });
-  if(car.jor >= 5) chPideGen(car, 0.6);
+  if(car.jor >= CH_MID) chPideGen(car, 0.6);
   chLegRelease(car, Math.random() < 0.6 ? 1 : (Math.random() < 0.5 ? 2 : 0));
   const first = car.season === 1 && car.jor === 0 && !car.hist.length;
   if(!first && car.squad.length > 3 && Math.random() < 0.3){
     const pool = car.squad.map(c => ({c, w: chNota(c)})), tot = pool.reduce((a, x) => a + x.w, 0); let r = Math.random() * tot, pick = pool[0].c;
     for(const x of pool){ r -= x.w; if(r <= 0){ pick = x.c; break; } }
-    const rival = CH_TEAMS.filter(t => t.id !== car.team)[rndi(0, 34)], cl = chClause(pick);
+    const rival = CH_TEAMS.filter(t => t.id !== car.team)[rndi(0, CH_TEAMS.length - 2)], cl = chClause(pick);
     car.squad = car.squad.filter(c => c !== pick); car.money += cl; chLed(car, 'ing', 'traspasos', cl); car.lineup = null;
     car.news.unshift('📩 ' + rival.n + ' ha pagado la cláusula de ' + pick.name + ' (nota ' + chNota(pick) + '): recibes ' + cl + ' monedas.'); car.news = car.news.slice(0, 4);
   }
@@ -3497,7 +3503,8 @@ function chNewSeason(car, sum){
 let chKind = 'liga', chCar = null, chScreen = 'hub', chTab = 'liga', chDivView = null, chSel = null, chPickCols = null, chM = null, chRes = null, chSum = null, chForce = false, chRaf = 0;
 function chFx(){ return chKind === 'copa' ? chCupFixture(chCar) : (chKind === 'eu' ? chEuFixture(chCar) : chNextFixture(chCar)); }
 function chSave(){ try{ Store.setChapas(chCar); }catch(e){} }
-function chOnStore(doc){ if((chScreen === 'play' && chM) || chScreen === 'pen') return; chCar = doc; if(currentView === 'chapas') render(); }
+function chOnStore(doc){ if((chScreen === 'play' && chM) || chScreen === 'pen') return; chCar = doc; if(doc && CH_TEAMS.some(t => !doc.div[t.id])){ CH_TEAMS.forEach(t => { if(!doc.div[t.id]) doc.div[t.id] = t.d; }); chBuildSeason(doc); doc.news = ['🆕 La liga crece: 8 equipos por división y 14 jornadas. Se reinicia la temporada actual.'].concat(doc.news || []).slice(0, 6); chSave(); }
+  if(currentView === 'chapas') render(); }
 function chShade(hex, f){ const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, a = Math.abs(f); r = Math.round(r + (t - r) * a); g = Math.round(g + (t - g) * a); b = Math.round(b + (t - b) * a); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
 function chDist(a, b){ const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); return Math.hypot((x >> 16) - (y >> 16), ((x >> 8) & 255) - ((y >> 8) & 255), (x & 255) - (y & 255)); }
 function chCols(tid){ const c = (chCar && chCar.colors && chCar.colors[tid]) || CH_TEAM[tid].c; if(chCar && tid === chCar.team && chCar.gest && chCar.gest.brand){ const b = CH_BRANDS.find(x => x.id === chCar.gest.brand.id); if(b){ const r = c.slice(); r.st = b.st; return r; } } return c; }
@@ -3581,7 +3588,7 @@ function chCopaHtml(){
   if(c.champ) html += `Campeón: <b>${esc(CH_TEAM[c.champ].n)}</b>${c.champ === car.team ? ' 🏆 ¡Es tu equipo!' : ''}`;
   else if(c.out) html += `Eliminado en <b>${esc(c.exit)}</b>. Quedan ${c.alive.length + c.byes.length} equipos.`;
   else html += `Sigues en la copa. Próxima ronda: <b>${CUP_ROUNDS[c.r]}</b> · quedan ${c.alive.length} equipos.`;
-  html += `</div><div class="hint" style="margin:6px 0 0;">Todas las divisiones juegan: los 8 equipos más débiles hacen una previa. Eliminatorias a partido único (si hay empate, penaltis). Juega en casa el equipo más débil (si son iguales, sorteo); la final, en campo neutral. Rondas tras las jornadas 1, 3, 5, 6, 8 y 10. Premio de ronda: ${CUP_PRIZE.join(' · ')}.</div></div>`;
+  html += `</div><div class="hint" style="margin:6px 0 0;">Todas las divisiones juegan: los ${2 * (CH_TEAMS.length - 32)} equipos más débiles hacen una previa. Eliminatorias a partido único (si hay empate, penaltis). Juega en casa el equipo más débil (si son iguales, sorteo); la final, en campo neutral. Rondas tras las jornadas ${CUP_AFTER.join(', ')}. Premio de ronda: ${CUP_PRIZE.join(' · ')}.</div></div>`;
   if(mine.length) html += `<div class="card section"><div class="section-title">Tus partidos</div>${mine.map(l => `<div style="display:flex; justify-content:space-between; font-size:14px; padding:2px 0;"><span style="color:var(--text-muted);">${CUP_ROUNDS[l.r]}</span><span>${esc(CH_TEAM[l.a].n)} ${l.ga}–${l.gb} ${esc(CH_TEAM[l.b].n)}${l.pen ? ' (pen.)' : ''}</span></div>`).join('')}</div>`;
   const last = c.log.filter(l => l.r === c.r - 1);
   if(last.length) html += `<div class="card section"><div class="section-title">${CUP_ROUNDS[c.r - 1]}</div>${last.map(l => `<div style="font-size:13px; padding:1px 0; ${l.w === car.team ? 'font-weight:800;' : ''}">${esc(CH_TEAM[l.a].n)} ${l.ga}–${l.gb} ${esc(CH_TEAM[l.b].n)}${l.pen ? ' (pen.)' : ''}</div>`).join('')}</div>`;
