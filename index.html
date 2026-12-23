@@ -2904,7 +2904,7 @@ const CH_TEAMS = (function(){
     conil: 'bl az', chipiona: 'az bl', barbate: 'ce bl', tarifa: 'ne am', vejer: 'am ro', medina: 'ro bl', paterna: 'na bl', benalup: 'gr ne',
     villamartin: 'bl gr', ubrique: 'ro bl', valdelagrana: 'az bl', villaluenga: 'na ne', alcala: 'am mo', trebujena: 'gr am', puertoserrano: 'mo bl', pradodelrey: 'ce bl'};
   [1, 2, 3, 4].forEach(d => { const seen = []; t.filter(x => x.d === d).forEach(x => { const k = PC[x.id]; if(!k) return; let c = k.split(' ').map(y => K[y]); if(seen.includes(c[0])) c = [c[1], c[0]]; seen.push(c[0]); x.c = c; }); });
-  t.find(x => x.id === 'bahiablanca').c = ['#1d4fae', '#222222']; t.find(x => x.id === 'populo').c = ['#e53935', '#ffffff', 'rb']; t.find(x => x.id === 'sanjose').c = ['#c62828', '#ffffff']; t.find(x => x.id === 'guillenmoreno').c = ['#37474f', '#ffffff']; t.find(x => x.id === 'alameda').c = ['#00838f', '#ffcc80'];
+  t.find(x => x.id === 'bahiablanca').c = ['#1d4fae', '#222222']; t.find(x => x.id === 'populo').c = ['#e53935', '#ffffff', 'rb']; t.find(x => x.id === 'sanjose').c = ['#c62828', '#ffffff']; t.find(x => x.id === 'algeciras').c = ['#ffffff', '#c62828', 'rv']; t.find(x => x.id === 'guillenmoreno').c = ['#37474f', '#ffffff']; t.find(x => x.id === 'alameda').c = ['#00838f', '#ffcc80'];
   { const fijo = ['cadiz', 'jerez', 'sanfernando', 'bahiablanca', 'sanjose', 'populo']; t.forEach(x => { if(fijo.includes(x.id) || x.c[2]) return; let h = 7; for(const ch of x.id) h = (h * 31 + ch.charCodeAt(0)) % 997; if(h % 3 === 0) x.c = [x.c[0], x.c[1], 'rv']; }); }
   return t;
 })();
