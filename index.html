@@ -3106,7 +3106,7 @@ const CH_BR_YEARS = [{y: 1, j: 10, f: 1}, {y: 2, j: 20, f: 1.12}, {y: 3, j: 30, 
 function chEco(car){ const st = chGest(car).staff && chGest(car).staff.eco; return st ? chStaffStars(st) : 0; } // estrellas del director económico (0 = no hay)
 function chEcoMult(car){ return 0.8 + 0.1 * chEco(car); }
 function chBrandPay(d, b, o, car){ return Math.max(1, Math.round(chAdBase(d) * 0.6 * b.m * o.f * chEcoMult(car))); }
-const CH_TVS = [{id: 'movistran', n: 'Movistrán', m: 1.7, maxD: 2}, {id: 'dazna', n: 'DAZNA', m: 1.35, maxD: 4}, {id: 'eurochapa', n: 'Eurochapa', m: 1.15, maxD: 5}, {id: 'golmundial', n: 'Gol Mundial', m: 1, maxD: 6}, {id: 'canalsud', n: 'Canal Sud', m: 0.85, maxD: 6}];
+const CH_TVS = [{id: 'movistran', n: 'Movistrán', m: 1.7, maxD: 2}, {id: 'dazna', n: 'DAZNA', m: 1.35, maxD: 4}, {id: 'eurochapa', n: 'Eurochapa', m: 1.15, maxD: 5}, {id: 'golmundial', n: 'Gol Mundial', m: 1, maxD: 6}, {id: 'canalsud', n: 'Onda Cadi', m: 0.85, maxD: 6}];
 function chTvPay(d, t, o, car){ return Math.max(1, Math.round(chAdBase(d) * 0.8 * t.m * o.f * chEcoMult(car))); }
 function chCtOffers(car, key, list){ const g = chGest(car), d = car.div[car.team], n = chEco(car) >= 3.5 ? 3 : 2; g[key] = g[key] || {}; if(g[key].season !== car.season || g[key].d !== d || g[key].n !== n){ g[key] = {season: car.season, d, n, ids: list.filter(b => d <= b.maxD).sort(() => Math.random() - 0.5).slice(0, n).map(b => b.id)}; } return g[key].ids.map(id => list.find(b => b.id === id)); }
 function chBrandOffers(car){ return chCtOffers(car, 'bro', CH_BRANDS); }
@@ -3665,7 +3665,7 @@ async function chAction(a, el){
     case 'ch-brand': { const g = chGest(car), b = CH_BRANDS.find(x => x.id === el.dataset.id), o = CH_BR_YEARS.find(x => x.y === Number(el.dataset.y)); if(b && o && !g.brand && chEco(car) > 0 && car.div[car.team] <= b.maxD){ g.brand = {id: b.id, pay: chBrandPay(car.div[car.team], b, o, car), left: o.j, tot: o.j}; car.news = ['👕 Firmas con ' + b.n + ' por ' + o.y + (o.y === 1 ? ' temporada' : ' temporadas') + ': tus chapas estrenan diseño.'].concat(car.news || []).slice(0, 6); chSave(); } break; }
     case 'ch-tv': { const g = chGest(car), t = CH_TVS.find(x => x.id === el.dataset.id), o = CH_BR_YEARS.find(x => x.y === Number(el.dataset.y)); if(t && o && !g.tv && chEco(car) > 0 && car.div[car.team] <= t.maxD){ g.tv = {id: t.id, pay: chTvPay(car.div[car.team], t, o, car), left: o.j, tot: o.j}; car.news = ['📺 Firmas con ' + t.n + ' por ' + o.y + (o.y === 1 ? ' temporada' : ' temporadas') + '.'].concat(car.news || []).slice(0, 6); chSave(); } break; }
     case 'ch-shop': { const g = chGest(car), cost = g.shop < CH_SHOP_MAX ? chShopCost(car, g.shop) : 0; if(g.shop < CH_SHOP_MAX && car.money >= cost && chProject(car, {shop: g.shop + 1, cost}).end >= 0){ car.money -= cost; chLed(car, 'gas', 'obras', cost); g.shop++; chSave(); } break; }
-    case 'ch-ad': { const g = chGest(car), o = CH_ADS.find(x => x.k === el.dataset.k); if(o && !g.ads){ g.ads = {pay: Math.round(chAdBase(car.div[car.team]) * o.f), left: o.j, n: o.n}; chSave(); } break; }
+    case 'ch-ad': { const g = chGest(car), o = CH_ADS.find(x => x.k === el.dataset.k); if(o && !g.ads){ g.ads = {pay: Math.round(chAdBase(car.div[car.team]) * o.f), left: o.j, n: o.n, sp: CH_SPONS[rndi(0, CH_SPONS.length - 1)]}; chSave(); } break; }
     case 'ch-lend': chLendId = chLendId === el.dataset.id ? null : el.dataset.id; break;
     case 'ch-lendto': { const c = (car.cant || []).find(x => x.id === el.dataset.id), t = el.dataset.t; if(c && !c.loan && CH_TEAM[t] && car.div[t] != null){ c.loan = {club: t, n0: chNota(c)}; c.venta = false; chLendId = null; car.news = ['🤝 ' + c.name + ' se va cedido a ' + CH_TEAM[t].n + ' una temporada.'].concat(car.news || []).slice(0, 6); chSave(); } break; }
     case 'ch-ficha': { const id = el.dataset.id, inList = car.cant.find(x => x.id === id), c = inList || car.squad.find(x => x.id === id); if(c && c.cant && (!inList || car.squad.length < CH_MAXSQ)){ openConfirm('Ficha de primer equipo', '<p class="hint">' + esc(c.name) + ' pasará a ser del primer equipo para siempre: ya no volverá a la cantera ni caduca a las 3 temporadas, podrás venderlo, pero cobrará sueldo completo. ¿Seguro?</p>', 'Dar ficha', false, () => { if(inList){ car.cant = car.cant.filter(x => x !== c); car.squad.push(c); } delete c.cant; delete c.cy; c.ct = 2; car.lineup = null; chSave(); closeModal(); render(); }); return; } break; }
@@ -3692,7 +3692,7 @@ function chStartMatch(){
   const bf = T.tr === 'defensivo' ? CHP_PRESETS[3].p : (T.tr === 'atacante' ? CHP_PRESETS[0].p : CHP_PRESETS[Math.floor(Math.random() * 4)].p);
   chM = {fx, opp: fx.opp, T, cols: [me, oc], lineup, bench, oppCaps, oppBench, botSubs: 3, dv, rough: T.tr === 'lenero', refLevel, form, botForm: bf, world: CHE.makeWorld(lineup, oppCaps), state: 'setup', score: [0, 0], shots: [10, 10], bonus: [0, 0], turn: 0, wasFree: false,
     sel: -1, aim: null, botAim: null, ev: null, shooter: -1, subs: 3, minutes: {}, goals: {}, yel: {}, red: {}, last: -1, fxs: [], parts: [], trail: [], shake: 0, hitIdx: 0, drag: -1, still: 0, acc: 0, lastT: 0, anim: 0, scale: 1, live: true};
-  { const hm = fx.pair[0] === car.team, lvl = hm ? chGest(car).stad : chStadLevel(car, fx.opp); chM.stand = {lvl, col: hm ? chM.cols[0] : chM.cols[1]}; chM.SX = 6 + lvl * 4; }
+  { const hm = fx.pair[0] === car.team, lvl = hm ? chGest(car).stad : chStadLevel(car, fx.opp); chM.stand = {lvl, col: hm ? chM.cols[0] : chM.cols[1]}; chM.SX = 6 + lvl * 4; chM.boards = hm ? chBoards(car) : null; }
   lineup.forEach(c => { chM.minutes[c.id] = 0; chM.goals[c.id] = 0; chM.yel[c.id] = 0; });
   chPlace();
 }
@@ -3859,6 +3859,14 @@ function chFrame(t){
   }
   chDraw(); chRaf = requestAnimationFrame(chFrame);
 }
+const CH_SPONS = ['Bodegas del Sur', 'Ferretería López', 'Astilleros Bahía', 'Salinas de San Fernando', 'Gaditana Seguros', 'Banco Bahía', 'Pescados Pepe', 'Autos Cádiz', 'Taller Mecánico Ruiz', 'Hotel La Caleta'];
+function chBoards(car){ // carteles de publicidad del estadio: solo con contratos
+  const g = chGest(car), out = [];
+  if(g.ads){ if(!g.ads.sp) g.ads.sp = CH_SPONS[rndi(0, CH_SPONS.length - 1)]; out.push({t: g.ads.sp, bg: '#f5f1e6', fg: '#8a1c1c'}); }
+  if(g.brand){ const b = CH_BRANDS.find(x => x.id === g.brand.id); if(b) out.push({t: b.n, bg: '#1d2b53', fg: '#ffffff'}); }
+  if(g.tv){ const t = CH_TVS.find(x => x.id === g.tv.id); if(t) out.push({t: '📺 ' + t.n, bg: '#c9282d', fg: '#ffffff'}); }
+  if(!out.length) return null; const GL = CHE.GL; return [0, 1, 2, 3].map(i => Object.assign({x: i % 2 ? CHE.GR + 6 : 4, w: i % 2 ? CHE.W - CHE.GR - 10 : GL - 10, top: i < 2}, out[i % out.length]));
+}
 function chDraw(){
   const m = chM, cv = document.getElementById('chCv'); if(!cv) return; const ctx = cv.getContext('2d'), W = CHE.W, H = CHE.H, M = CHE.M, GL = CHE.GL, GR = CHE.GR, GW = CHE.GW, NET = CHE.NET, dpr = cv._dpr || 1, w = m.world;
   const SX = m.SX || 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); if(m.stand) ctx.drawImage(chStandsCache(m, cv), 0, 0);
@@ -3866,6 +3874,7 @@ function chDraw(){
   ctx.save(); ctx.translate(m.shake > 0 ? (Math.random() - .5) * m.shake * 14 : 0, M + (m.shake > 0 ? (Math.random() - .5) * m.shake * 14 : 0));
   ctx.fillStyle = '#2f7d3a'; ctx.fillRect(0, -M, W, H + 2 * M);
   for(let i = 0; i < 12; i++){ ctx.fillStyle = i % 2 ? '#2c7a38' : '#31823d'; ctx.fillRect(0, i * H / 12, W, H / 12 + 1); }
+  if(m.boards) for(const b of m.boards){ const y = b.top ? -M + 4 : H + 6; ctx.fillStyle = b.bg; ctx.fillRect(b.x, y, b.w, 20); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.strokeRect(b.x + .5, y + .5, b.w - 1, 19); ctx.fillStyle = b.fg; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.t, b.x + b.w / 2, y + 11, b.w - 6); }
   ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, W - 2, H - 2); ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke(); ctx.beginPath(); ctx.arc(W / 2, H / 2, 46, 0, 7); ctx.stroke();
   ctx.strokeRect(W / 2 - 80, 0, 160, 70); ctx.strokeRect(W / 2 - 80, H - 70, 160, 70); ctx.strokeRect(GL, 0, GW, 26); ctx.strokeRect(GL, H - 26, GW, 26);
   for(const top of [true, false]){ const y0 = top ? -NET : H, y1 = top ? 0 : H + NET; ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(GL, Math.min(y0, y1), GW, NET); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; for(let x = GL; x <= GR; x += 8){ ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); } }
