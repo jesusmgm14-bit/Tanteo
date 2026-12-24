@@ -2955,11 +2955,15 @@ const CHE = (function(){
     }
     if(!cands.length) return null;
     cands.sort((x, y) => y.sc - x.sc);
-    let pick = cands[0];
-    if(division >= 5 && rng() < 0.30) pick = cands[Math.floor(rng() * Math.min(8, cands.length))];
-    else if(division >= 3 && rng() < 0.2) pick = cands[Math.floor(rng() * Math.min(4, cands.length))];
+    const safe = cands.filter(x => x.sc > -500); // nunca elige un tiro que acabe en su propia portería
+    if(!safe.length) return null; // sin tiro seguro: se salta ese tiro
+    let pick = safe[0];
+    if(division >= 5 && rng() < 0.30) pick = safe[Math.floor(rng() * Math.min(8, safe.length))];
+    else if(division >= 3 && rng() < 0.2) pick = safe[Math.floor(rng() * Math.min(4, safe.length))];
     const sg = SIGMA[division] || 0.1, gauss = () => (rng() + rng() + rng() - 1.5) * 1.6;
-    return {id: pick.id, ang: pick.a + gauss() * sg, power: Math.max(0.2, Math.min(1, pick.p + gauss() * sg * 0.6))};
+    const out = {id: pick.id, ang: pick.a + gauss() * sg, power: Math.max(0.2, Math.min(1, pick.p + gauss() * sg * 0.6))};
+    const chk = simulate(w, out.id, out.ang, out.power, 1 / 60, 420); if(chk.ev.goal != null && chk.ev.goal !== team) return {id: pick.id, ang: pick.a, power: pick.p};
+    return out;
   }
   return {W, H, M, GW, GL, GR, POST, NET, BR, DRAG, POSTS, REFS, lv, makeWorld, setCap, stepWorld, allStopped, analyseFoul, shoot, botChoose, setRef(l){ FOUL_V = REFS[l].f; RED_V = REFS[l].r; }, redV: () => RED_V};
 })();
@@ -4116,7 +4120,7 @@ async function chBotTurn(){
   const m = chM, team = m.turn; await chSleep(260); if(m.state !== 'bot' || !m.live) return;
   if(team === 1 && chBotSub()) return;
   const ch = CHE.botChoose(m.world, team, team === 0 ? 3 : m.dv, Math.random, team === 1 && m.rough);
-  if(!ch){ m.shots[team]--; m.turn = 1 - team; return chStartTurn(); }
+  if(!ch){ m.shots[team]--; m.turn = 1 - team; chMsg('🤖 ' + (team === 1 ? m.T.n : 'El equipo') + ' no ve tiro seguro y pasa el turno', 'bot'); return setTimeout(chStartTurn, window.__CH_FAST ? 10 : 900); }
   m.botAim = {id: ch.id, ang: ch.ang, p: ch.power}; await chSleep(520); m.botAim = null; if(m.state !== 'bot' || !m.live) return;
   chFire(ch.id, ch.ang, ch.power, team);
 }
@@ -4155,14 +4159,14 @@ function chGoal(team){
 }
 function chBotSub(){ // el rival rota: cambia a las cansadas o cubre expulsiones
   const m = chM, w = m.world; if(!m.oppBench.length) return false;
-  for(let i = 3; i < 6; i++){ const o = w.b[i]; if(!o.alive){ const inc = m.oppBench.shift(); m.oppBench.push(o.cap); CHE.setCap(o, inc); o.alive = true; o.red = false; o.yel = 0; o.x = CHE.W / 2; o.y = CHE.H * 0.2; chMsg('🔄 ' + m.T.n + ' mete a ' + inc.name + ' por el expulsado', 'bot'); chRefresh(); } }
+  for(let i = 3; i < 6; i++){ const o = w.b[i]; if(!o.alive){ const inc = m.oppBench.shift(); m.oppBench.push(o.cap); CHE.setCap(o, inc); o.alive = true; o.red = false; o.yel = 0; o.x = CHE.W / 2; o.y = CHE.H * 0.2; chMsg('🔄 ' + m.T.n + ' mete a ' + inc.name + ' por el expulsado', 'bot'); chSubBan(inc, o.cap === inc ? {name: 'el expulsado'} : {name: 'el expulsado'}); chRefresh(); } }
   if(m.botSubs <= 0 || m.shots[1] <= 1) return false;
   let wi = -1, we = 80; for(let i = 3; i < 6; i++){ const o = w.b[i]; if(o.alive && o.cap.en < we){ we = o.cap.en; wi = i; } }
   if(wi < 0) return false;
   let bi = -1, be = we + 8; m.oppBench.forEach((c, k) => { if(c.en > be){ be = c.en; bi = k; } });
   if(bi < 0 || Math.random() > 0.75) return false;
   const o = w.b[wi], out = o.cap, inc = m.oppBench.splice(bi, 1)[0]; m.oppBench.push(out); CHE.setCap(o, inc); m.botSubs--; m.shots[1]--; m.turn = 0;
-  chMsg('🔄 ' + m.T.n + ' cambia: sale ' + out.name + ', entra ' + inc.name, 'bot'); chRefresh(); setTimeout(chStartTurn, window.__CH_FAST ? 10 : 900); return true;
+  chMsg('🔄 ' + m.T.n + ' cambia: sale ' + out.name + ', entra ' + inc.name, 'bot'); chRefresh(); const dl = chSubBan(inc, out); setTimeout(chStartTurn, window.__CH_FAST ? 10 : Math.max(900, dl + 100)); return true;
 }
 /* sustituciones */
 function chMini(c){ // resumen en una línea: energía, edad, progresión, techo, ánimo y forma
