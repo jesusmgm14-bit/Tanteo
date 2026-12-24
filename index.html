@@ -501,6 +501,58 @@ body.chvin .section-title{border-bottom-width:2px}
 .chmini{font-size:11px;font-weight:600;white-space:nowrap;color:var(--muted);display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .chmenub{display:flex !important;align-items:center;gap:12px;text-align:left;padding:14px 12px !important;font-family:inherit}.chmenub .mi{font-size:28px;flex:none}.chmenub .mt{display:flex;flex-direction:column;gap:2px;min-width:0}.chmenub .mt b{font-size:16px;text-transform:uppercase}.chmenub .mt span{font-size:12px;font-weight:500;text-transform:none;white-space:normal;opacity:.8}.chsel{width:100%;padding:10px;font-size:15px;border:2px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit}
 .chfr{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:start}.chfr .chvs{align-self:center;font-size:18px;margin-top:-30px}.chfc{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:150px;text-align:center}.chfc .chmed{font-size:13px;background:var(--gold-soft);padding:1px 10px;margin-top:2px}.chfc .fn{font-weight:800;font-size:14px;line-height:1.1}.chfc.fin svg{animation:chpop .5s}@keyframes chpop{0%{transform:scale(1)}40%{transform:scale(1.25) rotate(-8deg)}100%{transform:scale(1)}}.chfr .chsel{width:100%;font-size:13px;padding:8px 6px}.chroul .rl{display:flex;align-items:center;gap:8px;margin-bottom:8px}.chroul .rs{flex:1;min-width:0;height:44px;display:flex;align-items:center;justify-content:center;text-align:center;border:2px solid var(--border);background:var(--surface);font-weight:800;font-size:12px;overflow:hidden;white-space:nowrap}.chroul .rs.go{background:var(--gold-soft,#f3e2a8)}.chroul .rs.fin{background:#bfe3c0;transform:scale(1.04);transition:transform .2s}
+
+/* ===== Chapas · Retro 90 (menús azules biselados, rejilla y paneles de juego de consola) ===== */
+body.chps{--bg:#0c0c4a;--surface:#1b1b86;--surface-2:#2a2aa8;--border:#9a9aee;--text:#ffffff;--text-muted:#c4c4ff;--accent:#f2ee3a;--accent-strong:#f2ee3a;--accent-soft:#3a3ab8;--gold:#f2ee3a;--gold-soft:#34349f;--danger:#ff7a96;--danger-soft:#5a1230;--radius:0;--shadow:none;--font-display:'Arial Black',Impact,Verdana,sans-serif;--font-body:'Trebuchet MS',Verdana,sans-serif;font-family:var(--font-body);color:#fff;background:linear-gradient(180deg,#eceaff 0,#9a8ceb 90px,#3a38b8 230px,#14146a 520px,#0a0a3c 100%) fixed}
+body.chps::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:repeating-linear-gradient(90deg,rgba(150,150,255,.12) 0 1px,transparent 1px 44px),repeating-linear-gradient(0deg,rgba(150,150,255,.12) 0 1px,transparent 1px 44px)}
+body.chps #view{position:relative;z-index:1}
+body.chps *{font-style:normal}
+body.chps h2{font-family:var(--font-display);font-style:italic;color:#14146a;text-shadow:2px 2px 0 rgba(0,0,0,.35);letter-spacing:.02em;text-transform:uppercase}
+body.chps .card{border:2px solid;border-color:#a8a8f4 #07073a #07073a #a8a8f4;border-radius:0;box-shadow:none;background:linear-gradient(180deg,#3535c0 0,#1b1b86 55%,#101062 100%);color:#fff;min-width:0}
+body.chps .section-title{font-family:var(--font-display);font-style:italic;text-transform:uppercase;font-size:13px;letter-spacing:.05em;color:#f4f1ff;text-shadow:2px 2px 0 #000;border-bottom:2px solid #c6ee2a;padding-bottom:4px;margin-bottom:8px}
+body.chps .hint,body.chps .muted{color:#c4c4ff}
+body.chps .btn{border:2px solid;border-color:#b6b6ff #07073a #07073a #b6b6ff;border-radius:0;box-shadow:none;background:linear-gradient(180deg,#4646d6 0,#2323a0 50%,#15156e 100%);color:#fff;font-family:var(--font-display);font-style:italic;text-transform:uppercase;letter-spacing:.03em;text-shadow:1px 1px 0 #000;clip-path:polygon(0 0,100% 0,96% 100%,0 100%);padding-right:14px}
+body.chps .btn.primary{background:linear-gradient(180deg,#3fae4a 0,#1d7a2a 50%,#0d4a18 100%);color:#fff;border-color:#d8f05a #052a0c #052a0c #d8f05a}
+body.chps .btn.gold{background:linear-gradient(180deg,#f6ee5a,#c7b21a);color:#161660;text-shadow:none}
+body.chps .btn.danger{background:linear-gradient(180deg,#a02050,#5e0f2c);color:#fff;border-color:#ff9ab6 #2a0414 #2a0414 #ff9ab6}
+body.chps .btn.ghost{background:transparent;border-color:transparent;clip-path:none;color:#f2ee3a}
+body.chps .btn:disabled{opacity:.5;filter:grayscale(.6)}
+body.chps .seg{gap:3px}
+body.chps .seg button{border:2px solid;border-color:#9a9aee #07073a #07073a #9a9aee;border-radius:0;background:linear-gradient(180deg,#3a3acc,#1a1a88);color:#e8e8ff;font-family:var(--font-display);font-style:italic;font-weight:900;text-transform:uppercase;text-shadow:1px 1px 0 #000;clip-path:polygon(0 0,100% 0,94% 100%,0 100%);min-width:0;overflow:hidden;font-size:10.5px;padding:8px 0 !important}
+body.chps .seg button.active{background:linear-gradient(180deg,#5656ee,#2a2ab4);color:#f2ee3a;border-color:#fff #07073a #07073a #fff}
+body.chps .chip{border:2px solid #9a9aee;border-radius:0;background:#1b1b86;color:#fff}body.chps .chip.selected{background:#f2ee3a;color:#161660;border-color:#fff}
+body.chps .chcap,body.chps .chlu,body.chps .chic,body.chps .chteam,body.chps .chsubin{border:2px solid;border-color:#d46a8c #2a0414 #2a0414 #d46a8c;border-radius:0;background:linear-gradient(90deg,#7a1838 0,#4c0e2a 70%,#34081c 100%);color:#fff;box-shadow:none}
+body.chps .chcap.cant{background:linear-gradient(90deg,#1a5a7a,#0e3550);border-color:#7ad4f0 #04182a #04182a #7ad4f0}
+body.chps .chteam.sel,body.chps .chlu.sel,body.chps .chic.sel{background:linear-gradient(90deg,#c8a010,#7a5e08);border-color:#fff2a0 #3a2a00 #3a2a00 #fff2a0}
+body.chps .chlu,body.chps .chcap{color:#fff}
+body.chps .chbar{border-radius:0;border:1px solid #000;background:#07073a;height:7px}body.chps .chbar i{background:linear-gradient(180deg,#f6f26a,#c7a800)}body.chps .chbar.w i{background:linear-gradient(180deg,#7ad4f0,#1a7aa0)}body.chps .chbar.t i{background:linear-gradient(180deg,#ff9ab6,#c0305a)}
+body.chps .cht{color:#fff}body.chps .cht th{color:#f2ee3a;font-family:var(--font-display);font-style:italic;text-transform:uppercase;border-bottom:2px solid #c6ee2a}
+body.chps .cht td{border-top:0}body.chps .cht tr:nth-child(odd) td{background:rgba(20,20,120,.55)}body.chps .cht tr:nth-child(even) td{background:rgba(60,60,190,.45)}body.chps .cht tr.me td{background:#7a6a10;color:#fff7a0;font-weight:700}
+body.chps .chhd{background:linear-gradient(180deg,#3535c0,#101062)}body.chps .chhd .hint,body.chps .chhd div{color:#fff}
+body.chps .chmsg{border-radius:0;border:2px solid #d8e24a;background:linear-gradient(180deg,#2f7a34,#0f3f16);color:#fff;text-shadow:1px 1px 0 #000;box-shadow:none}
+body.chps .chmsg.bot{background:linear-gradient(180deg,#2a4aa8,#102060);border-color:#9ab4ff}body.chps .chmsg.bad{background:linear-gradient(180deg,#a02050,#5e0f2c);border-color:#ff9ab6}
+body.chps .gp{border-radius:0;border:1.5px solid #9a9aee;background:#22229a;color:#fff}body.chps .gp.g{background:#1a6a2a}
+body.chps .chsel,body.chps select,body.chps input[type=number],body.chps input[type=text]{background:#0c0c5a;color:#fff;border:2px solid #9a9aee;border-radius:0}
+body.chps .chscore{border-radius:0;border:3px solid;border-color:#b6b6ff #07073a #07073a #b6b6ff;background:linear-gradient(180deg,#4646d6 0,#1b1b8a 60%,#0e0e5e 100%);box-shadow:none;font-family:var(--font-display);color:#fff}
+body.chps .chscore::before,body.chps .chscore::after{display:none}
+body.chps .chtm{color:#f4f1ff;text-shadow:2px 2px 0 #000;font-style:italic;letter-spacing:.04em}
+body.chps .chsc{font-family:var(--font-display);font-style:italic;color:#fff}body.chps .chsc span{background:linear-gradient(180deg,#07073a,#14146a);border:2px solid #b6b6ff;border-radius:0;text-shadow:2px 2px 0 #000;box-shadow:none}body.chps .chsc i{color:#c6ee2a}
+body.chps .chtm.turn b{color:#f2ee3a;text-shadow:2px 2px 0 #000}
+body.chps .chpause{background:#f2ee3a;border-color:#fff #07073a #07073a #fff;color:#161660;border-radius:0}
+body.chps .chpre2 button{background:linear-gradient(180deg,#4646d6,#15156e);color:#fff;border:2px solid;border-color:#b6b6ff #07073a #07073a #b6b6ff;box-shadow:none;font-style:italic;font-family:var(--font-display);text-shadow:1px 1px 0 #000}
+body.chps .chpausep,body.chps .chsub{background:rgba(5,5,50,.78)}
+body.chps .chmenub{background:linear-gradient(180deg,#4646d6,#15156e);clip-path:polygon(0 0,100% 0,95% 100%,0 100%)}
+body.chps .chwrap canvas{border-radius:0;border:3px solid #07073a;box-shadow:0 0 0 2px #9a9aee}
+body.chps .chinfo .chic{background:linear-gradient(180deg,#3535c0,#101062);border-color:#b6b6ff #07073a #07073a #b6b6ff}
+body.chps .chinfo .chic .chat em{color:#f2ee3a;opacity:1}
+body.chps .chrow,body.chps #chTurns{color:#e0e0ff}
+body.chps .tabbar,body.chps nav{background:linear-gradient(180deg,#2a2aa8,#0c0c5a);border-top:2px solid #9a9aee}
+body.chps .nbadge2{border-radius:0}
+@media (max-width:350px){body.chps .seg button{font-size:8.5px !important;letter-spacing:-.4px}}
+body.chps .seg button{font-family:'Trebuchet MS',Verdana,sans-serif;font-weight:900;font-size:10px !important;letter-spacing:-.2px;padding-left:1px !important;padding-right:3px !important;clip-path:polygon(0 0,100% 0,97% 100%,0 100%)}
+body.chps #view [style*="background:#fdecea"],body.chps #view [style*="background:#f6e9d2"],body.chps #view [style*="background:#e8f1fb"],body.chps #view [style*="background:#fff4d6"],body.chps #view [style*="background:#e2e8f6"],body.chps #view [style*="background:#dff0f2"],body.chps #view [style*="background:#dfe8e0"]{background:linear-gradient(180deg,#3a2a9a,#1a1060) !important;color:#fff}
+body.chps #view [style*="color:#"]:not([style*="background"]){filter:brightness(2.1)}
+body.chps #view .card [style*="color:#b"],body.chps #view .card [style*="color:#6"]{text-shadow:0 0 1px #000}
 </style>
 </head>
 <body>
@@ -3635,11 +3687,11 @@ function chBar(v, cls){ return `<div class="chbar ${cls || ''}"><i style="width:
 function chAvail(car){ return car.squad.filter(c => !c.susp); }
 function chAutoLineup(car){ return chAvail(car).sort((a, b) => chNota(b) * (0.75 + 0.25 * b.en / 100) - chNota(a) * (0.75 + 0.25 * a.en / 100)).slice(0, 3).map(c => c.id); }
 
-let chStyle = (function(){ try{ return localStorage.getItem('tanteo_chstyle') === 'cla' ? 'cla' : 'vin'; }catch(e){ return 'vin'; } })();
+let chStyle = (function(){ try{ const v = localStorage.getItem('tanteo_chstyle'); return v === 'cla' || v === 'ps' ? v : 'vin'; }catch(e){ return 'vin'; } })();
 function chExitHtml(){ return `<div style="text-align:right; margin:-4px 0 6px;"><button class="btn small chexit" data-action="ch-exit" title="Salir de Chapas">🚪</button></div>`; }
 function chBotHtml(car){ const v = car.botLvl || 0; return `<div class="card section"><div class="section-title">Calidad del rival</div><div class="seg" style="margin:0;">${[[-1, 'Más fácil'], [0, 'Normal'], [1, 'Más difícil']].map(x => `<button class="${v === x[0] ? 'active' : ''}" data-action="ch-bot" data-v="${x[0]}">${x[1]}</button>`).join('')}</div><div class="section-title" style="margin-top:12px;">Tiros por parte (cada equipo)</div><div class="seg" style="margin:0;">${[5, 10, 15, 20].map(n => `<button class="${(car.shotsHalf || 5) === n ? 'active' : ''}" data-action="ch-shots" data-v="${n}">${n}</button>`).join('')}</div><div class="hint" style="margin:6px 0 0;">Vale para los partidos de liga, copa y Europa de tu temporada. Se aplica al siguiente partido.</div></div>`; }
 function chPowHtml(){ return ''; }
-function chStyleHtml(){ return `<div class="card section"><div class="section-title">Estilo visual</div><div class="seg" style="margin:0;"><button class="${chStyle === 'vin' ? 'active' : ''}" data-action="ch-style" data-v="vin">Vintage</button><button class="${chStyle === 'cla' ? 'active' : ''}" data-action="ch-style" data-v="cla">Clásico</button></div></div>`; }
+function chStyleHtml(){ return `<div class="card section"><div class="section-title">Estilo visual</div><div class="seg" style="margin:0;"><button class="${chStyle === 'vin' ? 'active' : ''}" data-action="ch-style" data-v="vin">Vintage</button><button class="${chStyle === 'cla' ? 'active' : ''}" data-action="ch-style" data-v="cla">Clásico</button><button class="${chStyle === 'ps' ? 'active' : ''}" data-action="ch-style" data-v="ps">Retro 90</button></div></div>`; }
 function chFriendClose(){ if(chReal){ chCar = chReal; chReal = null; } chRes = null; chM = null; chScreen = 'hub'; chMenu = true; }
 function chMenuBtn(ic, t, d, a, extra){ return `<button class="btn block chmenub" data-action="${a}" ${extra || ''}><span class="mi">${ic}</span><span class="mt"><b>${t}</b><span>${d}</span></span></button>`; }
 function renderChMenu(){
@@ -3975,7 +4027,7 @@ async function chAction(a, el){
     case 'ch-exit': if(chCar && chCar.friendly) chFriendClose(); chMenu = true; chPicking = false; if(chScreen === 'friend') chScreen = 'hub'; currentView = 'partida'; render(); window.scrollTo(0, 0); return;
     case 'ch-goto': { chTab = 'gestion'; const kw = el.dataset.s; chScreen = 'hub'; render(); setTimeout(() => { const t = Array.from(document.querySelectorAll('#view .section-title')).find(x => x.textContent.includes(kw)); if(t) t.scrollIntoView({block: 'start'}); }, 30); return; }
     case 'ch-tab': chTab = el.dataset.v; break;
-    case 'ch-style': chStyle = el.dataset.v === 'cla' ? 'cla' : 'vin'; try{ localStorage.setItem('tanteo_chstyle', chStyle); }catch(e){} break;
+    case 'ch-style': chStyle = el.dataset.v === 'cla' ? 'cla' : (el.dataset.v === 'ps' ? 'ps' : 'vin'); try{ localStorage.setItem('tanteo_chstyle', chStyle); }catch(e){} break;
     case 'ch-divview': chDivView = Number(el.dataset.v); break;
     case 'ch-back': chScreen = 'hub'; break;
     case 'ch-pre': chKind = el.dataset.kind || 'liga'; chScreen = 'pre'; car.lineup = chAutoLineup(car); break;
@@ -4492,6 +4544,7 @@ function render(){
   tabsEl.hidden = scoring || currentView === 'chapas';
   document.body.classList.toggle('inch', currentView === 'chapas');
   document.body.classList.toggle('chvin', currentView === 'chapas' && chStyle === 'vin');
+  document.body.classList.toggle('chps', currentView === 'chapas' && chStyle === 'ps');
   document.body.classList.toggle('bplay', (currentView === 'bot' && botScreen === 'play' && !!botLive) || (currentView === 'chapas' && chScreen === 'play' && !!chM));
   document.querySelector('.app').style.paddingBottom = (scoring || currentView === 'chapas') ? '' : 'calc(84px + env(safe-area-inset-bottom))';
   Array.from(tabsEl.children).forEach(btn => btn.classList.toggle('active', btn.dataset.view === currentView));
