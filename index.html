@@ -497,6 +497,9 @@ body.chvin .section-title{border-bottom-width:2px}
 .rolopt{display:flex !important;flex-direction:column;align-items:flex-start !important;text-align:left;width:100%;margin-bottom:6px;gap:2px;font-family:inherit;text-transform:none !important;letter-spacing:0 !important;font-size:13px !important;line-height:1.25}.rolopt span{font-size:11px;font-weight:500;white-space:normal;opacity:.85}
 .stf2{display:flex !important;flex-wrap:nowrap;gap:4px;align-items:stretch}.stf2 span{display:flex;align-items:center;flex:0 1 auto;min-width:0;padding:1px 4px !important;font-size:10.5px !important}.stfb{flex:1 0 54px;min-width:54px;text-align:center;line-height:1.2;border-radius:0 !important;margin:0;padding:2px 2px !important;font-size:11px !important;white-space:nowrap}
 .chbuy{flex:none;width:68px;min-width:68px;margin:0 !important;border-radius:0 !important;text-align:center;line-height:1.25;padding:4px 2px !important;font-size:12px !important;white-space:nowrap}
+.chtac{display:flex !important;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding:6px 2px !important;min-width:0;line-height:1.1}.chtac svg{width:40px;height:54px;flex:none;margin:0 !important}.chtac span{font-size:11px;white-space:nowrap;text-transform:none}
+.chmini{font-size:11px;font-weight:600;white-space:nowrap;color:var(--muted);display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.chmenub{display:flex !important;align-items:center;gap:12px;text-align:left;padding:14px 12px !important;font-family:inherit}.chmenub .mi{font-size:28px;flex:none}.chmenub .mt{display:flex;flex-direction:column;gap:2px;min-width:0}.chmenub .mt b{font-size:16px;text-transform:uppercase}.chmenub .mt span{font-size:12px;font-weight:500;text-transform:none;white-space:normal;opacity:.8}.chsel{width:100%;padding:10px;font-size:15px;border:2px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit}
 </style>
 </head>
 <body>
@@ -2866,8 +2869,8 @@ function renderBotRecord(){
 const CHE = (function(){
   const W = 360, H = 600, M = 30, GW = 132, POST = 5, NET = 22, BR = 9, DRAG = 95, VMAX = 1060;
   const GL = (W - GW) / 2, GR = (W + GW) / 2, POSTS = [[GL, 0], [GR, 0], [GL, H], [GR, H]];
-  const REFS = {suave: {f: 560, r: 950, n: 'Permisivo'}, normal: {f: 340, r: 760, n: 'Normal'}, riguroso: {f: 190, r: 560, n: 'Riguroso'}};
-  let FOUL_V = 340, RED_V = 760;
+  const REFS = {suave: {f: 300, r: 950, n: 'Permisivo'}, normal: {f: 130, r: 760, n: 'Normal'}, riguroso: {f: 70, r: 560, n: 'Riguroso'}};
+  let FOUL_V = 130, RED_V = 760;
   const lv = x => 1 + 4 * (Math.max(1, Math.min(99, x)) - 1) / 98;
   function mk(team, id){ return {x: 0, y: 0, vx: 0, vy: 0, r: 16, m: 1.4, k: 2.7, team, id, alive: true, yel: 0, red: false}; }
   function setCap(o, c){ o.cap = c; o.name = c.name; o.r = 12 + 2.5 * lv(c.tam); o.m = 0.8 + 0.22 * lv(c.peso) * (0.85 + 0.05 * lv(c.tam)); o.pot = c.pot; }
@@ -2920,8 +2923,8 @@ const CHE = (function(){
     for(const h of hits){
       if(h.a === 6 || h.b === 6){ touched = true; continue; }
       if(touched) continue;
-      const other = h.a === shooter ? h.b : (h.b === shooter ? h.a : -1);
-      if(other >= 0 && w.b[other].team !== w.b[shooter].team && h.v >= FOUL_V) return {by: shooter, on: other, v: h.v};
+      const A = w.b[h.a], B = w.b[h.b], st = w.b[shooter].team;
+      if(A.team < 2 && B.team < 2 && A.team !== B.team && h.v >= FOUL_V){ const mine = A.team === st ? h.a : h.b; return {by: mine, on: mine === h.a ? h.b : h.a, v: h.v}; }
     }
     return null;
   }
@@ -2933,7 +2936,7 @@ const CHE = (function(){
     for(let s = 0; s < maxSteps && ev.goal == null; s++){ stepWorld(w, dt, ev); if(allStopped(w)){ if(++still > 4) break; } else still = 0; }
     return {w, ev, foul: analyseFoul(w, id, ev.hits)};
   }
-  const SIGMA = {6: 0.30, 5: 0.24, 4: 0.17, 3: 0.11, 2: 0.06, 1: 0.025};
+  const SIGMA = {6: 0.22, 5: 0.18, 4: 0.14, 3: 0.11, 2: 0.06, 1: 0.025};
   function botChoose(w, team, division, rng, rough){
     const ball = w.b[6], goal = {x: W / 2, y: team === 0 ? 0 : H}, own = {x: W / 2, y: team === 0 ? H : 0}, cands = [];
     for(let i = 0; i < 3; i++){
@@ -2953,7 +2956,7 @@ const CHE = (function(){
     if(!cands.length) return null;
     cands.sort((x, y) => y.sc - x.sc);
     let pick = cands[0];
-    if(division >= 5 && rng() < 0.45) pick = cands[Math.floor(rng() * Math.min(8, cands.length))];
+    if(division >= 5 && rng() < 0.30) pick = cands[Math.floor(rng() * Math.min(8, cands.length))];
     else if(division >= 3 && rng() < 0.2) pick = cands[Math.floor(rng() * Math.min(4, cands.length))];
     const sg = SIGMA[division] || 0.1, gauss = () => (rng() + rng() + rng() - 1.5) * 1.6;
     return {id: pick.id, ang: pick.a + gauss() * sg, power: Math.max(0.2, Math.min(1, pick.p + gauss() * sg * 0.6))};
@@ -3610,10 +3613,10 @@ function chNewSeason(car, sum){
 }
 
 /* ---------- Chapas: pantallas y partido ---------- */
-let chKind = 'liga', chCar = null, chScreen = 'hub', chTab = 'liga', chDivView = null, chSel = null, chPickCols = null, chM = null, chRes = null, chSum = null, chForce = false, chRaf = 0;
-function chFx(){ return chKind === 'copa' ? chCupFixture(chCar) : (chKind === 'eu' ? chEuFixture(chCar) : chNextFixture(chCar)); }
-function chSave(){ try{ Store.setChapas(chCar); }catch(e){} }
-function chOnStore(doc){ if((chScreen === 'play' && chM) || chScreen === 'pen') return; chCar = doc; if(doc && CH_TEAMS.some(t => !doc.div[t.id])){ CH_TEAMS.forEach(t => { if(!doc.div[t.id]) doc.div[t.id] = t.d; }); chBuildSeason(doc); doc.news = ['🆕 La liga crece: 8 equipos por división y 14 jornadas. Se reinicia la temporada actual.'].concat(doc.news || []).slice(0, 6); chSave(); }
+let chFrLvl = 0, chMenu = true, chPicking = false, chReal = null, chFrA = '', chFrB = '', chKind = 'liga', chCar = null, chScreen = 'hub', chTab = 'liga', chDivView = null, chSel = null, chPickCols = null, chM = null, chRes = null, chSum = null, chForce = false, chRaf = 0;
+function chFx(){ if(chCar && chCar.friendly) return {home: true, opp: chFrB, pair: [chCar.team, chFrB], friendly: true}; return chKind === 'copa' ? chCupFixture(chCar) : (chKind === 'eu' ? chEuFixture(chCar) : chNextFixture(chCar)); }
+function chSave(){ if(chCar && chCar.friendly) return; try{ Store.setChapas(chCar); }catch(e){} }
+function chOnStore(doc){ if(chReal){ chReal = doc; return; } if((chScreen === 'play' && chM) || chScreen === 'pen') return; chCar = doc; if(doc && CH_TEAMS.some(t => !doc.div[t.id])){ CH_TEAMS.forEach(t => { if(!doc.div[t.id]) doc.div[t.id] = t.d; }); chBuildSeason(doc); doc.news = ['🆕 La liga crece: 8 equipos por división y 14 jornadas. Se reinicia la temporada actual.'].concat(doc.news || []).slice(0, 6); chSave(); }
   if(currentView === 'chapas') render(); }
 function chShade(hex, f){ const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, a = Math.abs(f); r = Math.round(r + (t - r) * a); g = Math.round(g + (t - g) * a); b = Math.round(b + (t - b) * a); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
 function chDist(a, b){ const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); return Math.hypot((x >> 16) - (y >> 16), ((x >> 8) & 255) - ((y >> 8) & 255), (x & 255) - (y & 255)); }
@@ -3628,9 +3631,28 @@ function chAutoLineup(car){ return chAvail(car).sort((a, b) => chNota(b) * (0.75
 
 let chStyle = (function(){ try{ return localStorage.getItem('tanteo_chstyle') === 'cla' ? 'cla' : 'vin'; }catch(e){ return 'vin'; } })();
 function chExitHtml(){ return `<div style="text-align:right; margin:-4px 0 6px;"><button class="btn small chexit" data-action="ch-exit" title="Salir de Chapas">🚪</button></div>`; }
+function chBotHtml(car){ const v = car.botLvl || 0; return `<div class="card section"><div class="section-title">Calidad del rival</div><div class="seg" style="margin:0;">${[[-1, 'Más fácil'], [0, 'Normal'], [1, 'Más difícil']].map(x => `<button class="${v === x[0] ? 'active' : ''}" data-action="ch-bot" data-v="${x[0]}">${x[1]}</button>`).join('')}</div></div>`; }
 function chStyleHtml(){ return `<div class="card section"><div class="section-title">Estilo visual</div><div class="seg" style="margin:0;"><button class="${chStyle === 'vin' ? 'active' : ''}" data-action="ch-style" data-v="vin">Vintage</button><button class="${chStyle === 'cla' ? 'active' : ''}" data-action="ch-style" data-v="cla">Clásico</button></div></div>`; }
+function chFriendClose(){ if(chReal){ chCar = chReal; chReal = null; } chRes = null; chM = null; chScreen = 'hub'; chMenu = true; }
+function chMenuBtn(ic, t, d, a, extra){ return `<button class="btn block chmenub" data-action="${a}" ${extra || ''}><span class="mi">${ic}</span><span class="mt"><b>${t}</b><span>${d}</span></span></button>`; }
+function renderChMenu(){
+  const real = chReal || chCar, has = !!real && !real.friendly;
+  const info = has ? esc(CH_TEAM[real.team].n) + ' · ' + chFmtDiv(real.div[real.team]) + ' · temporada ' + real.season + ' · jornada ' + Math.min(real.jor + 1, CH_JORS) + '/' + CH_JORS : 'Aún no tienes ninguna';
+  viewEl.innerHTML = chExitHtml() + `<h2 style="margin:0 0 10px; font-family:var(--font-display);">⚽ Chapas</h2>` + chStyleHtml()
+    + `<div style="display:grid; gap:10px; margin-top:10px;">` + chMenuBtn('▶️', 'Seguir temporada', info, 'ch-menu-go', has ? '' : 'disabled')
+    + chMenuBtn('🆕', 'Temporada nueva', has ? 'Empiezas de cero: se borra la actual' : 'Elige equipo y empieza la liga', 'ch-menu-new', has ? 'data-ask="Empezar una temporada nueva borra tu temporada actual (plantilla, dinero, historial). ¿Seguro?"' : '')
+    + chMenuBtn('🤝', 'Amistoso', 'Un partido suelto entre dos equipos; no cuenta para tu temporada', 'ch-menu-fr') + `</div>`;
+}
+function renderChFriend(){
+  const opts = sel => [1, 2, 3, 4, 5, 6].map(d => `<optgroup label="${chFmtDiv(d)}">${CH_TEAMS.filter(t => t.d === d).sort((a, b) => b.q - a.q).map(t => `<option value="${t.id}" ${sel === t.id ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</optgroup>`).join('');
+  if(!chFrA) chFrA = (chCar && !chCar.friendly ? chCar.team : 'cadiz'); if(!chFrB) chFrB = chFrA === 'cadiz' ? 'jerez' : 'cadiz';
+  viewEl.innerHTML = chExitHtml() + `<button class="btn small ghost" data-action="ch-menu-back">◂ Menú</button><h2 style="margin:6px 0 10px; font-family:var(--font-display);">🤝 Amistoso</h2><div class="card section"><div class="section-title">Tu equipo</div><select id="chFrA" class="chsel">${opts(chFrA)}</select><div class="section-title" style="margin-top:12px;">Rival</div><select id="chFrB" class="chsel">${opts(chFrB)}</select><div class="section-title" style="margin-top:12px;">Calidad del bot</div><div class="seg" style="margin:0;">${[[0, 'Auto'], [1, 'Fácil'], [2, 'Normal'], [3, 'Difícil'], [4, 'Experto']].map(x => `<button class="${chFrLvl === x[0] ? 'active' : ''}" data-action="ch-frlvl" data-v="${x[0]}">${x[1]}</button>`).join('')}</div><button class="btn primary block" style="margin-top:14px;" data-action="ch-fr-go">Jugar amistoso ▸</button></div>`;
+  document.getElementById('chFrA').onchange = e => { chFrA = e.target.value; }; document.getElementById('chFrB').onchange = e => { chFrB = e.target.value; };
+}
 function renderChapas(){
-  if(!chCar) return renderChPick();
+  if(chCar && chCar.friendly && chScreen === 'hub') chFriendClose();
+  if(chMenu && !(chCar && chCar.friendly)) return chScreen === 'friend' ? renderChFriend() : renderChMenu();
+  if(!chCar || chPicking) return renderChPick();
   if(chScreen === 'pre') return renderChPre();
   if(chScreen === 'play') return renderChPlay();
   if(chScreen === 'pen') return renderChPen();
@@ -3640,7 +3662,7 @@ function renderChapas(){
   return renderChHub();
 }
 function renderChPick(){
-  let html = chExitHtml() + `<h2 style="margin:0 0 4px; font-family:var(--font-display);">⚽ Liga de chapas</h2><div class="hint" style="margin:0 0 10px;">Elige tu equipo. Empiezas en su división y puedes subir hasta lo más alto.</div>` + chStyleHtml();
+  let html = chExitHtml() + `<button class="btn small ghost" data-action="ch-menu-back">◂ Menú</button><h2 style="margin:6px 0 4px; font-family:var(--font-display);">⚽ Liga de chapas</h2><div class="hint" style="margin:0 0 10px;">Elige tu equipo. Empiezas en su división y puedes subir hasta lo más alto.</div>` + chStyleHtml();
   if(chSel){
     const T = CH_TEAM[chSel], cols = chPickCols || T.c;
     html += `<div class="card section"><div style="display:flex; gap:12px; align-items:center;">${chSvg(cols, 64, '1')}<div><div style="font-weight:800; font-size:18px;">${esc(T.n)}</div><div class="hint" style="margin:0;">${chFmtDiv(T.d)} · ${esc(CH_TRAIT[T.tr])}</div></div></div>
@@ -3847,7 +3869,7 @@ function chProfileHtml(){
 }
 function chClubHtml(){
   const car = chCar, cols = chCols(car.team);
-  let html = chStyleHtml() + `<div class="card section"><div class="section-title">Colores del equipo</div><div style="display:flex; gap:14px; align-items:center;">${chSvg(cols, 44, '1')}<label class="hint" style="margin:0;">Chapa <input type="color" id="chCa" value="${cols[0]}" style="vertical-align:middle;"></label><label class="hint" style="margin:0;">Borde <input type="color" id="chCb" value="${cols[1]}" style="vertical-align:middle;"></label></div></div>`;
+  let html = chStyleHtml() + chBotHtml(car) + `<div class="card section"><div class="section-title">Colores del equipo</div><div style="display:flex; gap:14px; align-items:center;">${chSvg(cols, 44, '1')}<label class="hint" style="margin:0;">Chapa <input type="color" id="chCa" value="${cols[0]}" style="vertical-align:middle;"></label><label class="hint" style="margin:0;">Borde <input type="color" id="chCb" value="${cols[1]}" style="vertical-align:middle;"></label></div></div>`;
   html += chProfileHtml();
   html += `<div class="card section"><div class="section-title">Historial</div>${car.hist.length ? car.hist.slice().reverse().map(h => `<div style="padding:3px 0; font-size:14px;">Temporada ${h.season}${h.team ? ' · ' + esc(CH_TEAM[h.team].n) : ''}: ${chOrd(h.pos)} en ${chFmtDiv(h.div)}${h.champ ? ' 🏆' : ''}${h.cup ? '<br><span class="hint" style="margin:0;">Copa: ' + esc(h.cup) + '</span>' : ''}${h.nd < h.div ? ' · ⬆️ asciende' : (h.nd > h.div ? ' · ⬇️ desciende' : '')}${h.best ? `<br><span class="hint" style="margin:0;">Mejor chapa: ${esc(h.best.name)} (${h.best.gl} goles)</span>` : ''}</div>`).join('') : '<div class="hint">Aún no has terminado ninguna temporada.</div>'}</div>`;
   if(car.hall && car.hall.length) html += `<div class="card section"><div class="section-title">Salón de la fama</div>${car.hall.map(h => `<div style="font-size:14px; padding:2px 0;">${esc(h.name)} · nota ${h.nota} · ${h.min}′ · ${h.gl} goles</div>`).join('')}</div>`;
@@ -3857,7 +3879,7 @@ function chClubHtml(){
 function chFormSvg(pts, on){ return `<svg viewBox="0 0 30 40" width="34" height="46" style="display:block; margin:0 auto 2px;"><rect x="0.5" y="0.5" width="29" height="39" rx="3" fill="${on ? '#cfe8d3' : '#e6efe8'}" stroke="#8aa593"/><line x1="0" y1="20" x2="30" y2="20" stroke="#8aa593"/>${pts.map(q => `<circle cx="${(q[0] * 30).toFixed(1)}" cy="${((1 - q[1]) * 40 + 0).toFixed(1)}" r="3.2" fill="#2f6d4a"/>`).join('')}</svg>`; }
 function chTacHtml(car){
   const f = car.form || CHP_PRESETS[0].p, k = CHP_PRESETS.findIndex(q => q.p.every((pt, i) => Math.abs(pt[0] - f[i][0]) < 0.01 && Math.abs(pt[1] - f[i][1]) < 0.01));
-  return `<div class="section-title" style="margin:10px 2px 6px;">Táctica</div><div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px;">${CHP_PRESETS.map((q, i) => `<button class="btn small ${k === i ? 'primary' : ''}" style="padding:6px 2px; font-size:11px; line-height:1.15;" data-action="ch-tac" data-k="${i}">${chFormSvg(q.p, k === i)}${q.n}</button>`).join('')}</div><div class="hint" style="margin:4px 0 0;">${k < 0 ? 'Posición personalizada (la de tu última colocación). ' : ''}Podrás ajustarla arrastrando las chapas antes de sacar.</div>`;
+  return `<div class="section-title" style="margin:10px 2px 6px;">Táctica</div><div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px;">${CHP_PRESETS.map((q, i) => `<button class="btn small chtac ${k === i ? 'primary' : ''}" data-action="ch-tac" data-k="${i}">${chFormSvg(q.p, k === i)}<span>${['2 + 1', '1 + 2', 'Línea 3', 'Muro'][i]}</span></button>`).join('')}</div><div class="hint" style="margin:4px 0 0;">${k < 0 ? 'Posición personalizada (la de tu última colocación). ' : ''}Podrás ajustarla arrastrando las chapas antes de sacar.</div>`;
 }
 function renderChPre(){
   const car = chCar, fx = chFx(); if(!fx){ chScreen = 'hub'; return renderChHub(); }
@@ -3868,13 +3890,14 @@ function renderChPre(){
   html += chTacHtml(car) + `<div class="section-title" style="margin:10px 2px 6px;">Elige tus 3 titulares (${car.lineup.length}/3)</div>`;
   car.squad.slice().sort((a, b) => chNota(b) - chNota(a)).forEach(c => {
     const on = car.lineup.includes(c.id);
-    html += `<button class="chlu ${on ? 'sel' : ''} ${c.susp ? 'off' : ''}" data-action="ch-lu" data-id="${c.id}" ${c.susp ? 'disabled' : ''}><span class="chn">${chNota(c)}</span><span style="flex:1; text-align:left;"><b>${esc(c.name)}</b> <span class="hint" style="margin:0;">${chRole(c)}</span><br><span class="hint" style="margin:0;">⚡ ${Math.round(c.en)}%${c.susp ? (c.inj ? ' · ' + CH_INJ[c.injK || 0].ic + ' ' + esc(c.injName || 'lesionada') + ' ' + c.susp + ' jor.' : ' · 🟥 sancionada') : ''}${c.yelS ? ' · 🟨' + c.yelS : ''}</span></span><span>${on ? '✅' : ''}</span></button>`;
+    html += `<button class="chlu ${on ? 'sel' : ''} ${c.susp ? 'off' : ''}" data-action="ch-lu" data-id="${c.id}" ${c.susp ? 'disabled' : ''}><span class="chn">${chNota(c)}</span><span style="flex:1; text-align:left;"><b>${esc(c.name)}</b> <span class="hint" style="margin:0;">${chRole(c)}</span><br>${c.susp ? '' : chMini(c)}<span class="hint" style="margin:0;">${c.susp ? (c.inj ? ' · ' + CH_INJ[c.injK || 0].ic + ' ' + esc(c.injName || 'lesionada') + ' ' + c.susp + ' jor.' : ' · 🟥 sancionada') : ''}${c.yelS ? ' 🟨' + c.yelS : ''}</span></span><span>${on ? '✅' : ''}</span></button>`;
   });
   html += `<div class="hint" style="margin:8px 0;">Las no elegidas se quedan de suplentes: puedes hacer hasta 3 cambios (cada uno cuesta un tiro, salvo si entra un canterano: ese es gratis).</div><button class="btn primary block" data-action="ch-go" ${car.lineup.length === 3 ? '' : 'disabled'}>Colocar y jugar ▸</button>`;
   viewEl.innerHTML = html;
 }
 function renderChResult(){
   const r = chRes; if(!r){ chScreen = 'hub'; return renderChHub(); }
+  if(r.friendly){ const T0 = CH_TEAM[r.opp], w0 = r.gf > r.ga; viewEl.innerHTML = `<div class="card section" style="text-align:center;"><div style="font-size:30px;">${w0 ? '🏆' : (r.gf === r.ga ? '🤝' : '😕')}</div><div style="font-weight:800; font-size:18px;">Amistoso · ${w0 ? 'victoria' : (r.gf === r.ga ? 'empate' : 'derrota')}</div><div style="display:flex; align-items:center; justify-content:center; gap:12px; margin:8px 0;">${chSvg(chCols(chCar.team), 38)}<span style="font-size:32px; font-weight:800;">${r.gf} – ${r.ga}</span>${chSvg(T0.c, 38)}</div><div class="hint" style="margin:0;">${esc(CH_TEAM[chCar.team].n)} vs ${esc(T0.n)} · no cuenta para tu temporada</div></div><button class="btn primary block" data-action="ch-fclose">Volver al menú ▸</button>`; return; }
   const T = CH_TEAM[r.opp], w = r.gf > r.ga;
   let html = `<div class="card section" style="text-align:center;"><div style="font-size:30px;">${w ? '🏆' : (r.gf === r.ga ? '🤝' : '😕')}</div><div style="font-weight:800; font-size:18px;">${w ? '¡Victoria!' : (r.gf === r.ga ? 'Empate' : 'Derrota')}</div>${r.pen ? `<div style="font-weight:800; color:${r.pen.won ? 'var(--accent)' : '#b42318'};">🎯 Penaltis: ${r.pen.won ? 'los ganas' : 'los pierdes'}${r.pen.liga ? ' · ' + (r.pen.won ? '+2 puntos' : '+1 punto') : ''}</div>` : ''}
     <div style="display:flex; align-items:center; justify-content:center; gap:12px; margin:8px 0;">${chSvg(chCols(chCar.team), 38)}<span style="font-size:32px; font-weight:800;">${r.gf} – ${r.ga}</span>${chSvg(T.c, 38)}</div><div class="hint" style="margin:0;">vs ${esc(T.n)}${r.sim ? ' · simulado' : ''}${r.cup ? ' · ' + esc(r.cup.label || 'Copa') + ' ' + esc(r.cup.round) : ''}</div>${r.cup && r.cup.pen ? '<div style="margin-top:6px; font-weight:700;">Penaltis: ' + (r.cup.won ? '¡los ganas!' : 'los pierdes') + '</div>' : ''}${r.cup ? '<div style="margin-top:6px; font-weight:800;">' + (r.cup.won ? (r.cup.round === 'Final' ? '🏆 ¡CAMPEONES DE COPA!' : '➡️ Pasas de ronda') : '❌ Eliminados de la copa') + '</div>' : ''}</div>`;
@@ -3919,8 +3942,16 @@ async function chAction(a, el){
   switch(a){
     case 'ch-pick': chSel = el.dataset.id; chPickCols = null; renderChPick(); window.scrollTo(0, 0); return;
     case 'ch-colreset': chPickCols = null; renderChPick(); return;
-    case 'ch-start': chCar = chNewCareer(chSel, chPickCols); chScreen = 'hub'; chTab = 'liga'; chSave(); break;
-    case 'ch-exit': currentView = 'partida'; render(); window.scrollTo(0, 0); return;
+    case 'ch-start': chCar = chNewCareer(chSel, chPickCols); chScreen = 'hub'; chTab = 'liga'; chPicking = false; chMenu = false; chSave(); break;
+    case 'ch-bot': car.botLvl = Number(el.dataset.v) || 0; chSave(); break;
+    case 'ch-frlvl': chFrLvl = Number(el.dataset.v) || 0; renderChFriend(); return;
+    case 'ch-menu-go': if(chCar){ chMenu = false; chScreen = 'hub'; } break;
+    case 'ch-menu-new': chMenu = false; chPicking = true; chSel = null; chPickCols = null; chScreen = 'hub'; break;
+    case 'ch-menu-fr': chScreen = 'friend'; chMenu = true; break;
+    case 'ch-menu-back': chPicking = false; chMenu = true; chScreen = 'hub'; break;
+    case 'ch-fr-go': { if(!chFrA || !chFrB || chFrA === chFrB){ toast && toast('Elige dos equipos distintos'); return; } chReal = chCar; chCar = chNewCareer(chFrA, null); chCar.friendly = true; chKind = 'liga'; chCar.lineup = chAutoLineup(chCar); chMenu = false; chScreen = 'pre'; break; }
+    case 'ch-fclose': chFriendClose(); break;
+    case 'ch-exit': if(chCar && chCar.friendly) chFriendClose(); chMenu = true; chPicking = false; if(chScreen === 'friend') chScreen = 'hub'; currentView = 'partida'; render(); window.scrollTo(0, 0); return;
     case 'ch-goto': { chTab = 'gestion'; const kw = el.dataset.s; chScreen = 'hub'; render(); setTimeout(() => { const t = Array.from(document.querySelectorAll('#view .section-title')).find(x => x.textContent.includes(kw)); if(t) t.scrollIntoView({block: 'start'}); }, 30); return; }
     case 'ch-tab': chTab = el.dataset.v; break;
     case 'ch-style': chStyle = el.dataset.v === 'cla' ? 'cla' : 'vin'; try{ localStorage.setItem('tanteo_chstyle', chStyle); }catch(e){} break;
@@ -3989,7 +4020,7 @@ function chStartMatch(){
   let oc = T.c.slice(); if(chDist(me[0], oc[0]) < 120){ oc = [oc[1], oc[0]]; if(chDist(me[0], oc[0]) < 120) oc = ['#c0392b', '#ffffff']; }
   const lineup = car.lineup.map(id => car.squad.find(c => c.id === id)), bench = car.squad.filter(c => !car.lineup.includes(c.id) && !c.susp);
   const refLevel = ['suave', 'normal', 'normal', 'riguroso'][Math.floor(Math.random() * 4)]; CHE.setRef(refLevel);
-  const squad6 = chCapsFor(fx.opp, qEff), dv = chQDiv(qEff), ord = squad6.map(c => ({c, k: chNota(c) + rnd(-8, 8)})).sort((a, b) => b.k - a.k).map(x => x.c), oppCaps = ord.slice(0, 3), oppBench = ord.slice(3);
+  const squad6 = chCapsFor(fx.opp, qEff), dv = (car.friendly && chFrLvl) ? [0, 5, 3, 2, 1][chFrLvl] : Math.max(1, Math.min(6, chQDiv(qEff) - (car.botLvl || 0))), ord = squad6.map(c => ({c, k: chNota(c) + rnd(-8, 8)})).sort((a, b) => b.k - a.k).map(x => x.c), oppCaps = ord.slice(0, 3), oppBench = ord.slice(3);
   const form = car.form || CHP_PRESETS[0].p.map(q => q.slice());
   const bf = T.tr === 'defensivo' ? CHP_PRESETS[3].p : (T.tr === 'atacante' ? CHP_PRESETS[0].p : CHP_PRESETS[Math.floor(Math.random() * 4)].p);
   chM = {fx, opp: fx.opp, T, cols: [me, oc], lineup, bench, oppCaps, oppBench, botSubs: 3, dv, rough: T.tr === 'lenero', refLevel, form, botForm: bf, world: CHE.makeWorld(lineup, oppCaps), state: 'setup', score: [0, 0], shots: [10, 10], bonus: [0, 0], turn: 0, wasFree: false,
@@ -4072,8 +4103,8 @@ function chStartTurn(){
     m._fin = true; m.state = 'half'; chRefresh(); chBanner('half', '🏁', 'FINAL DEL<br>PARTIDO', m.score[0] + ' – ' + m.score[1] + ' · ' + esc(CH_TEAM[chCar.team].n) + ' vs ' + esc(m.T.n), null, 2300); setTimeout(() => { if(m.live) chEnd(false); }, 2400); return;
   }
   if(!m.half2 && m.shots[0] + m.shots[1] <= 10){ // descanso: fin de la primera parte y arranque de la segunda
-    m.half2 = true; if(!window.__CH_FAST){ m.state = 'half'; chRefresh(); chBanner('half', '⏸️', 'FIN DE LA<br>1ª PARTE', m.score[0] + ' – ' + m.score[1] + ' · ' + esc(CH_TEAM[chCar.team].n) + ' vs ' + esc(m.T.n), null, 1900);
-      setTimeout(() => { if(!m.live) return; chBanner('h2', '🔔', '¡EMPIEZA LA<br>2ª PARTE!', '¡A jugar!', null, 1500); setTimeout(() => { if(m.live) chStartTurn(); }, 1500); }, 2000); return; }
+    m.half2 = true; if(window.__CH_FAST){ chPlace(); m.turn = 1; m.bonus = [0, 0]; m.wasFree = false; } if(!window.__CH_FAST){ m.state = 'half'; chRefresh(); chBanner('half', '⏸️', 'FIN DE LA<br>1ª PARTE', m.score[0] + ' – ' + m.score[1] + ' · ' + esc(CH_TEAM[chCar.team].n) + ' vs ' + esc(m.T.n), null, 1900);
+      setTimeout(() => { if(!m.live) return; chBanner('h2', '🔔', '¡EMPIEZA LA<br>2ª PARTE!', 'Saque de centro · saca ' + esc(m.T.n), null, 1500); chPlace(); m.turn = 1; m.bonus = [0, 0]; m.wasFree = false; setTimeout(() => { if(m.live) chStartTurn(); }, 1500); }, 2000); return; }
   }
   if(m.bonus[m.turn] <= 0 && m.shots[m.turn] <= 0) m.turn = 1 - m.turn;
   if(!chAlive(m.turn).length) m.turn = 1 - m.turn;
@@ -4134,14 +4165,18 @@ function chBotSub(){ // el rival rota: cambia a las cansadas o cubre expulsiones
   chMsg('🔄 ' + m.T.n + ' cambia: sale ' + out.name + ', entra ' + inc.name, 'bot'); chRefresh(); setTimeout(chStartTurn, window.__CH_FAST ? 10 : 900); return true;
 }
 /* sustituciones */
+function chMini(c){ // resumen en una línea: energía, edad, progresión, techo, ánimo y forma
+  const tr = chTrend(c), md = chMoodTxt(c), fm = chFormTxt(c), pro = c.cant ? '' : ' · techo ' + chTechE(c);
+  return `<span class="chmini">⚡${Math.round(c.en)}% · ${c.age} ${c.age === 1 ? 'año' : 'años'} · <b style="color:${tr.col};">${tr.ic}</b>${pro} · ${md.ic}${fm.ic}</span>`;
+}
 function chSubOpen(){
   const m = chM, p = document.getElementById('chSubP'); if(!p || m.state !== 'aim') return;
   const dead = m.world.b.slice(0, 3).some(o => !o.alive);
   p.hidden = false; m.subOut = null;
   const draw = () => {
     p.innerHTML = `<div class="chsubin"><div class="section-title">${m.subOut == null ? '¿Quién sale?' : '¿Quién entra?'}</div>${m.subOut == null ?
-      m.lineup.map((c, i) => `<button class="chlu" data-out="${i}" ${(m.subs <= 0 && m.world.b[i].alive) ? 'disabled' : ''}><span class="chn">${chNota(c)}</span><span style="flex:1;text-align:left;"><b>${i + 1} · ${esc(c.name)}</b>${m.world.b[i].alive ? '' : ' 🟥'}<br><span class="hint" style="margin:0;">⚡ ${Math.round(c.en)}%</span></span></button>`).join('') :
-      m.bench.map((c, i) => `<button class="chlu" data-in="${i}"><span class="chn">${chNota(c)}</span><span style="flex:1;text-align:left;"><b>${esc(c.name)}</b><br><span class="hint" style="margin:0;">⚡ ${Math.round(c.en)}%</span></span></button>`).join('')}
+      m.lineup.map((c, i) => `<button class="chlu" data-out="${i}" ${(m.subs <= 0 && m.world.b[i].alive) ? 'disabled' : ''}><span class="chn">${chNota(c)}</span><span style="flex:1;text-align:left;"><b>${i + 1} · ${esc(c.name)}</b>${m.world.b[i].alive ? '' : ' 🟥'}<br>${chMini(c)}</span></button>`).join('') :
+      m.bench.map((c, i) => `<button class="chlu" data-in="${i}"><span class="chn">${chNota(c)}</span><span style="flex:1;text-align:left;"><b>${esc(c.name)}</b><br>${chMini(c)}</span></button>`).join('')}
       <div class="hint" style="margin:6px 0;">${m.world.b[m.subOut == null ? 0 : m.subOut].alive || m.subOut == null ? 'Un cambio cuesta un tiro (gratis si entra un canterano 🌿) y te quedan ' + m.subs + '.' : 'Sustituir a un expulsado es gratis.'}</div><button class="btn small block" data-x="1">Cancelar</button></div>`;
   };
   draw();
@@ -4325,6 +4360,7 @@ function chEnd(quit){
   const all = new Set(); m.lineup.forEach(c => all.add(c)); m.bench.forEach(c => { if(m.minutes[c.id]) all.add(c); });
   const stat = []; Object.keys(m.minutes).forEach(id => { const cap = chCar.squad.find(c => c.id === id); if(cap) stat.push({cap, min: quit ? 0 : m.minutes[id], gl: m.goals[id] || 0, yel: m.yel[id] || 0, red: m.red[id] || 0, inj: (m.inj && m.inj[id]) || 0}); });
   const played = stat.filter(s => s.min > 0 || m.lineup.includes(s.cap)).map(s => s.cap);
+  if(chCar.friendly){ chRes = {friendly: true, gf, ga, opp: m.opp, quit}; chM = null; chScreen = 'result'; render(); return; }
   if(gf === ga){ chPenStart(gf, ga, played, {stat}); chM = null; render(); return; }
   chApplyMatch(gf, ga, played, {stat}); chM = null; render();
 }
