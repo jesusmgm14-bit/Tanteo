@@ -488,6 +488,8 @@ body.chvin .chn{border-color:inherit}
 .chban.sub .bt{color:#7dff5a;text-shadow:3px 3px 0 #1b7a1b,6px 6px 0 #000}
 .chban .bs .in{color:#7dff5a}.chban .bs .out{color:#ff6b6b}.chban.sub .bs{animation:none;line-height:1.6;font-size:16px}
 .chexit{min-width:44px;font-size:20px !important;line-height:1}
+.stsub{font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--text-muted);text-transform:none}
+.cht tr.champ td:first-child{border-left:4px solid #e8a72a}
 </style>
 </head>
 <body>
@@ -3283,7 +3285,7 @@ function chMotivHtml(car){ // estado general del equipo: primas, afición, racha
   const dep = chStaffStarsOf(car, 'dep');
   return `<div class="card section"><div style="display:flex; justify-content:space-between; align-items:baseline;"><div class="section-title" style="margin:0;">🔥 Motivación del equipo</div><b style="color:${col};">${lbl} · ${score}</b></div><div style="height:10px; background:var(--border); border-radius:5px; overflow:hidden; margin:8px 0;"><div style="width:${score}%; height:100%; background:${col};"></div></div>`
     + row('😊', 'Ánimo: ' + cnt(chMoodTxt), '', mo) + row('📈', 'Forma: ' + cnt(chFormTxt), '', fo)
-    + row('🎯', 'Primas (' + CH_PRIL[P.lvl].toLowerCase() + ')', P.lvl ? '+ánimo' : '—', pP) + row('👥', 'Socios ' + soc + ' · asistencia', Math.round(at.ratio * 100) + '%', pA) + row('🏆', 'Racha (últimos ' + (res.length || 0) + ')', res.length ? (f > 0 ? 'buena' : f < 0 ? 'mala' : 'normal') : '—', rach)
+    + row('🎯', 'Primas (' + CH_PRIL[P.lvl].toLowerCase() + ')', P.lvl ? '+ánimo' : '—', pP) + row('🎫', 'Socios (abonados)', soc, soc / CH_STAD[chGest(car).stad - 1]) + row('👥', 'Estadio lleno de media', Math.round(at.ratio * 100) + '%', pA) + row('🏆', 'Racha (últimos ' + (res.length || 0) + ')', res.length ? (f > 0 ? 'buena' : f < 0 ? 'mala' : 'normal') : '—', rach)
     + `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;"><span class="gp g">🏟 +${Math.round((chHomeBoost(at.ratio) - 1) * 100)}% en casa</span>${P.lvl ? `<span class="gp g">😄 Primas: +${P.lvl * 5}% ánimo por partido</span>` : ''}<span class="gp ${dep ? 'g' : ''}">🏃 ${dep ? 'Dir. deportivo ' + chStarsStr(dep) : 'Sin director deportivo'}</span></div></div>`;
 }
 function chHomeBoost(ratio){ return 1.015 + 0.06 * ratio; }
@@ -3660,8 +3662,8 @@ function renderChHub(){
   ['chCa', 'chCb'].forEach(id => { const el = document.getElementById(id); if(el) el.onchange = () => { chCar.colors[chCar.team] = [document.getElementById('chCa').value, document.getElementById('chCb').value]; chSave(); renderChHub(); }; });
 }
 function chRow(car, t, i, d, n){
-  const s = car.tab[t], z = d > 1 && i < 2 ? 'up' : (d < 6 && i >= n - 2 ? 'down' : '');
-  return `<tr class="${t === car.team ? 'me' : ''} ${z}"><td>${i + 1}</td><td style="text-align:left;"><span style="display:inline-flex; align-items:center; gap:5px;">${chSvg(chCols(t), 16)}${esc(CH_TEAM[t].n)}</span></td><td>${s.pj}</td><td>${s.gf - s.gc > 0 ? '+' : ''}${s.gf - s.gc}</td><td><b>${s.pts}</b></td></tr>`;
+  const s = car.tab[t], z = d > 1 && i < 2 ? 'up' : (d < 6 && i >= n - 2 ? 'down' : (d === 1 && i === 0 ? 'champ' : ''));
+  return `<tr class="${t === car.team ? 'me' : ''} ${z}"><td>${i + 1}</td><td style="text-align:left;"><span style="display:inline-flex; align-items:center; gap:5px;">${chSvg(chCols(t), 16)}${esc(CH_TEAM[t].n)}${d === 1 && i === 0 ? ' 🏆' : ''}</span></td><td>${s.pj}</td><td>${s.gf - s.gc > 0 ? '+' : ''}${s.gf - s.gc}</td><td><b>${s.pts}</b></td></tr>`;
 }
 function chLigaHtml(){
   const car = chCar, md = car.div[car.team], dv = chDivView || md, cfx = chEuFixture(car) || chCupFixture(car), fx = cfx ? null : chNextFixture(car);
@@ -3673,14 +3675,14 @@ function chLigaHtml(){
   } else if(!fx){ html += `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);"><div class="section-title" style="color:var(--gold);">Temporada terminada</div><button class="btn gold block" data-action="ch-season">Ver resumen y ascensos ▸</button></div>`; }
   else {
     const T = CH_TEAM[fx.opp], av = chAvail(car).length, lvl = chOppQ(car, fx.opp);
-    html += `<div class="card section"><div class="section-title">Próximo partido · jornada ${car.jor + 1}</div><div style="display:flex; align-items:center; gap:10px;">${chSvg(chCols(car.team), 38)}<b>vs</b>${chSvg(T.c, 38)}<div><div style="font-weight:800;">${esc(T.n)}</div><div class="hint" style="margin:0;">Nivel ${lvl}${lvl > chQ(car, fx.opp) ? ' (sube con tu plantilla)' : ''} · ${esc(CH_TRAIT[T.tr].split(':')[0])}</div></div></div>
+    html += `<div class="card section"><div class="section-title">Próximo partido<br><span class="stsub">Jornada ${car.jor + 1}</span></div><div style="display:flex; align-items:center; gap:10px;">${chSvg(chCols(car.team), 38)}<b>vs</b>${chSvg(T.c, 38)}<div><div style="font-weight:800;">${esc(T.n)}</div><div class="hint" style="margin:0;">Nivel ${lvl}${lvl > chQ(car, fx.opp) ? ' (sube con tu plantilla)' : ''} · ${esc(CH_TRAIT[T.tr].split(':')[0])}</div></div></div>
       <div style="display:flex; gap:8px; margin-top:10px;"><button class="btn primary" style="flex:2;" data-action="ch-pre" data-kind="liga" ${av < 3 ? 'disabled' : ''}>⚽ Jugar</button><button class="btn" style="flex:1;" data-action="ch-sim" data-kind="liga" ${av < 3 ? 'disabled' : ''}>Simular</button></div>${av < 3 ? '<div class="hint" style="margin:8px 0 0; color:var(--danger);">Necesitas 3 chapas disponibles (hay sancionadas).</div>' : ''}</div>`;
   }
   const ob = chObjective(car, car.team), curPos = chSort(car, md).indexOf(car.team) + 1;
   html = `<div class="card section" style="padding:10px 12px;"><div class="hint" style="margin:0;">🎯 Objetivo de la directiva: <b>${esc(ob.text)}</b> · vas ${curPos}º${car.team !== car.home ? ' · avisos: ' + (car.strike || 0) : ''}</div></div>` + html;
   const order = chSort(car, dv);
   html += `<div class="chip-row scroll" style="margin-bottom:8px;">${[1, 2, 3, 4, 5, 6].map(d => `<button class="chip ${dv === d ? 'selected' : ''}" data-action="ch-divview" data-v="${d}">${d}ª${d === md ? ' ★' : ''}</button>`).join('')}</div>`;
-  html += `<div class="card section"><div class="section-title">${chFmtDiv(dv)}</div><table class="cht"><tr><th>#</th><th style="text-align:left;">Equipo</th><th>PJ</th><th>DG</th><th>Pts</th></tr>${order.map((t, i) => chRow(car, t, i, dv, order.length)).join('')}</table><div class="hint" style="margin:6px 0 0; white-space:nowrap; font-size:11px;">${dv > 1 ? '🟢 suben 2 · ' : ''}${dv < 6 ? '🔴 bajan 2' : ''}</div></div>`;
+  html += `<div class="card section"><div class="section-title">${chFmtDiv(dv)}</div><table class="cht"><tr><th>#</th><th style="text-align:left;">Equipo</th><th>PJ</th><th>DG</th><th>Pts</th></tr>${order.map((t, i) => chRow(car, t, i, dv, order.length)).join('')}</table><div class="hint" style="margin:6px 0 0; white-space:nowrap; font-size:11px;">${dv > 1 ? '🟢 suben 2 · ' : '🏆 el 1º, Champions · '}${dv < 6 ? '🔴 bajan 2' : ''}</div></div>`;
   { const gs = []; Object.keys(car.scor || {}).forEach(t => { if(car.div[t] !== dv) return; Object.keys(car.scor[t]).forEach(n => gs.push({t, n, g: car.scor[t][n]})); }); gs.sort((a, b) => (b.g - a.g) || a.n.localeCompare(b.n));
     html += `<div class="card section"><div class="section-title">⚽ Máximos goleadores · ${chFmtDiv(dv)}</div>${gs.length ? gs.slice(0, 8).map((x, i) => `<div style="display:flex; align-items:center; gap:8px; padding:4px 0; font-size:14px; ${x.t === car.team ? 'font-weight:800; background:var(--accent-soft); margin:0 -6px; padding-left:6px; padding-right:6px; border-radius:6px;' : ''}"><span style="width:18px; color:var(--text-dim);">${i + 1}</span>${chSvg(chCols(x.t), 20)}<span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(x.n)} <span class="hint" style="margin:0;">· ${esc(CH_TEAM[x.t].n)}</span></span><b>${x.g}</b></div>`).join('') : '<div class="hint" style="margin:0;">Aún no hay goles esta temporada.</div>'}</div>`; }
   const last = car.res.filter(r => r.j === car.jor - 1);
