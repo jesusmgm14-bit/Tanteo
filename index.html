@@ -2869,8 +2869,8 @@ function renderBotRecord(){
 const CHE = (function(){
   const W = 360, H = 600, M = 30, GW = 132, POST = 5, NET = 22, BR = 9, DRAG = 95, VMAX = 1060;
   const GL = (W - GW) / 2, GR = (W + GW) / 2, POSTS = [[GL, 0], [GR, 0], [GL, H], [GR, H]];
-  const REFS = {suave: {f: 300, r: 950, n: 'Permisivo'}, normal: {f: 130, r: 760, n: 'Normal'}, riguroso: {f: 70, r: 560, n: 'Riguroso'}};
-  let FOUL_V = 130, RED_V = 760;
+  const REFS = {suave: {f: 330, r: 950, n: 'Permisivo'}, normal: {f: 210, r: 760, n: 'Normal'}, riguroso: {f: 120, r: 560, n: 'Riguroso'}};
+  let FOUL_V = 210, RED_V = 760;
   const lv = x => 1 + 4 * (Math.max(1, Math.min(99, x)) - 1) / 98;
   function mk(team, id){ return {x: 0, y: 0, vx: 0, vy: 0, r: 16, m: 1.4, k: 2.7, team, id, alive: true, yel: 0, red: false}; }
   function setCap(o, c){ o.cap = c; o.name = c.name; o.r = 12 + 2.5 * lv(c.tam); o.m = 0.8 + 0.22 * lv(c.peso) * (0.85 + 0.05 * lv(c.tam)); o.pot = c.pot; }
@@ -2924,7 +2924,7 @@ const CHE = (function(){
       if(h.a === 6 || h.b === 6){ touched = true; continue; }
       if(touched) continue;
       const A = w.b[h.a], B = w.b[h.b], st = w.b[shooter].team;
-      if(A.team < 2 && B.team < 2 && A.team !== B.team && h.v >= FOUL_V){ const mine = A.team === st ? h.a : h.b; return {by: mine, on: mine === h.a ? h.b : h.a, v: h.v}; }
+      if(A.team < 2 && B.team < 2 && A.team !== B.team && h.v >= FOUL_V){ const mine = A.team === st ? h.a : h.b; return {by: mine, on: mine === h.a ? h.b : h.a, v: h.v, x: h.x, y: h.y}; }
     }
     return null;
   }
@@ -2965,7 +2965,7 @@ const CHE = (function(){
     const chk = simulate(w, out.id, out.ang, out.power, 1 / 60, 420); if(chk.ev.goal != null && chk.ev.goal !== team) return {id: pick.id, ang: pick.a, power: pick.p};
     return out;
   }
-  return {W, H, M, GW, GL, GR, POST, NET, BR, DRAG, POSTS, REFS, lv, makeWorld, setCap, stepWorld, allStopped, analyseFoul, shoot, botChoose, setRef(l){ FOUL_V = REFS[l].f; RED_V = REFS[l].r; }, redV: () => RED_V};
+  return {W, H, M, GW, GL, GR, POST, NET, BR, DRAG, POSTS, REFS, lv, makeWorld, setCap, stepWorld, allStopped, analyseFoul, shoot, botChoose, setRef(l){ FOUL_V = REFS[l].f; RED_V = REFS[l].r; }, redV: () => RED_V, penV: () => Math.max(FOUL_V * 2, 330)};
 })();
 
 /* ---------- Chapas: equipos, nombres y lógica de liga ---------- */
@@ -4016,7 +4016,7 @@ async function chAction(a, el){
 }
 
 /* ---------- Chapas: el partido ---------- */
-window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a);
+window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a);
 const CHP_PRESETS = [{n: '2 arriba · 1 atrás', p: [[0.27, 0.64], [0.73, 0.64], [0.5, 0.82]]}, {n: '1 arriba · 2 atrás', p: [[0.5, 0.62], [0.25, 0.80], [0.75, 0.80]]}, {n: 'Línea de 3', p: [[0.2, 0.68], [0.5, 0.68], [0.8, 0.68]]}, {n: 'Muro', p: [[0.24, 0.85], [0.5, 0.85], [0.76, 0.85]]}];
 const chSleep = ms => new Promise(r => setTimeout(r, window.__CH_FAST ? 2 : ms));
 function chStartMatch(){
@@ -4137,14 +4137,21 @@ function chAfterShot(){
   if(ev.goal != null) return chGoal(ev.goal);
   const foul = CHE.analyseFoul(w, m.shooter, ev.hits), sh = w.b[m.shooter];
   if(foul){
+    m.state = 'half'; m.still = 0; // evita que la misma falta se procese varias veces mientras sale el cartel
     const by = w.b[foul.by], other = 1 - by.team, ci = by.id, mine = by.team === 0;
     let txt;
     if(foul.v >= CHE.redV()){ by.red = true; by.alive = false; txt = '🟥 ¡Falta violenta de ' + by.name + '! Roja directa. Tiro extra para el rival'; if(mine) m.red[m.lineup[ci].id] = 1; }
     else { by.yel++; if(by.yel >= 2){ by.red = true; by.alive = false; txt = '🟨🟥 Segunda amarilla: ' + by.name + ' expulsado. Tiro extra para el rival'; if(mine) m.red[m.lineup[ci].id] = 1; } else { txt = '🟨 Falta de ' + by.name + ' (amarilla). Tiro extra para el rival'; } if(mine) m.yel[m.lineup[ci].id]++; }
     { const vic = w.b[foul.on]; if(vic && vic.team === 0 && m.lineup[vic.id] && !vic.red && Math.random() < 0.28){ const cp = m.lineup[vic.id], ij = chInjRoll(foul.v, foul.v >= CHE.redV()); m.inj = m.inj || {}; if(!m.inj[cp.id] || m.inj[cp.id].k < ij.k) m.inj[cp.id] = ij; txt += ' · ' + CH_INJ[ij.k].ic + ' ' + cp.name + ': ' + ij.name.toLowerCase() + (ij.k >= 2 ? ' (¡' + ij.sev + '!)' : ''); } }
+    const pen = foul.y != null && foul.v >= CHE.penV() && (by.team === 0 ? foul.y > CHE.H / 2 : foul.y < CHE.H / 2);
+    if(pen){ txt += ' · 🎯 ¡PENALTI!'; const Hh = CHE.H, Ww = CHE.W, fl = other === 0 ? 1 : -1, yy = f => other === 0 ? f * Hh : (1 - f) * Hh, att = w.b.filter(o => o.team === other && o.alive), def = w.b.filter(o => o.team === by.team && o.alive);
+      const ball = w.b[6]; ball.x = Ww / 2; ball.y = yy(0.14); ball.vx = ball.vy = 0;
+      [[0.3, 0.32], [0.7, 0.32], [0.5, 0.32]].forEach((p, i) => { if(att[i]){ att[i].x = p[0] * Ww; att[i].y = yy(p[1]); att[i].vx = att[i].vy = 0; } });
+      [[0.5, 0.045], [0.15, 0.08], [0.85, 0.08]].forEach((p, i) => { if(def[i]){ def[i].x = p[0] * Ww; def[i].y = yy(p[1]); def[i].vx = def[i].vy = 0; } }); }
     chMsg(txt, mine ? 'bad' : ''); m.bonus[other]++; m.turn = other; chRefresh();
     { const rojaDirecta = foul.v >= CHE.redV(), dobleAm = !rojaDirecta && by.red, who = esc(by.name) + (mine ? ' (tuya)' : ' · ' + esc(m.T.n));
-      chBanner('foul', '', rojaDirecta ? '¡ROJA DIRECTA!' : (dobleAm ? '¡DOBLE AMARILLA!' : '¡FALTA!'), who + '<br>▶ TIRO EXTRA PARA ' + (mine ? esc(m.T.n) : 'TI'), rojaDirecta ? ['r'] : (dobleAm ? ['y', 'r'] : ['y']), 2200); }
+      if(pen) chBanner('sub', '🎯', '¡PENALTI!', `<span class="in">▶ TIRA ${mine ? esc(m.T.n) : 'TU EQUIPO'}</span><br><span class="out">✖ FALTA DE ${esc(by.name)}</span>`, null, 2200); else
+      chBanner('foul', '', pen ? '¡PENALTI!' : (rojaDirecta ? '¡ROJA DIRECTA!' : (dobleAm ? '¡DOBLE AMARILLA!' : '¡FALTA!')), who + '<br>▶ TIRO EXTRA PARA ' + (mine ? esc(m.T.n) : 'TI'), rojaDirecta ? ['r'] : (dobleAm ? ['y', 'r'] : ['y']), 2200); }
     setTimeout(chStartTurn, window.__CH_FAST ? 10 : 2300); return;
   }
   m.turn = m.wasFree ? sh.team : 1 - sh.team; chStartTurn();
