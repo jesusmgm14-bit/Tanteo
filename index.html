@@ -3530,7 +3530,7 @@ function chNewCareer(tid, colors){
 function chEvolveClub(car, tid, club){ // el club ha seguido su camino mientras no estabas
   const away = Math.max(1, car.season - (club.left || car.season)), q = chQ(car, tid); let squad = club.squad;
   for(let y = 0; y < away; y++){
-    squad.forEach(c => { c.age++; if(c.rol === 'pro' && c.age > 4) c.rol = null; c.min = c.min || 0; if(c.age > 8){ c.pot = clampA(c.pot - rndi(1, 2)); c.peso = clampA(c.peso - rndi(0, 1)); } else if(c.age <= 5 && chNota(c) < chTechE(c)){ const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + rndi(2, 4)); } c.en = 100; c.susp = 0; c.yelS = 0; });
+    squad.forEach(c => { c.age++; if(c.rol === 'pro' && c.age > 4) c.rol = null; if(c.rol === 'ref' && c.age < 7) c.rol = null; c.min = c.min || 0; if(c.age > 8){ c.pot = clampA(c.pot - rndi(1, 2)); c.peso = clampA(c.peso - rndi(0, 1)); } else if(c.age <= 5 && chNota(c) < chTechE(c)){ const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + rndi(2, 4)); } c.en = 100; c.susp = 0; c.yelS = 0; });
     squad = squad.filter(c => !(c.age >= 12 && Math.random() < 0.4) && Math.random() > 0.15); // retiros y traspasos
   }
   const old = squad.length;
@@ -3744,18 +3744,19 @@ function chTrend(c){ // ¿sube, baja o está estable?
 const CH_ROLES = {
   cap: {ic: '🎖', n: 'Capitán', d: 'Más que titular: lidera el vestuario (+3). Solo uno.'},
   tit: {ic: '⭐', n: 'Titular', d: 'Jugador clave del equipo (+1). Máximo 3 entre titulares y capitán.'},
+  ref: {ic: '🏅', n: 'Referente', d: 'Jugador de club con más de 6 temporadas (+2), casi como capitán. Sin límite.'},
   pro: {ic: '🌟', n: 'Promesa', d: 'Joven con futuro (+2). Máximo 2 y hasta 4 años de edad.'},
-  sup: {ic: '🪑', n: 'Suplente', d: 'Cambia según su progresión: si sube acepta el papel (+1); si baja, se resiente (−1); si es mejor que un titular, protesta (−2).'},
+  sup: {ic: '🪑', n: 'Suplente', d: 'Lo acepta (+1) si hay mucha diferencia de calidad con los titulares o lleva muchos años (6+). Si no, se resiente (−1); si es mejor que un titular, protesta (−2).'},
   trf: {ic: '🏷', n: 'Transferible', d: 'Lo pones en venta: sabe que se va (−1).'}
 };
 function chRolCount(car, k){ return car.squad.filter(c => !c.cant && c.rol === k).length; }
 function chRol(c){ // rol elegido por ti: suma o resta motivación (solo jugadores con ficha)
   if(!chCar || !chCar.squad.includes(c) || c.cant || !c.rol || !CH_ROLES[c.rol]) return null;
   const R = CH_ROLES[c.rol]; let v = 0;
-  if(c.rol === 'cap') v = 3; else if(c.rol === 'tit') v = 1; else if(c.rol === 'pro') { if(c.age > 4) return null; v = 2; } else if(c.rol === 'trf') v = -1;
+  if(c.rol === 'cap') v = 3; else if(c.rol === 'tit') v = 1; else if(c.rol === 'pro') { if(c.age > 4) return null; v = 2; } else if(c.rol === 'trf') v = -1; else if(c.rol === 'ref'){ if(c.age < 7) return null; v = 2; }
   else if(c.rol === 'sup'){
     const tit = chCar.squad.filter(x => !x.cant && (x.rol === 'tit' || x.rol === 'cap')), low = tit.length ? Math.min.apply(null, tit.map(chNota)) : 999, tr = chTrend(c);
-    v = chNota(c) > low ? -2 : (tr.ic === '▲' ? 1 : (/Baja/.test(tr.txt) ? -1 : 0));
+    v = chNota(c) > low ? -2 : ((low - chNota(c) >= 10 || c.age >= 6) ? 1 : -1);
   }
   return {ic: R.ic, n: R.n, v};
 }
@@ -3763,7 +3764,7 @@ function chUpN(car){ return car.squad.filter(c => !c.cant && c.cup != null && c.
 function chRolSum(car){ let t = 2 * chUpN(car); car.squad.forEach(c => { if(!c.cant){ const r = chRol(c); if(r) t += r.v; } }); return Math.max(-10, Math.min(10, t)); }
 function chRolPick(c){
   const car = chCar, ov = document.createElement('div'); ov.className = 'askov';
-  const why = k => { if(c.rol === k) return ''; if(k === 'cap' && chRolCount(car, 'cap') >= 1) return 'ya hay capitán'; if((k === 'cap' || k === 'tit') && chRolCount(car, 'cap') + chRolCount(car, 'tit') >= 3 && !(c.rol === 'cap' || c.rol === 'tit')) return 'ya hay 3 titulares'; if(k === 'pro' && c.age > 4) return 'demasiados años'; if(k === 'pro' && chRolCount(car, 'pro') >= 2) return 'ya hay 2 promesas'; return ''; };
+  const why = k => { if(c.rol === k) return ''; if(k === 'cap' && chRolCount(car, 'cap') >= 1) return 'ya hay capitán'; if((k === 'cap' || k === 'tit') && chRolCount(car, 'cap') + chRolCount(car, 'tit') >= 3 && !(c.rol === 'cap' || c.rol === 'tit')) return 'ya hay 3 titulares'; if(k === 'pro' && c.age > 4) return 'demasiados años'; if(k === 'ref' && c.age < 7) return 'necesita más de 6 temporadas'; if(k === 'pro' && chRolCount(car, 'pro') >= 2) return 'ya hay 2 promesas'; return ''; };
   ov.innerHTML = '<div class="askbox"><div class="asktx">Rol de ' + esc(c.name) + '</div>' + Object.keys(CH_ROLES).map(k => { const w = why(k), R = CH_ROLES[k]; return `<button class="btn rolopt ${c.rol === k ? 'primary' : ''}" data-r="${k}" ${w ? 'disabled' : ''}><b>${R.ic} ${R.n}</b><span>${w ? '🔒 ' + w : R.d}</span></button>`; }).join('') + `<button class="btn rolopt" data-r="">✖ Sin rol</button><button class="btn" data-no style="width:100%; margin-top:6px;">Cerrar</button></div>`;
   ov.addEventListener('click', ev => { ev.stopPropagation(); const b = ev.target.closest('button'); if(b && b.dataset.r != null && !b.disabled){ const k = b.dataset.r; if(c.rol === 'trf' && k !== 'trf') c.venta = 0; c.rol = k || null; if(k === 'trf') c.venta = 1; chSave(); ov.remove(); renderChHub(); } else if(ev.target === ov || (b && b.hasAttribute('data-no'))) ov.remove(); }, true);
   document.body.appendChild(ov);
