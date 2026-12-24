@@ -381,6 +381,8 @@ table.leader-table td.num, table.leader-table th.num{text-align:right; font-fami
 body.bplay .bboard{height:calc(100vh - 330px); min-height:260px;}
 .bwrap{position:relative;}
 body.bplay .topbar, body.bplay .storage-banner{display:none !important;}
+body.bplay .app{padding-top:calc(env(safe-area-inset-top, 0px) + 10px);}
+.suc{display:flex; flex-direction:column; justify-content:center; min-height:calc(100dvh - 190px);}
 .bboard{height:calc(100vh - 430px); min-height:230px; overflow:auto; border:1px solid var(--border); border-radius:14px; background:#fbfbf8; -webkit-overflow-scrolling:touch;}
 .bboard svg{display:block;}
 .bzoom{position:absolute; right:8px; top:8px; display:flex; flex-direction:column; gap:5px;}
@@ -2608,7 +2610,8 @@ function suHelp(mode){
   modalRoot.hidden = false;
 }
 
-let suSel = -1, suNotes = false, suTimer = null, suPaused = false;
+let suSel = -1, suNotes = false, suTimer = null, suPaused = false, suHist = [], suRedo = [];
+function suSnap(b, i){ suHist.push({i, g: b.st.g[i], n: b.st.notes[i]}); suRedo = []; if(suHist.length > 200) suHist.shift(); }
 const suFmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const suTimed = st => SU_TIMED.includes(st.mode);
 function suRecordFor(pid, mode, pz){
@@ -2655,9 +2658,9 @@ function suPlace(st, who, i, d){
   return {ok: true, pts, comp: done.length};
 }
 function suCellName(i, n){ return 'fila ' + (Math.floor(i / n) + 1) + ', columna ' + (i % n + 1); }
-function suFinish(b, humanWon){
+function suFinish(b, humanWon, fin){
   const st = b.st; st.over = true;
-  if(suTimed(st)){ b.totals = humanWon ? [1, 0] : [0, 1]; b.stats.time = [Math.round(st.el), Math.round(st.botT)]; }
+  if(suTimed(st)){ b.totals = humanWon ? [1, 0] : [0, 1]; b.stats.time = [Math.round(st.el), Math.round(st.botT)]; b.stats.fin = fin !== false; }
   else b.totals = st.pts.slice();
   b.stats.errors = st.wrong.slice(); b.roundInfo = {};
   suStopTimer(); botSave();
@@ -2670,7 +2673,7 @@ function suStartTimer(){
     const b2 = botLive;
     if(!b2 || b2 !== b || botScreen !== 'play' || b2.kind !== 'sudoku' || b2.st.over){ suStopTimer(); return; }
     const now = Date.now(), dt = Math.min((now - last) / 1000, 1.5); last = now; if(suPaused) return; const st = b2.st; st.el += dt;
-    if(st.el >= st.botT){ suFinish(b2, false); botRedraw(); return; }
+    if(st.el >= st.botT && !st.botDone){ st.botDone = true; botSave(); botRedraw(); return; }
     const t = document.getElementById('sutime'), bar = document.getElementById('subot'); if(t) t.textContent = suFmt(st.el); if(bar) bar.style.width = Math.min(100, st.el / st.botT * 100) + '%';
   }, 1000);
 }
@@ -2686,7 +2689,7 @@ async function suDueloBot(){
   botRedraw();
 }
 async function suStart(){
-  suSel = -1; suNotes = false; suPaused = false; botBusy = false; botMsg = '';
+  suSel = -1; suNotes = false; suPaused = false; botBusy = false; botMsg = ''; suHist = []; suRedo = [];
   const b = botLive; if(b.st.over){ botRedraw(); return; }
   if(!suTimed(b.st)){ if(b.st.turn === 1) return suDueloBot(); botRedraw(); }
   else { suStartTimer(); botRedraw(); }
@@ -2707,16 +2710,17 @@ function renderSuSetup(){
 function renderSuPlay(){
   const b = botLive, st = b.st, N = st.n, me = {name: b.playerName}, W = Math.min(Math.floor(((viewEl.clientWidth || 360) - 4) / N), 46), S = W * N;
   const lv = BOT_LEVELS[b.level], isT = suTimed(st), kak = st.mode === 'kakuro', nEmpty = st.g.filter((v, i) => (kak ? st.t[i] : true) && !v).length;
-  let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;">${SU_MODES[st.mode].ic} ${SU_SHORT[st.mode]} · ${lv.ic}</b><span style="display:flex; gap:6px;"><button class="btn small" data-action="su-help" data-v="${st.mode}">❓</button>${isT && !st.over ? '<button class="btn small" data-action="su-pause">⏸ Pausa</button>' : ''}<button class="btn small" data-action="bot-exit">Salir</button></span></div>`;
+  let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><b style="font-family:var(--font-display); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;">${SU_MODES[st.mode].ic} ${SU_SHORT[st.mode]} · ${lv.ic}</b><span style="display:flex; gap:6px;"><button class="btn small" data-action="su-help" data-v="${st.mode}">❓</button>${isT && !st.over ? '<button class="btn small" data-action="su-pause">⏸ Pausa</button>' : ''}<button class="btn small" data-action="bot-exit">Salir</button></span></div><div class="suc">`;
+  if(isT && st.botDone && !st.over) html += `<div class="res-banner" style="margin-bottom:8px; background:#fbe9d6; border-color:#e5b988;">🤖 El bot ha terminado en ${suFmt(st.botT)}. Sigue para dejar tu tiempo o <button class="btn small" data-action="su-giveup" style="margin-left:4px;">Rendirme</button></div>`;
   { const rc = suRecordFor(b.playerId, st.mode, st.pz); if(rc && !st.over) html += `<div class="hint" style="margin:0 0 6px;">🏅 Tu récord en este modo (${SU_PZ[st.pz].n}): <b>${rc}</b></div>`; }
   if(isT) html += `<div class="bscores"><div class="bsc"><span>⏱ ${esc(me.name)}</span><b id="sutime">${suFmt(st.el)}</b></div><div class="bsc" style="flex:1.4;"><span>🤖 Bot (avance)</span><div style="height:12px; background:var(--surface-2); border-radius:6px; overflow:hidden; margin-top:6px;"><div id="subot" style="height:100%; width:${Math.min(100, st.el / st.botT * 100)}%; background:#d9731a;"></div></div></div><div class="bsc"><span>Quedan</span><b>${nEmpty}</b></div></div>`;
   else html += `<div class="bscores"><div class="bsc ${st.turn === 0 && !st.over ? 'turn' : ''}"><span>${esc(me.name)}</span><b style="color:#2f6fdb;">${st.pts[0]}</b></div><div class="bsc ${st.turn === 1 && !st.over ? 'turn' : ''}"><span>🤖 Bot</span><b style="color:#d9731a;">${st.pts[1]}</b></div><div class="bsc"><span>Quedan</span><b>${nEmpty}</b></div></div>`;
   if(st.over){
     const hw = isT ? b.totals[0] > b.totals[1] : st.pts[0] > st.pts[1], tie = !isT && st.pts[0] === st.pts[1];
-    html += `<div class="res-banner" style="margin-bottom:8px;">${tie ? '🤝 Empate' : (hw ? '🏆 ¡Ganaste!' : '🤖 Ganó el bot')}${isT ? (hw ? ' · ' + suFmt(b.stats.time[0]) + ' (bot ' + suFmt(b.stats.time[1]) + ')' : ' · terminó en ' + suFmt(b.stats.time[1])) : ''}</div>`;
+    html += `<div class="res-banner" style="margin-bottom:8px;">${tie ? '🤝 Empate' : (hw ? '🏆 ¡Ganaste!' : '🤖 Ganó el bot')}${isT ? (hw ? ' · ' + suFmt(b.stats.time[0]) + ' (bot ' + suFmt(b.stats.time[1]) + ')' : ' · terminó en ' + suFmt(b.stats.time[1]) + (b.stats.fin ? ' · tu tiempo ' + suFmt(b.stats.time[0]) : '')) : ''}</div>`;
   } else {
     let msg = botMsg; if(botBusy) msg = '🤖 El bot está pensando…';
-    if(botHelp && suSel >= 0 && !st.g[suSel] && !st.p[suSel] && (!kak || st.t[suSel])){ const m = kak ? KAK.candidates(st, st.g, suSel) : (st.cages ? KIL.candidates(st, st.g, suSel) : (st.thermos ? THM.candidates(st, st.g, suSel) : SU.candMask(suGeom(N), st.g, suSel))), l = []; for(let d = 1; d <= 9; d++) if(m & (1 << (d - 1))) l.push(d); msg = '💡 Posibles en esa casilla: ' + (l.join(', ') || 'ninguno (hay un error)'); }
+    if(botHelp && !msg && !botBusy) msg = '✔️ Revisión activada: lo repetido o que no cuadra se marca en rojo. Para que te diga un número, usa 🔍 Pista.';
     if(!msg && !isT && st.turn === 0) msg = 'Tu turno: toca una casilla y un número.';
     if(msg) html += `<div class="bmsg">${msg}</div>`;
     if(!isT && b.lastBot) html += `<div class="blast">🤖 <b>Última jugada del bot:</b> ${esc(b.lastBot)}</div>`;
@@ -2757,13 +2761,14 @@ function renderSuPlay(){
   }
   if(kak){ for(let k = 0; k <= N; k++) g += `<line x1="${k * W}" y1="0" x2="${k * W}" y2="${S}" stroke="#9aa5a1" stroke-width="0.8" pointer-events="none"/><line x1="0" y1="${k * W}" x2="${S}" y2="${k * W}" stroke="#9aa5a1" stroke-width="0.8" pointer-events="none"/>`; }
   else { const bh = N === 9 ? 3 : 2; for(let k = 0; k <= N; k++){ const tx = k % 3 === 0, ty = k % bh === 0; g += `<line x1="${k * W}" y1="0" x2="${k * W}" y2="${S}" stroke="${tx ? '#2d3a3a' : '#b9bfb9'}" stroke-width="${tx ? 2.5 : 0.8}" pointer-events="none"/><line x1="0" y1="${k * W}" x2="${S}" y2="${k * W}" stroke="${ty ? '#2d3a3a' : '#b9bfb9'}" stroke-width="${ty ? 2.5 : 0.8}" pointer-events="none"/>`; } }
-  if(suPaused && isT && !st.over){ html += `<div class="card section" style="text-align:center; padding:40px 16px; margin-top:8px;"><div style="font-size:44px;">⏸</div><div style="font-size:20px; font-weight:800; margin:6px 0 4px;">En pausa</div><div class="hint" style="margin:0 0 16px;">El reloj y el avance del bot están parados.</div><button class="btn primary" data-action="su-pause">▶ Continuar</button></div>`; viewEl.innerHTML = html; return; }
+  if(suPaused && isT && !st.over){ html += `<div class="card section" style="text-align:center; padding:40px 16px; margin-top:8px;"><div style="font-size:44px;">⏸</div><div style="font-size:20px; font-weight:800; margin:6px 0 4px;">En pausa</div><div class="hint" style="margin:0 0 16px;">El reloj y el avance del bot están parados.</div><button class="btn primary" data-action="su-pause">▶ Continuar</button></div></div>`; viewEl.innerHTML = html; return; }
   html += `<div style="display:flex; justify-content:center;"><svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}" style="touch-action:manipulation; background:#fff; border-radius:4px;">${g}</svg></div>`;
   if(!st.over){
     const maxD = st.mode === 's6' ? 6 : 9, cnt = new Array(10).fill(0); st.g.forEach(v => { if(v) cnt[v]++; });
     html += `<div class="supad" style="grid-template-columns:repeat(${maxD},1fr);">${Array.from({length: maxD}, (_, k) => k + 1).map(d => `<button class="sunum" data-action="su-num" data-v="${d}" ${(!kak && cnt[d] >= N) || botBusy ? 'disabled' : ''}>${d}${kak ? '' : `<small>${N - cnt[d]}</small>`}</button>`).join('')}</div>`;
-    html += `<div class="bacts" style="margin-top:8px;"><button class="btn ${suNotes ? 'primary' : ''}" data-action="su-notes">✏️ Notas</button>${isT ? '<button class="btn" data-action="su-erase">⌫ Borrar</button>' : ''}<button class="btn ${botHelp ? 'primary' : ''}" data-action="bot-help">💡 Ayuda</button><button class="btn" data-action="su-hint">🔍 Pista</button></div>`;
+    html += `<div class="bacts" style="margin-top:8px;"><button class="btn ${suNotes ? 'primary' : ''}" data-action="su-notes">✏️ Notas</button>${isT ? '<button class="btn" data-action="su-erase">⌫ Borrar</button>' : ''}<button class="btn ${botHelp ? 'primary' : ''}" data-action="bot-help">✔️ Revisar</button><button class="btn" data-action="su-hint">🔍 Pista</button></div>${isT ? `<div class="bacts" style="margin-top:6px;"><button class="btn" data-action="su-undo" ${suHist.length ? '' : 'disabled'}>↶ Deshacer</button><button class="btn" data-action="su-redo" ${suRedo.length ? '' : 'disabled'}>↷ Rehacer</button></div>` : ''}`;
   } else html += `<div class="bacts" style="margin-top:10px;"><button class="btn primary" data-action="bot-next">Ver resultado ▸</button></div>`;
+  html += '</div>';
   viewEl.innerHTML = html;
 }
 function suPrev(b){ return botGames.filter(x => x.kind === 'sudoku' && x.status === 'finished' && x.playerId === b.playerId && x.su.mode === b.su.mode && x.id !== b.id); }
@@ -2773,7 +2778,7 @@ function renderSuEnd(b){
   if(win){ const pv = suPrev(b); if(isT) rec = !pv.some(x => x.su.pz === b.su.pz && x.totals[0] > x.totals[1] && x.stats.time[0] <= b.stats.time[0]); else rec = !pv.some(x => x.totals[0] >= b.totals[0]); }
   viewEl.innerHTML = `<div class="card section" style="text-align:center;"><div class="section-title">Fin · ${SU_MODES[st.mode].n} · ${BOT_LEVELS[b.level].ic} ${BOT_LEVELS[b.level].n} · ${SU_PZ[st.pz].n}</div>
     <div style="font-size:26px; font-weight:800; margin:6px 0;">${tie ? '🤝 Empate' : (win ? '🏆 ¡Ganaste!' : '🤖 Ganó el bot')}</div>
-    <div class="res-row" style="display:flex; justify-content:space-around; font-size:18px; margin:8px 0;">${isT ? `<span>⏱ ${esc(b.playerName)} <b style="font-family:var(--font-mono);">${win ? suFmt(b.stats.time[0]) : 'no llegó'}</b></span><span>🤖 <b style="font-family:var(--font-mono);">${suFmt(b.stats.time[1])}</b></span>` : `<span>${esc(b.playerName)} <b style="font-family:var(--font-mono);">${b.totals[0]}</b></span><span>🤖 <b style="font-family:var(--font-mono);">${b.totals[1]}</b></span>`}</div>
+    <div class="res-row" style="display:flex; justify-content:space-around; font-size:18px; margin:8px 0;">${isT ? `<span>⏱ ${esc(b.playerName)} <b style="font-family:var(--font-mono);">${win || b.stats.fin ? suFmt(b.stats.time[0]) : 'no llegó'}</b></span><span>🤖 <b style="font-family:var(--font-mono);">${suFmt(b.stats.time[1])}</b></span>` : `<span>${esc(b.playerName)} <b style="font-family:var(--font-mono);">${b.totals[0]}</b></span><span>🤖 <b style="font-family:var(--font-mono);">${b.totals[1]}</b></span>`}</div>
     ${rec ? `<div class="res-banner">⭐ ¡Nuevo récord${isT ? ' de tiempo' : ''}!</div>` : ''}
     ${isT ? '' : `<div class="hint">Tus fallos: ${b.stats.errors ? b.stats.errors[0] : 0} · fallos del bot: ${b.stats.errors ? b.stats.errors[1] : 0}</div>`}</div>
     <button class="btn primary block" style="margin-bottom:8px;" data-action="bot-new" data-kind="sudoku">Otra partida</button><button class="btn block" data-action="bot-record" data-kind="sudoku">Ver el registro</button>`;
@@ -2798,23 +2803,28 @@ async function suAction(action, el){
       botMsg = '🔍 En esa casilla va el <b>' + st.sol[suSel] + '</b>' + cost + '.'; botSave(); botRedraw(); break;
     }
     case 'su-notes': suNotes = !suNotes; botRedraw(); break;
+    case 'su-giveup': if(b && !b.st.over && suTimed(b.st)){ suFinish(b, false, false); botRedraw(); } break;
+    case 'su-undo': case 'su-redo': {
+      if(!b || b.st.over || !suTimed(b.st)) return; const from = action === 'su-undo' ? suHist : suRedo, to = action === 'su-undo' ? suRedo : suHist, e = from.pop(); if(!e) return;
+      to.push({i: e.i, g: b.st.g[e.i], n: b.st.notes[e.i]}); b.st.g[e.i] = e.g; b.st.notes[e.i] = e.n; b.st.own[e.i] = e.g ? 1 : 0; suSel = e.i; botSave(); botRedraw(); break;
+    }
     case 'su-pause': if(b && !b.st.over && suTimed(b.st)){ suPaused = !suPaused; if(suPaused) botSave(); botRedraw(); } break;
     case 'su-cell': { if(!b || b.st.over) return; suSel = Number(el.dataset.i); botMsg = ''; botRedraw(); break; }
     case 'su-erase': {
       if(!b || b.st.over || suSel < 0 || b.st.p[suSel] || !suTimed(b.st)) return;
-      b.st.g[suSel] = 0; b.st.notes[suSel] = 0; botSave(); botRedraw(); break;
+      suSnap(b, suSel); b.st.g[suSel] = 0; b.st.notes[suSel] = 0; botSave(); botRedraw(); break;
     }
     case 'su-num': {
       if(!b || b.st.over || botBusy) return; const st = b.st, d = Number(el.dataset.v);
       if(suSel < 0){ botMsg = 'Toca primero una casilla.'; botRedraw(); return; }
       if(st.p[suSel]){ botMsg = 'Esa casilla ya viene dada.'; botRedraw(); return; }
       if(st.g[suSel] && !suTimed(st)){ botMsg = 'Esa casilla ya está rellena.'; botRedraw(); return; }
-      if(suNotes){ if(st.g[suSel]){ botMsg = 'Borra primero el número para poner notas.'; botRedraw(); return; } st.notes[suSel] ^= 1 << (d - 1); botSave(); botRedraw(); return; }
+      if(suNotes){ if(st.g[suSel]){ botMsg = 'Borra primero el número para poner notas.'; botRedraw(); return; } if(suTimed(st)) suSnap(b, suSel); st.notes[suSel] ^= 1 << (d - 1); botSave(); botRedraw(); return; }
       if(suTimed(st)){
-        st.g[suSel] = d; st.notes[suSel] = 0; st.own[suSel] = 1; botMsg = '';
+        suSnap(b, suSel); st.g[suSel] = d; st.notes[suSel] = 0; st.own[suSel] = 1; botMsg = '';
         if(st.g.every((v, i) => st.mode === 'kakuro' && !st.t[i] ? true : v)){
-          if(st.g.every((v, i) => (st.mode === 'kakuro' && !st.t[i]) || v === st.sol[i])){ suFinish(b, true); botRedraw(); return; }
-          botMsg = 'Está lleno, pero hay algún error. Pulsa 💡 Ayuda para ver los fallos.';
+          if(st.g.every((v, i) => (st.mode === 'kakuro' && !st.t[i]) || v === st.sol[i])){ suFinish(b, !st.botDone); botRedraw(); return; }
+          botMsg = 'Está lleno, pero hay algún error. Pulsa ✔️ Revisar para ver los fallos.';
         }
         botSave(); botRedraw(); return;
       }
@@ -2882,7 +2892,7 @@ function recGameRow(b, key){
   const win = b.totals[0] > b.totals[1], tie = b.totals[0] === b.totals[1], pvp = b.kind === 'conecta4' && b.opp && b.opp.type === 'player';
   const pill = tie ? '<span class="recpill">Empate</span>' : (pvp ? `<span class="recpill win">🏆 ${esc(win ? b.playerName : b.opp.name)}</span>` : (win ? `<span class="recpill win">Victoria</span>` : `<span class="recpill lose">Derrota</span>`));
   const who = pvp ? esc(b.playerName) + ' vs ' + esc(b.opp.name) : esc(b.playerName);
-  const score = b.kind === 'sudoku' && SU_TIMED.includes(b.su.mode) ? (win ? suFmt(b.stats.time[0]) : '✗') : b.totals[0] + '–' + b.totals[1];
+  const score = b.kind === 'sudoku' && SU_TIMED.includes(b.su.mode) ? (win ? suFmt(b.stats.time[0]) : (b.stats.fin ? suFmt(b.stats.time[0]) + ' ✗' : '✗')) : b.totals[0] + '–' + b.totals[1];
   const sub = [pvp ? '' : BOT_LEVELS[b.level].ic, b.kind === 'sudoku' ? SU_SHORT[b.su.mode] : (b.kind === 'triominos' ? b.rounds + ' ronda' + (b.rounds > 1 ? 's' : '') : (b.kind === 'conecta4' ? 'mejor de ' + b.rounds : '')), fmtDate(b.finishedAt)].filter(Boolean).join(' · ');
   return `<div class="rechist"><span style="flex:none;">${BOT_REC[key].ic}</span><span style="flex:1; min-width:0;"><b>${who}</b><br><span class="muted" style="font-size:12px;">${sub}</span></span>${pill}<b style="font-family:var(--font-mono); min-width:46px; text-align:right;">${score}</b></div>`;
 }
