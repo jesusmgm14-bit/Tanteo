@@ -552,9 +552,9 @@ body.chps .seg button,body.chps .chpre2 button{clip-path:none}
 body.chps .chmenub{clip-path:none !important;padding-right:14px !important}
 body.chps .btn{clip-path:polygon(0 0,100% 0,98% 100%,0 100%);padding-right:12px}
 body.chps .seg button.active{background:linear-gradient(180deg,#f8f26a,#d2bd1a);color:#14146a;text-shadow:none;border-color:#fff #7a6a00 #7a6a00 #fff}
-body.chps .chlu.sel,body.chps .chteam.sel,body.chps .chic.sel{background:linear-gradient(180deg,#f8f26a,#d2bd1a);border-color:#fff #7a6a00 #7a6a00 #fff;color:#14146a;text-shadow:none}
-body.chps .chlu.sel *,body.chps .chteam.sel *,body.chps .chic.sel *{color:#14146a !important;text-shadow:none !important;filter:none !important}
-body.chps .chlu.sel .chn{background:#14146a !important;color:#f2ee3a !important;border:2px solid #14146a !important;box-shadow:none}
+body.chps .chlu.sel,body.chps .chteam.sel,body.chps .chic.sel{background:linear-gradient(180deg,#3fae4a,#14601f);border-color:#d8f05a #052a0c #052a0c #d8f05a;color:#fff}
+body.chps .chlu.sel .chn{background:#f2ee3a !important;color:#14146a !important;border:2px solid #fff !important;box-shadow:none}
+body.chps svg rect[fill="#e9f3ea"]{fill:#0d5a2c}body.chps svg line[stroke="#bcd0bf"]{stroke:#7ad48a}
 @media (max-width:350px){body.chps .seg button{font-size:8.5px !important;letter-spacing:-.4px}}
 body.chps .seg button{font-family:'Trebuchet MS',Verdana,sans-serif;font-weight:900;font-size:10px !important;letter-spacing:-.2px;padding-left:1px !important;padding-right:3px !important;clip-path:polygon(0 0,100% 0,97% 100%,0 100%)}
 body.chps #view [style*="background:#fdecea"],body.chps #view [style*="background:#f6e9d2"],body.chps #view [style*="background:#e8f1fb"],body.chps #view [style*="background:#fff4d6"],body.chps #view [style*="background:#e2e8f6"],body.chps #view [style*="background:#dff0f2"],body.chps #view [style*="background:#dfe8e0"]{background:linear-gradient(180deg,#3a2a9a,#1a1060) !important;color:#fff}
@@ -4093,7 +4093,7 @@ async function chAction(a, el){
 }
 
 /* ---------- Chapas: el partido ---------- */
-window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a);
+window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a); window.__chPenStart = (gf, ga) => { chM = null; chPenStart(gf, ga, true, {}); render(); }; window.__chScreen = n => { chScreen = n; render(); };
 const CHP_PRESETS = [{n: '2 arriba · 1 atrás', p: [[0.27, 0.64], [0.73, 0.64], [0.5, 0.82]]}, {n: '1 arriba · 2 atrás', p: [[0.5, 0.62], [0.25, 0.80], [0.75, 0.80]]}, {n: 'Línea de 3', p: [[0.2, 0.68], [0.5, 0.68], [0.8, 0.68]]}, {n: 'Muro', p: [[0.24, 0.85], [0.5, 0.85], [0.76, 0.85]]}];
 const chSleep = ms => new Promise(r => setTimeout(r, window.__CH_FAST ? 2 : ms));
 function chStartMatch(){
