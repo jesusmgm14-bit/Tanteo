@@ -485,6 +485,8 @@ body.chvin .chn{border-color:inherit}
 .chcap .btn.small{flex:1 1 0;min-width:0}
 .chcap div[style*="flex-wrap:wrap"]:not([style*="padding:8px"]){flex-wrap:nowrap !important}
 .chcap div[style*="flex-wrap:wrap"]:not([style*="padding:8px"]) .btn.small{flex:1 1 0;min-width:0;padding-left:2px;padding-right:2px}
+.chban.sub .bt{color:#7dff5a;text-shadow:3px 3px 0 #1b7a1b,6px 6px 0 #000}
+.chban .bs .in{color:#7dff5a}.chban .bs .out{color:#ff6b6b}.chban.sub .bs{animation:none;line-height:1.6;font-size:16px}
 </style>
 </head>
 <body>
@@ -4017,6 +4019,7 @@ function chBanner(cls, icon, title, sub, cards, ms){ // anuncio animado sobre el
   b.className = 'chban ' + cls; b.innerHTML = (icon ? `<div class="bi">${icon}</div>` : '') + `<div class="bt">${title}</div>` + (cards ? `<div class="cards">${cards.map(c => `<div class="cd ${c}"></div>`).join('')}</div>` : '<div class="ln"></div>') + (sub ? `<div class="bs">${sub}</div>` : ''); b.hidden = false;
   if(chM) chM._banT = setTimeout(() => { b.hidden = true; }, ms);
 }
+function chSubBan(inc, out){ if(window.__CH_FAST) return 0; chBanner('sub', '🔄', 'CAMBIO', `<span class="in">▲ ENTRA ${esc(inc.name)}</span><br><span class="out">▼ SALE ${esc(out.name)}</span>`, null, 2000); return 2100; }
 function chStartTurn(){
   const m = chM; if(!m || !m.live) return;
   if(m.shots[0] <= 0 && m.shots[1] <= 0 && m.bonus[0] <= 0 && m.bonus[1] <= 0){
@@ -4107,9 +4110,9 @@ function chSubOpen(){
       if(!o.alive || !wasAlive){ o.x = CHE.W / 2; o.y = CHE.H * 0.8; }
       m.minutes[inc.id] = m.minutes[inc.id] || 0; m.goals[inc.id] = m.goals[inc.id] || 0; m.yel[inc.id] = m.yel[inc.id] || 0;
       p.hidden = true;
-      if(wasAlive && inc.cant){ m.subs--; chMsg('🔄 Entra el canterano ' + inc.name + ' (cambio sin coste de tiro)', ''); chRefresh(); }
-      else if(wasAlive){ m.subs--; m.shots[0]--; m.state = 'bot'; m.turn = 1; chMsg('🔄 Cambio: entra ' + inc.name, ''); chRefresh(); setTimeout(chStartTurn, 300); }
-      else { chMsg('🔄 Entra ' + inc.name + ' por el expulsado'); chRefresh(); }
+      if(wasAlive && inc.cant){ m.subs--; chSubBan(inc, out); chMsg('🔄 Entra el canterano ' + inc.name + ' (cambio sin coste de tiro)', ''); chRefresh(); }
+      else if(wasAlive){ m.subs--; m.shots[0]--; m.state = 'bot'; m.turn = 1; chMsg('🔄 Cambio: entra ' + inc.name, ''); chRefresh(); setTimeout(chStartTurn, chSubBan(inc, out) || 300); }
+      else { chSubBan(inc, out); chMsg('🔄 Entra ' + inc.name + ' por el expulsado'); chRefresh(); }
     }
   };
 }
