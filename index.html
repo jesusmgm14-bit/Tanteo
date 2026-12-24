@@ -3468,7 +3468,7 @@ function chPriEnd(car, sum){ // al acabar la temporada: se pagan las primas de l
 }
 function chPideGen(car, prob){ // una chapa con buen rendimiento pide mejora de contrato y avisa de que otro club pagaría su cláusula
   car.news = car.news || []; if(Math.random() > prob || car.squad.some(c => c.pide)) return;
-  const best = car.squad.filter(c => !c.cant && !c.loan).map(c => ({c, p: c.gl * 3 + c.min / 30})).sort((a, b) => b.p - a.p)[0];
+  const best = car.squad.filter(c => !c.cant && !c.loan).map(c => ({c, p: (c.gl * 3 + c.min / 30) * chLeaveF(c)})).sort((a, b) => b.p - a.p)[0];
   if(!best || best.p < 6) return; const c = best.c, rival = CH_TEAMS.filter(t => t.id !== car.team)[rndi(0, CH_TEAMS.length - 2)];
   c.pide = {club: rival.id, cost: Math.round(chRenCost(c, 2) * 1.25), season: car.season}; car.news.unshift('💬 ' + c.name + ' pide una mejora de contrato: dice que ' + rival.n + ' pagaría su cláusula.'); car.news = car.news.slice(0, 6);
 }
@@ -3482,7 +3482,7 @@ function chWindowTick(car){ // abre la ventana (1 jornada): renueva libres y pla
   chLegRelease(car, Math.random() < 0.6 ? 1 : (Math.random() < 0.5 ? 2 : 0));
   const first = car.season === 1 && car.jor === 0 && !car.hist.length;
   if(!first && car.squad.length > 3 && Math.random() < 0.3){
-    const pool = car.squad.map(c => ({c, w: chNota(c)})), tot = pool.reduce((a, x) => a + x.w, 0); let r = Math.random() * tot, pick = pool[0].c;
+    const pool = car.squad.map(c => ({c, w: chNota(c) * chLeaveF(c)})), tot = pool.reduce((a, x) => a + x.w, 0); let r = Math.random() * tot, pick = pool[0].c;
     for(const x of pool){ r -= x.w; if(r <= 0){ pick = x.c; break; } }
     const rival = CH_TEAMS.filter(t => t.id !== car.team)[rndi(0, CH_TEAMS.length - 2)], cl = chClause(pick);
     car.squad = car.squad.filter(c => c !== pick); car.money += cl; chLed(car, 'ing', 'traspasos', cl); car.lineup = null;
@@ -3742,13 +3742,15 @@ function chTrend(c){ // ¿sube, baja o está estable?
   return {ic: '＝', txt: 'En su techo' + (c.age === 8 ? ' (bajará pronto)' : ''), col: '#6b7a72'};
 }
 const CH_ROLES = {
-  cap: {ic: '🎖', n: 'Capitán', d: 'Más que titular: lidera el vestuario (+3). Solo uno.'},
-  tit: {ic: '⭐', n: 'Titular', d: 'Jugador clave del equipo (+1). Máximo 3 entre titulares y capitán.'},
-  ref: {ic: '🏅', n: 'Referente', d: 'Jugador de club con más de 6 temporadas (+2), casi como capitán. Sin límite.'},
-  pro: {ic: '🌟', n: 'Promesa', d: 'Joven con futuro (+2). Máximo 2 y hasta 4 años de edad.'},
-  sup: {ic: '🪑', n: 'Suplente', d: 'Lo acepta (+1) si hay mucha diferencia de calidad con los titulares o lleva de 3 a 5 años. Con menos años, o con 6+ sin llegar a referente, se mosquea (−1). Si es mejor que un titular, protesta (−2).'},
-  trf: {ic: '🏷', n: 'Transferible', d: 'Lo pones en venta: sabe que se va (−1).'}
+  cap: {ic: '🎖', n: 'Capitán', d: 'Más que titular: lidera el vestuario (+3). Solo uno. Casi nunca se va.'},
+  tit: {ic: '⭐', n: 'Titular', d: 'Jugador clave del equipo (+1). Máximo 3 entre titulares y capitán. Se va menos.'},
+  ref: {ic: '🏅', n: 'Referente', d: 'Jugador de club con más de 6 temporadas (+2), casi como capitán. Sin límite. Se va poco.'},
+  pro: {ic: '🌟', n: 'Promesa', d: 'Joven con futuro (+2). Máximo 2 y hasta 4 años de edad. Se va algo más.'},
+  sup: {ic: '🪑', n: 'Suplente', d: 'Lo acepta (+1) si hay mucha diferencia de calidad con los titulares o lleva de 3 a 5 años. Con menos años, o con 6+ sin llegar a referente, se mosquea (−1). Si es mejor que un titular, protesta (−2). Se va bastante más.'},
+  trf: {ic: '🏷', n: 'Transferible', d: 'Lo pones en venta: sabe que se va (−1). Se va mucho más.'}
 };
+const CH_ROLLEAVE = {cap: 0.15, ref: 0.3, tit: 0.6, pro: 1.3, sup: 1.8, trf: 3};
+function chLeaveF(c){ const r = chRol(c); let f = c.rol && CH_ROLLEAVE[c.rol] ? CH_ROLLEAVE[c.rol] : 1; if(r && r.v < 0 && c.rol === 'sup') f *= 1.4; return f; }
 function chRolCount(car, k){ return car.squad.filter(c => !c.cant && c.rol === k).length; }
 function chRol(c){ // rol elegido por ti: suma o resta motivación (solo jugadores con ficha)
   if(!chCar || !chCar.squad.includes(c) || c.cant || !c.rol || !CH_ROLES[c.rol]) return null;
