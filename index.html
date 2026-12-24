@@ -3661,7 +3661,6 @@ function renderChapas(){
   if(chScreen === 'pre') return renderChPre();
   if(chScreen === 'play') return renderChPlay();
   if(chScreen === 'pen') return renderChPen();
-  if(chScreen === 'midpen') return renderChMidPen();
   if(chScreen === 'result') return renderChResult();
   if(chScreen === 'season') return renderChSeason();
   if(chScreen === 'offers') return renderChOffers();
@@ -4037,7 +4036,7 @@ function chStartMatch(){
   const squad6 = chCapsFor(fx.opp, qEff), dv = (car.friendly && chFrLvl) ? [0, 5, 3, 2, 1][chFrLvl] : Math.max(1, Math.min(6, chQDiv(qEff) - (car.botLvl || 0))), ord = squad6.map(c => ({c, k: chNota(c) + rnd(-8, 8)})).sort((a, b) => b.k - a.k).map(x => x.c), oppCaps = ord.slice(0, 3), oppBench = ord.slice(3);
   const form = car.form || CHP_PRESETS[0].p.map(q => q.slice());
   const bf = T.tr === 'defensivo' ? CHP_PRESETS[3].p : (T.tr === 'atacante' ? CHP_PRESETS[0].p : CHP_PRESETS[Math.floor(Math.random() * 4)].p);
-  chM = {fx, opp: fx.opp, T, cols: [me, oc], lineup, bench, oppCaps, oppBench, botSubs: 3, dv, rough: T.tr === 'lenero', refLevel, form, botForm: bf, world: CHE.makeWorld(lineup, oppCaps), state: 'setup', score: [0, 0], shots: [10, 10], bonus: [0, 0], turn: 0, wasFree: false,
+  chM = {fx, opp: fx.opp, T, cols: [me, oc], lineup, bench, oppCaps, oppBench, botSubs: car.friendly ? 0 : 3, dv, rough: T.tr === 'lenero', refLevel, form, botForm: bf, world: CHE.makeWorld(lineup, oppCaps), state: 'setup', score: [0, 0], shots: [10, 10], bonus: [0, 0], turn: 0, wasFree: false,
     sel: -1, aim: null, botAim: null, ev: null, shooter: -1, subs: 3, pvp: !!(car.friendly && chFrPvp), minutes: {}, goals: {}, yel: {}, red: {}, last: -1, fxs: [], parts: [], trail: [], shake: 0, hitIdx: 0, drag: -1, still: 0, acc: 0, lastT: 0, anim: 0, scale: 1, live: true};
   { const nt = !!fx.neutral, hm = fx.pair[0] === car.team && !nt, lvl = nt ? 5 : (hm ? chGest(car).stad : chStadLevel(car, fx.opp)); chM.stand = nt ? {lvl, col: chM.cols[0], col2: chM.cols[1]} : {lvl, col: hm ? chM.cols[0] : chM.cols[1]}; chM.SX = 6 + lvl * 4; chM.boards = hm ? chBoards(car) : null;
     const rr = hm ? chAtt(car, chKind === 'copa' ? 'copa' : (chKind === 'eu' ? 'eu' : 'liga')).ratio : Math.min(0.95, 0.45 + chQ(car, fx.opp) / 200), hb = nt ? 1 : chHomeBoost(rr); { const kd = chKind === 'copa' ? 'copa' : (chKind === 'eu' ? 'eu' : 'liga'); if(nt){ chM.att = {att: Math.round(CH_STAD[4] * 0.95), ratio: 0.95, abo: 0}; } else if(hm){ const a = chAtt(car, kd); chM.att = {att: a.att, ratio: a.ratio, abo: a.abo}; } else { const cp = CH_STAD[chStadLevel(car, fx.opp) - 1]; chM.att = {att: Math.round(cp * rr), ratio: rr, abo: 0}; } chM.stand.ratio = chM.att.ratio; }
@@ -4064,10 +4063,10 @@ function renderChPlay(){
   const m = chM; if(!m){ chScreen = 'hub'; return renderChHub(); }
   const T = m.T;
   viewEl.innerHTML = `<div class="chp"><div class="chscore" id="chTop"><div class="chtm">${chSvg(m.cols[0], 22)}<b>${esc(CH_TEAM[chCar.team].n)}</b></div><div class="chsc"><span id="chS0">0</span><i>:</i><span id="chS1">0</span></div><div class="chtm" style="justify-content:flex-end;"><b>${esc(T.n)}</b>${chSvg(m.cols[1], 22)}</div></div>
-  <div class="chmsg" id="chMsg"></div><div class="chwrap" id="chWrap"><canvas id="chCv"></canvas><div class="chgoal" id="chGoal" hidden></div><div class="chban" id="chBan" hidden></div></div>
+  <div class="chmsg" id="chMsg"></div><div class="chwrap" id="chWrap"><canvas id="chCv"></canvas><div class="chgoal" id="chGoal" hidden></div><div class="chban" id="chBan" hidden></div></div><div class="card section" id="chMidP" hidden style="margin:6px 0;"></div>
   <div id="chSetup" ${m.state === 'setup' ? '' : 'hidden'}><div class="seg chpre" id="chPre">${CHP_PRESETS.map((q, k) => `<button data-k="${k}">${q.n}</button>`).join('')}</div><button class="btn primary block" id="chKick">⚽ ¡Sacar!</button></div>
   <div class="chinfo" id="chInfo"></div><div class="chrow"><span id="chTurns"></span></div>
-  <div style="display:flex; gap:8px; margin-top:6px;"><button class="btn small" id="chSubBtn" style="flex:1;">🔄 Cambios</button><button class="btn small danger" id="chQuit" style="flex:1;">⏸ Abandonar</button></div>
+  <div style="display:flex; gap:8px; margin-top:6px;"><button class="btn small" id="chSubBtn" style="flex:1;" ${chCar.friendly ? 'hidden' : ''}>🔄 Cambios</button><button class="btn small danger" id="chQuit" style="flex:1;">⏸ Abandonar</button></div>
   <div class="chsub" id="chSubP" hidden></div></div>`;
   chInitCanvas(); chRefresh();
   if(m.state === 'setup') chMsg('🧩 Coloca tus chapas: arrástralas o elige un sistema');
@@ -4154,7 +4153,7 @@ function chAfterShot(){
     else { by.yel++; if(by.yel >= 2){ by.red = true; by.alive = false; txt = '🟨🟥 Segunda amarilla: ' + by.name + ' expulsado. Tiro extra para el rival'; if(mine) m.red[m.lineup[ci].id] = 1; } else { txt = '🟨 Falta de ' + by.name + ' (amarilla). Tiro extra para el rival'; } if(mine) m.yel[m.lineup[ci].id]++; }
     { const vic = w.b[foul.on]; if(vic && vic.team === 0 && m.lineup[vic.id] && !vic.red && Math.random() < 0.28){ const cp = m.lineup[vic.id], ij = chInjRoll(foul.v, foul.v >= CHE.redV()); m.inj = m.inj || {}; if(!m.inj[cp.id] || m.inj[cp.id].k < ij.k) m.inj[cp.id] = ij; txt += ' · ' + CH_INJ[ij.k].ic + ' ' + cp.name + ': ' + ij.name.toLowerCase() + (ij.k >= 2 ? ' (¡' + ij.sev + '!)' : ''); } }
     const pen = foul.y != null && foul.v >= CHE.penV() && (by.team === 0 ? foul.y > CHE.H / 2 : foul.y < CHE.H / 2);
-    if(pen){ txt += ' · 🎯 ¡PENALTI!'; if(false){ const Hh = CHE.H, Ww = CHE.W, fl = other === 0 ? 1 : -1, yy = f => other === 0 ? f * Hh : (1 - f) * Hh, att = w.b.filter(o => o.team === other && o.alive), def = w.b.filter(o => o.team === by.team && o.alive);
+    if(pen){ txt = txt.replace('. Tiro extra para el rival', '').replace(' Tiro extra para el rival', '') + ' · 🎯 ¡PENALTI!'; if(false){ const Hh = CHE.H, Ww = CHE.W, fl = other === 0 ? 1 : -1, yy = f => other === 0 ? f * Hh : (1 - f) * Hh, att = w.b.filter(o => o.team === other && o.alive), def = w.b.filter(o => o.team === by.team && o.alive);
       const ball = w.b[6]; ball.x = Ww / 2; ball.y = yy(0.14); ball.vx = ball.vy = 0;
       [[0.3, 0.32], [0.7, 0.32], [0.5, 0.32]].forEach((p, i) => { if(att[i]){ att[i].x = p[0] * Ww; att[i].y = yy(p[1]); att[i].vx = att[i].vy = 0; } });
       [[0.5, 0.045], [0.15, 0.08], [0.85, 0.08]].forEach((p, i) => { if(def[i]){ def[i].x = p[0] * Ww; def[i].y = yy(p[1]); def[i].vx = def[i].vy = 0; } }); } }
@@ -4166,38 +4165,51 @@ function chAfterShot(){
   }
   m.turn = m.wasFree ? sh.team : 1 - sh.team; chStartTurn();
 }
-function chMidStart(taker){ // penalti dentro del partido, con la dinámica del desempate
-  const m = chM; cancelAnimationFrame(chRaf);
+function chMidStart(taker){ // penalti dentro del campo: las demás chapas se apartan y se ve la jugada
+  const m = chM, w = m.world, W = CHE.W, H = CHE.H, sgn = taker === 0, yy = f => sgn ? f * H : (1 - f) * H;
   const human = taker === 0 || m.pvp, pool = taker === 0 ? m.lineup : m.oppCaps, sh = pool.slice().sort((a, b) => chNota(b) - chNota(a))[0];
-  chMid = {taker, human, sh, oq: taker === 0 ? chOppQ(chCar, m.opp) : chNota(sh), phase: human ? 'shoot' : 'defend', z: null, dif: null, msg: '', goal: null, tn: taker === 0 ? CH_TEAM[chCar.team].n : m.T.n};
-  chPen = chMid; chScreen = 'midpen'; render();
+  const tk = w.b.filter(o => o.team === taker && o.alive), df = w.b.filter(o => o.team === 1 - taker && o.alive), shP = tk.find(o => o.cap === sh) || tk[0], kp = df[0];
+  const ball = w.b[6]; ball.x = W / 2; ball.y = yy(0.14); ball.vx = ball.vy = 0;
+  if(shP){ shP.x = W / 2; shP.y = yy(0.24); shP.vx = shP.vy = 0; } if(kp){ kp.x = W / 2; kp.y = yy(0.045); kp.vx = kp.vy = 0; }
+  let k = 0; w.b.forEach(o => { if(o.team < 2 && o.alive && o !== shP && o !== kp){ const left = k % 2 === 0; o.x = left ? W * 0.07 : W * 0.93; o.y = H * (0.44 + 0.07 * Math.floor(k / 2)); o.vx = o.vy = 0; k++; } });
+  chMid = {taker, human, sh, shP, kp, oq: chOppQ(chCar, m.opp), phase: human ? 'shoot' : 'defend', z: null, dif: null, msg: '', goal: null, tn: taker === 0 ? CH_TEAM[chCar.team].n : m.T.n};
+  chPen = chMid; m.state = 'pen'; chRefresh(); chMidPanel();
 }
 function chMidAct(z){
   const P = chMid; if(!P) return; z = Number(z);
-  if(P.phase === 'shoot'){ P.z = z; P.phase = 'power'; P.dif = chPenDiff({oq: P.taker === 0 ? P.oq : chOppQ(chCar, chM.opp)}, P.sh); P.t0 = performance.now(); render(); chPenBar(); return; }
-  if(P.phase === 'defend'){ const sz = rndi(0, 2); P.goal = chPenGoal(chOppQ(chCar, chM.opp), sz === z, 0.55); P.msg = P.goal ? '😬 Te marcan de penalti' : (sz === z ? '🧤 ¡Paradón de tu portero!' : '😮‍💨 El rival la manda fuera'); P.phase = 'result'; render(); }
+  if(P.phase === 'shoot'){ P.z = z; P.phase = 'power'; P.dif = chPenDiff({oq: chOppQ(chCar, chM.opp)}, P.sh); P.t0 = performance.now(); chMidPanel(); chPenBar(); return; }
+  if(P.phase === 'defend'){ const sz = rndi(0, 2); P.z = sz; P.kz = z; P.goal = chPenGoal(chOppQ(chCar, chM.opp), sz === z, 0.55); P.msg = P.goal ? '😬 Te marcan de penalti' : (sz === z ? '🧤 ¡Paradón de tu portero!' : '😮‍💨 El rival la manda fuera'); chMidAnim(); }
 }
 function chMidShot(){
   const P = chMid; if(!P || P.phase !== 'power') return;
-  const pos = chPenPos(P), d = Math.abs(pos - 0.5), same = rndi(0, 2) === P.z, q = chNota(P.sh); let qual, goal;
+  const pos = chPenPos(P), d = Math.abs(pos - 0.5), kz = rndi(0, 2), same = kz === P.z, q = chNota(P.sh); let qual, goal;
   if(d <= P.dif.perf){ qual = '🎯 ¡Perfecto!'; goal = true; } else if(d <= P.dif.good){ qual = '👍 Buen tiro'; goal = chPenGoal(q + 8, same, 0.6); } else { qual = '😬 Tiro flojo'; goal = Math.random() < 0.35 ? chPenGoal(q, same, 0.85) : false; }
-  P.goal = goal; P.msg = qual + ' · ' + (goal ? '⚽ ¡GOL de ' + P.sh.name + '!' : (d > P.dif.good && !same ? '🥅 La manda fuera' : '🧤 El portero la para')); P.phase = 'result'; render();
+  P.kz = kz; P.goal = goal; P.msg = qual + ' · ' + (goal ? '⚽ ¡GOL de ' + P.sh.name + '!' : (d > P.dif.good && !same ? '🥅 La manda fuera' : '🧤 El portero la para')); chMidAnim();
+}
+function chMidAnim(){ // el balón y el portero se mueven en el campo
+  const P = chMid, m = chM, W = CHE.W, H = CHE.H, sgn = P.taker === 0, zx = z => [CHE.GL + CHE.GW * 0.17, W / 2, CHE.GR - CHE.GW * 0.17][z], ball = m.world.b[6];
+  const out = !P.goal && /fuera/.test(P.msg), saved = !P.goal && !out;
+  const tx = out ? zx(P.z) + (P.z === 0 ? -50 : (P.z === 2 ? 50 : 70)) : zx(saved ? P.kz : P.z), ty = out ? (sgn ? -14 : H + 14) : (P.goal ? (sgn ? -CHE.NET * 0.6 : H + CHE.NET * 0.6) : (sgn ? H * 0.045 + 18 : H - H * 0.045 - 18));
+  const kx = zx(P.kz), b0 = {x: ball.x, y: ball.y}, k0 = P.kp ? {x: P.kp.x, y: P.kp.y} : null; const t0 = performance.now(), dur = window.__CH_FAST ? 20 : 650;
+  P.phase = 'anim'; chMidPanel();
+  const tick = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 2); ball.x = b0.x + (tx - b0.x) * e; ball.y = b0.y + (ty - b0.y) * e; if(P.kp && k0) P.kp.x = k0.x + (kx - k0.x) * Math.min(1, k * 1.6); if(k < 1) requestAnimationFrame(tick); else { ball.x = tx; ball.y = ty; P.phase = 'result'; chMidPanel(); } };
+  requestAnimationFrame(tick);
 }
 function chMidEnd(){
-  const P = chMid, m = chM; if(!P || !m) return; chMid = null; chPen = null;
-  if(P.goal){ m.score[P.taker]++; if(P.taker === 0){ const ci = m.lineup.indexOf(P.sh); if(ci >= 0) m.goals[P.sh.id] = (m.goals[P.sh.id] || 0) + 1; } }
-  chScreen = 'play'; render(); chPlace(); m.turn = 1 - P.taker; m.bonus = [0, 0]; m.wasFree = false; m.state = 'half'; chStartTurn();
+  const P = chMid, m = chM; if(!P || !m) return; chMid = null; chPen = null; const p = document.getElementById('chMidP'); if(p) p.hidden = true;
+  if(P.goal){ m.score[P.taker]++; if(P.taker === 0){ m.goals[P.sh.id] = (m.goals[P.sh.id] || 0) + 1; } }
+  chPlace(); m.turn = 1 - P.taker; m.bonus = [0, 0]; m.wasFree = false; m.state = 'half'; chRefresh(); chStartTurn();
 }
-function renderChMidPen(){
-  const P = chMid, m = chM; if(!P || !m){ chScreen = 'hub'; return renderChHub(); }
-  const goalSvg = `<svg viewBox="0 0 300 110" width="100%" style="max-width:340px; display:block; margin:6px auto;"><rect x="10" y="20" width="280" height="80" fill="#e9f3ea" stroke="#fff" stroke-width="5"/><line x1="103" y1="20" x2="103" y2="100" stroke="#bcd0bf" stroke-dasharray="3 3"/><line x1="197" y1="20" x2="197" y2="100" stroke="#bcd0bf" stroke-dasharray="3 3"/></svg>`;
-  const btns = `<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">${CH_ZN.map((n, i) => `<button class="btn primary" style="padding:16px 4px;" data-action="ch-mp-z" data-z="${i}">${n}</button>`).join('')}</div>`;
-  let html = `<div class="card section" style="text-align:center;"><div style="font-size:30px;">🎯</div><div style="font-weight:800; font-size:18px;">¡Penalti!</div><div class="hint" style="margin:2px 0 0;">${esc(CH_TEAM[chCar.team].n)} ${m.score[0]} – ${m.score[1]} ${esc(m.T.n)}</div></div>`;
-  if(P.phase === 'shoot') html += `<div class="card section"><div class="section-title">Tira ${esc(P.tn)} · ${esc(P.sh.name)} (${chNota(P.sh)})</div>${goalSvg}<div class="hint" style="text-align:center; margin:0 0 6px;">¿A qué lado la manda?</div>${btns}</div>`;
-  else if(P.phase === 'power') html += `<div class="card section" style="text-align:center;"><div class="section-title">Tira ${esc(P.tn)} · ${esc(P.sh.name)}</div>${goalSvg}<div class="hint" style="margin:0 0 8px;">Elegido: <b>${CH_ZN[P.z]}</b>. Para la barra en el centro. Dificultad: <b>${P.dif.lbl}</b></div><div style="position:relative; height:26px; border-radius:13px; background:linear-gradient(90deg,#e8b0a8 0%,#f3dca0 ${50 - P.dif.good * 100}%,#bfe3c0 ${50 - P.dif.perf * 100}%,#7fcf8a 50%,#bfe3c0 ${50 + P.dif.perf * 100}%,#f3dca0 ${50 + P.dif.good * 100}%,#e8b0a8 100%); overflow:hidden; margin-bottom:10px;"><div id="chPenMk" style="position:absolute; top:0; bottom:0; width:6px; background:#1c1a17; left:0;"></div></div><button class="btn primary block" data-action="ch-mp-shot">⚽ ¡Chutar!</button></div>`;
-  else if(P.phase === 'defend') html += `<div class="card section"><div class="section-title">Tira ${esc(P.tn)} · ${esc(P.sh.name)}</div>${goalSvg}<div class="hint" style="text-align:center; margin:0 0 6px;">¿A qué lado se tira tu portero?</div>${btns}</div>`;
-  else html += `<div class="card section" style="text-align:center;"><div style="font-size:34px;">${P.goal ? '⚽' : '🧤'}</div><div style="font-weight:800; font-size:16px;">${esc(P.msg)}</div></div><button class="btn primary block" data-action="ch-mp-end">Seguir ▸</button>`;
-  viewEl.innerHTML = html;
+function chMidPanel(){
+  const P = chMid, m = chM, el = document.getElementById('chMidP'); if(!P || !m || !el) return; const wasHidden = el.hidden; el.hidden = false;
+  const btns = `<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">${CH_ZN.map((n, i) => `<button class="btn primary" style="padding:12px 2px; font-size:13px;" data-action="ch-mp-z" data-z="${i}">${n}</button>`).join('')}</div>`;
+  const head = `<div class="section-title" style="margin:0 0 6px;">🎯 Penalti · ${esc(P.tn)} · ${esc(P.sh.name)}</div>`;
+  if(P.phase === 'shoot') el.innerHTML = head + `<div class="hint" style="margin:0 0 6px;">¿A qué lado la manda?</div>` + btns;
+  else if(P.phase === 'power') el.innerHTML = head + `<div class="hint" style="margin:0 0 6px;">Para la barra en el centro · dificultad <b>${P.dif.lbl}</b></div><div style="position:relative; height:24px; border-radius:12px; background:linear-gradient(90deg,#e8b0a8 0%,#f3dca0 ${50 - P.dif.good * 100}%,#bfe3c0 ${50 - P.dif.perf * 100}%,#7fcf8a 50%,#bfe3c0 ${50 + P.dif.perf * 100}%,#f3dca0 ${50 + P.dif.good * 100}%,#e8b0a8 100%); overflow:hidden; margin-bottom:8px;"><div id="chPenMk" style="position:absolute; top:0; bottom:0; width:6px; background:#1c1a17; left:0;"></div></div><button class="btn primary block" data-action="ch-mp-shot">⚽ ¡Chutar!</button>`;
+  else if(P.phase === 'defend') el.innerHTML = head + `<div class="hint" style="margin:0 0 6px;">¿A qué lado se tira tu portero?</div>` + btns;
+  else if(P.phase === 'anim') el.innerHTML = head + `<div class="hint" style="margin:0;">…</div>`;
+  else el.innerHTML = head + `<div style="font-weight:800; margin-bottom:8px;">${esc(P.msg)}</div><button class="btn primary block" data-action="ch-mp-end">Seguir ▸</button>`;
+  if(wasHidden) el.scrollIntoView({block: 'nearest', behavior: 'smooth'});
 }
 function chGoal(team){
   const m = chM, W = CHE.W, H = CHE.H; m.score[team]++; m.state = 'goal'; m.shake = 0.55;
