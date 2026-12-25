@@ -567,6 +567,8 @@ body.chps #view [style*="color:#"]:not([style*="background"]){filter:brightness(
 body.chps #view .card [style*="color:#b"],body.chps #view .card [style*="color:#6"]{text-shadow:0 0 1px #000}
 
 .chrs{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 2px}.chrst{font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;color:#fff;background:#1e7a3c}.chrst.v0{background:#a8740a}.chrst.v-1{background:#b42318}
+
+.chrsi i{font-style:normal;font-size:12px;margin-left:1px}
 </style>
 </head>
 <body>
@@ -2950,7 +2952,7 @@ const CHE = (function(){
   let FOUL_V = 210, RED_V = 760;
   const lv = x => 1 + 4 * (Math.max(1, Math.min(99, x)) - 1) / 98;
   function mk(team, id){ return {x: 0, y: 0, vx: 0, vy: 0, r: 16, m: 1.4, k: 2.7, team, id, alive: true, yel: 0, red: false}; }
-  function setCap(o, c){ o.cap = c; o.name = c.name; o.r = 12 + 2.5 * lv(c.tam); o.m = 0.8 + 0.22 * lv(c.peso) * (0.85 + 0.05 * lv(c.tam)); o.pot = c.pot; const rs = chRs(c); if(rs.includes('tanque')) o.m *= 1.12; if(rs.includes('chapon')) o.r *= 1.07; if(rs.includes('patin')) o.k *= 0.9; }
+  function setCap(o, c){ o.cap = c; o.name = c.name; o.r = 12 + 2.5 * lv(c.tam); o.m = 0.8 + 0.22 * lv(c.peso) * (0.85 + 0.05 * lv(c.tam)); o.pot = c.pot; const rs = chRs(c); if(rs.includes('tanque')) o.m *= 1.12; if(rs.includes('chapon')) o.r *= 1.07; if(rs.includes('patin')) o.k *= 0.9; o.ar = rs.includes('ariete'); o.mu = rs.includes('muralla'); o.im = rs.includes('iman'); o.re = rs.includes('resorte'); }
   function launchV(o){ const en = o.cap && o.cap.en != null ? o.cap.en : 100; return VMAX * (o.hb || 1) * (1 + 0.04 * ((o.cap && o.cap.fv) || 0) + 0.03 * ((o.cap && o.cap.mood) || 0)) * (0.82 + 0.09 * lv(o.pot)) / Math.pow(o.m, 0.25) * (0.72 + 0.28 * en / 100) * (o.cap && o.cap.rs ? (o.cap.rs.includes('canon') ? 1.06 : 1) * (o.cap.rs.includes('fogosa') ? 1.05 : 1) : 1); }
   function makeWorld(c0, c1){
     const b = [];
@@ -2982,7 +2984,8 @@ const CHE = (function(){
         const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ov = rr - d, im = 1 / a.m, jm = 1 / c.m, s = im + jm;
         a.x -= nx * ov * im / s; a.y -= ny * ov * im / s; c.x += nx * ov * jm / s; c.y += ny * ov * jm / s;
         const vn = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
-        if(vn < 0){ const e = (a.team === 2 || c.team === 2) ? 0.9 : 0.82, jj = -(1 + e) * vn / s; a.vx -= jj * nx * im; a.vy -= jj * ny * im; c.vx += jj * nx * jm; c.vy += jj * ny * jm; if(ev) ev.hits.push({a: i, b: j, v: -vn, x: (a.x + c.x) / 2, y: (a.y + c.y) / 2}); }
+        if(vn < 0){ const bc = a.team === 2 || c.team === 2, ot = a.team === 2 ? c : a; let e = bc ? 0.9 : 0.82; if(bc){ if(ot.im) e = 0.5; else if(ot.re) e = 1.0; } const jj = -(1 + e) * vn / s, fa = (!bc && c.ar) ? 1.2 : 1, fc = (!bc && a.ar) ? 1.2 : 1; a.vx -= jj * nx * im * fa; a.vy -= jj * ny * im * fa; c.vx += jj * nx * jm * fc; c.vy += jj * ny * jm * fc;
+          if(bc && ot.mu){ const bl = a.team === 2 ? a : c; bl.vx *= 0.78; bl.vy *= 0.78; } if(ev) ev.hits.push({a: i, b: j, v: -vn, x: (a.x + c.x) / 2, y: (a.y + c.y) / 2}); }
       }
       for(const p of POSTS){
         const dx = a.x - p[0], dy = a.y - p[1], rr = a.r + POST, d2 = dx * dx + dy * dy;
@@ -3001,7 +3004,7 @@ const CHE = (function(){
       if(h.a === 6 || h.b === 6){ touched = true; continue; }
       if(touched) continue;
       const A = w.b[h.a], B = w.b[h.b], st = w.b[shooter].team;
-      if(A.team < 2 && B.team < 2 && A.team !== B.team && h.v >= FOUL_V){ const mine = A.team === st ? h.a : h.b; return {by: mine, on: mine === h.a ? h.b : h.a, v: h.v, x: h.x, y: h.y}; }
+      if(A.team < 2 && B.team < 2 && A.team !== B.team && h.v >= FOUL_V){ if(w.b[shooter].cap && chRs(w.b[shooter].cap).includes('limpia') && Math.random() < 0.6) continue; const mine = A.team === st ? h.a : h.b; return {by: mine, on: mine === h.a ? h.b : h.a, v: h.v, x: h.x, y: h.y}; }
     }
     return null;
   }
@@ -3090,9 +3093,20 @@ const CH_RS = {
   patin: {n: 'Patinadora', ic: '🛷', v: 1, d: 'Resbala más lejos tras el golpe'},
   fogosa: {n: 'Fogosa', ic: '🔥', v: 0, d: 'Tira un 5% más fuerte, pero con más error'},
   cristal: {n: 'De cristal', ic: '🩹', v: -1, d: 'Se lesiona con más facilidad'},
-  cansina: {n: 'Cansina', ic: '🪫', v: -1, d: 'Se cansa un 40% más al tirar'}
+  cansina: {n: 'Cansina', ic: '🪫', v: -1, d: 'Se cansa un 40% más al tirar'},
+  ariete: {n: 'Ariete', ic: '🐏', v: 1, d: 'Al chocar con una chapa, la empuja un 20% más'},
+  muralla: {n: 'Muralla', ic: '🧱', v: 1, d: 'El balón pierde fuerza al chocar con ella'},
+  iman: {n: 'Imán', ic: '🧲', v: 1, d: 'El balón se le pega: rebota mucho menos'},
+  resorte: {n: 'Resorte', ic: '🪀', v: 1, d: 'El balón sale rebotado con más fuerza al tocarla'},
+  inspirada: {n: 'Inspirada', ic: '✨', v: 1, d: 'Una de cada diez veces tira un 18% más fuerte'},
+  lider: {n: 'Líder', ic: '👑', v: 1, d: 'Sus compañeras se cansan un 10% menos'},
+  limpia: {n: 'Limpia', ic: '😇', v: 1, d: 'Casi nunca provoca falta'},
+  goleadora: {n: 'Goleadora', ic: '🥅', v: 1, d: 'Al marcar recupera un 20% de energía'},
+  torpe: {n: 'Torpe', ic: '🥴', v: -1, d: 'Una de cada diez veces el tiro sale un 20% más flojo'},
+  nerviosa: {n: 'Nerviosa', ic: '😰', v: -1, d: 'Falla más en los penaltis'}
 };
-const CH_RS_POOL = ['canon', 'tanque', 'fino', 'infat', 'frio', 'chapon', 'patin', 'canon', 'tanque', 'fino', 'infat', 'frio', 'chapon', 'patin', 'fogosa', 'fogosa', 'cristal', 'cansina'];
+const CH_RS_RARE = ['resorte', 'iman', 'goleadora', 'lider'];
+const CH_RS_POOL = ['canon', 'tanque', 'fino', 'infat', 'frio', 'chapon', 'patin', 'canon', 'tanque', 'fino', 'infat', 'frio', 'chapon', 'patin', 'fogosa', 'fogosa', 'cristal', 'cansina', 'ariete', 'ariete', 'muralla', 'muralla', 'iman', 'resorte', 'inspirada', 'inspirada', 'lider', 'limpia', 'limpia', 'goleadora', 'torpe', 'nerviosa'];
 function chRs(c){ // rasgos de una chapa: se reparten una vez y se quedan
   if(!c.rs){ const r = Math.random(), n = c.leg ? 2 : (r < 0.2 ? 0 : (r < 0.76 ? 1 : 2)); c.rs = []; const pool = c.leg ? CH_RS_POOL.filter(k => CH_RS[k].v > 0) : CH_RS_POOL;
     for(let t = 0; c.rs.length < n && t < 40; t++){ const k = pool[Math.floor(Math.random() * pool.length)]; if(!c.rs.includes(k) && !(k === 'infat' && c.rs.includes('cansina')) && !(k === 'cansina' && c.rs.includes('infat'))) c.rs.push(k); } }
@@ -4217,7 +4231,7 @@ function chRefresh(){
   { const t0 = document.getElementById('chTm0'), t1 = document.getElementById('chTm1'), on = m.state === 'aim' || m.state === 'bot' || m.state === 'moving' || m.state === 'pen' || m.state === 'penaim'; const tn = m.state === 'moving' ? (m.shooter >= 3 ? 1 : 0) : m.turn; if(t0) t0.classList.toggle('turn', on && tn === 0); if(t1) t1.classList.toggle('turn', on && tn === 1); }
   const s0 = document.getElementById('chS0'), s1 = document.getElementById('chS1'); if(s0){ s0.textContent = m.score[0]; s1.textContent = m.score[1]; }
   const inf = document.getElementById('chInfo');
-  if(inf) inf.innerHTML = m.lineup.map((c, i) => { const o = m.world.b[i]; return `<div class="chic ${m.sel === i ? 'sel' : ''} ${o.alive ? '' : 'off'}"><b><span class="chnum" style="background:${m.cols[0][0]};color:${m.cols[0][1]}">${i + 1}</span>${esc(c.name)} ${c.cant ? '🌿' : ''}${o.red ? '🟥' : (o.yel ? '🟨' : '')}${chCar.friendly ? ' ' + chFrArrow(c) : ''}</b><div class="chat"><em>⚡</em>${chBar(c.en, 'chen')}<u>${Math.round(c.en)}</u></div>${[['Pot', c.pot], ['Peso', c.peso], ['Tam', c.tam]].map(x => `<div class="chat"><em>${x[0]}</em>${chBar(x[1])}<u>${Math.round(x[1])}</u></div>`).join('')}</div>`; }).join('');
+  if(inf) inf.innerHTML = m.lineup.map((c, i) => { const o = m.world.b[i]; return `<div class="chic ${m.sel === i ? 'sel' : ''} ${o.alive ? '' : 'off'}"><b><span class="chnum" style="background:${m.cols[0][0]};color:${m.cols[0][1]}">${i + 1}</span>${esc(c.name)} ${c.cant ? '🌿' : ''}${o.red ? '🟥' : (o.yel ? '🟨' : '')}${chCar.friendly ? ' ' + chFrArrow(c) : ''} <span class="chrsi">${chRs(c).map(k => `<i title="${esc(CH_RS[k].n + ': ' + CH_RS[k].d)}">${CH_RS[k].ic}</i>`).join('')}</span></b><div class="chat"><em>⚡</em>${chBar(c.en, 'chen')}<u>${Math.round(c.en)}</u></div>${[['Pot', c.pot], ['Peso', c.peso], ['Tam', c.tam]].map(x => `<div class="chat"><em>${x[0]}</em>${chBar(x[1])}<u>${Math.round(x[1])}</u></div>`).join('')}</div>`; }).join('');
   const t = document.getElementById('chTurns'); if(t) t.innerHTML = `<b>${m.half2 ? '2ª' : '1ª'} parte</b> · <b>${esc(CH_TEAM[chCar.team].n)}</b> ${m.shots[0]} tiros · ${esc(m.T.n)} ${m.shots[1]} · ${CHE.REFS[m.refLevel].n} ${m.att ? '<br>👥 ' + m.att.att + ' espectadores (' + Math.round(m.att.ratio * 100) + '%)' + (m.att.abo ? ' · ' + m.att.abo + ' socios' : '') + ' ' : ''}· 🏟 ${m.neutral ? 'campo neutral' : (m.hbMine ? 'tu casa' : 'su casa') + ' +' + Math.round((m.hb - 1) * 100) + '%'}${m.bonus[0] ? ' · 🎯 extra' : ''}`;
   const sb = document.getElementById('chSubBtn'); if(sb){ sb.textContent = '🔄 Cambios (' + m.subs + ')'; sb.disabled = !(m.state === 'aim' || m.state === 'setup') || !m.bench.length || (m.subs <= 0 && !m.world.b.slice(0, 3).some(o => !o.alive)); }
   const a = document.getElementById('chTop'); if(a){ a.children[0].classList.toggle('act', m.state === 'aim' || (m.state === 'moving' && m.turn === 0)); a.children[2].classList.toggle('act', m.state === 'bot' || (m.state === 'moving' && m.turn === 1)); }
@@ -4297,10 +4311,12 @@ async function chBotTurn(){
   m.botAim = {id: ch.id, ang: ch.ang, p: ch.power}; await chSleep(520); m.botAim = null; if(m.state !== 'bot' || !m.live) return;
   chFire(ch.id, ch.ang, ch.power, team);
 }
+function chPop(x, y, txt, col){ const m = chM; if(!m || window.__CH_FAST) return; m.pops = (m.pops || []).filter(q => q.t < 1.1).slice(-5); m.pops.push({x, y, txt, col: col || '#fff', t: 0}); }
 function chFire(id, ang, power, team){
   const m = chM, o = m.world.b[id];
+  if(o.cap && o.team < 2){ const rs = chRs(o.cap); if(rs.includes('inspirada') && Math.random() < 0.1){ power *= 1.18; chPop(o.x, o.y - o.r - 6, '✨ ¡INSPIRADA!', '#ffe066'); } else if(rs.includes('torpe') && Math.random() < 0.1){ power *= 0.8; chPop(o.x, o.y - o.r - 6, '🥴 ¡SE LE ESCAPA!', '#ff9a8a'); } else if(rs.includes('canon')) chPop(o.x, o.y - o.r - 6, '💥 CAÑONAZO', '#ffd27a'); else if(rs.includes('fogosa')) chPop(o.x, o.y - o.r - 6, '🔥 ¡CON RABIA!', '#ffab7a'); else if(rs.includes('fino')) chPop(o.x, o.y - o.r - 6, '🎯 PULSO FIRME', '#bfe3ff'); }
   if(m.bonus[team] > 0){ m.bonus[team]--; m.wasFree = true; } else { m.shots[team]--; m.wasFree = false; }
-  if(o.cap && o.team < 2){ const en = o.cap.en == null ? 100 : o.cap.en, rs = chRs(o.cap), ef = (rs.includes('infat') ? 0.6 : 1) * (rs.includes('cansina') ? 1.4 : 1); ang += (Math.random() - 0.5) * 2 * (1 - en / 100) * 0.06 + (rs.includes('fogosa') ? (Math.random() - 0.5) * 0.07 : 0); o.cap.en = Math.max(0, en - (o.team === 0 ? 7 * (1 - 0.06 * chStaffSk(chCar, 'dep', 'a')) : 7) * ef); }
+  if(o.cap && o.team < 2){ const en = o.cap.en == null ? 100 : o.cap.en, rs = chRs(o.cap), ef = (rs.includes('infat') ? 0.6 : 1) * (rs.includes('cansina') ? 1.4 : 1) * ((o.team === 0 ? m.lineup : m.oppCaps).some(q => q !== o.cap && chRs(q).includes('lider')) ? 0.9 : 1); ang += (Math.random() - 0.5) * 2 * (1 - en / 100) * 0.06 + (rs.includes('fogosa') ? (Math.random() - 0.5) * 0.07 : 0); o.cap.en = Math.max(0, en - (o.team === 0 ? 7 * (1 - 0.06 * chStaffSk(chCar, 'dep', 'a')) : 7) * ef); }
   m.shooter = id; m.ev = {hits: [], goal: null}; m.hitIdx = 0; m.trail = []; CHE.shoot(m.world, id, ang, power); m.state = 'moving'; m.sel = -1; m.aim = null;
   m.world.b.slice(0, 3).forEach((q, i) => { if(q.alive) m.minutes[m.lineup[i].id] += 4.5; });
   chRefresh();
@@ -4393,7 +4409,7 @@ function chMidPanel(){
 }
 function chGoal(team){
   const m = chM, W = CHE.W, H = CHE.H; m.score[team]++; m.state = 'goal'; m.shake = 0.55;
-  if(team === 0 && m.last >= 0 && m.lineup[m.last]) m.goals[m.lineup[m.last].id]++;
+  if(team === 0 && m.last >= 0 && m.lineup[m.last]){ m.goals[m.lineup[m.last].id]++; const sc = m.lineup[m.last]; if(chRs(sc).includes('goleadora')){ sc.en = Math.min(100, (sc.en == null ? 100 : sc.en) + 20); const ob = m.world.b[m.last]; chPop(ob.x, ob.y - ob.r - 6, '🥅 ¡+20% ENERGÍA!', '#9df2b0'); } }
   for(let k = 0; k < 70; k++) m.parts.push({x: W / 2 + (Math.random() - .5) * 120, y: team === 0 ? 20 : H - 20, vx: (Math.random() - .5) * 420, vy: (team === 0 ? 1 : -1) * Math.random() * 380 + (team === 0 ? 80 : -80), c: ['#f5c518', '#fff', m.cols[team][0], '#e5533d'][k % 4], life: 1.4 + Math.random() * .6, a: Math.random() * 6});
   const g = document.getElementById('chGoal'); if(g){ g.hidden = false; g.textContent = team === 0 ? '¡GOOOL! ⚽' : '¡Gol de ' + m.T.n + '!'; }
   chMsg(team === 0 ? '⚽ ¡Gol tuyo!' : '🤖 Gol de ' + m.T.n, team === 0 ? '' : 'bad'); chRefresh();
@@ -4463,7 +4479,7 @@ function chFrame(t){
   const m = chM; if(!m || !m.live || chScreen !== 'play' || !document.getElementById('chCv')) return;
   if(m.aim && m.aim.drag && m.aim.bar){ const oa = m.world.b[m.aim.id], cp = oa.cap, lvp = CHE.lv(cp ? cp.pot : 50), lvn = CHE.lv(cp ? chNota(cp) : 50), fe = Math.max(0, Math.min(1, (cp && cp.en != null ? cp.en : 100) / 100)), hi = (0.85 + 0.15 * (lvp - 1) / 4) * (0.7 + 0.3 * fe), lo = 0.12, T = (1.0 + 1.0 * (lvn - 1) / 4) * (0.55 + 0.45 * fe) * 1000 * (cp && chRs(cp).includes('fino') ? 1.18 : 1), kk = ((performance.now() - m.aim.t0) / T) % 1, tri = kk < 0.5 ? 2 * kk : 2 - 2 * kk; m.aim.p = lo + (hi - lo) * tri; m.aim.hi = hi; }
   m.anim++; const dt = Math.min(0.05, (t - m.lastT) / 1000 || 0.016); m.lastT = t; const k = window.__CH_FAST ? 10 : 1;
-  for(const q of m.fxs) q.t += dt; m.fxs = m.fxs.filter(q => q.t < 0.35);
+  for(const q of m.fxs) q.t += dt; m.fxs = m.fxs.filter(q => q.t < 0.35); if(m.pops){ for(const q of m.pops) q.t += dt; m.pops = m.pops.filter(q => q.t < 1.3); }
   for(const q of m.parts){ q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 520 * dt; q.life -= dt; q.a += dt * 8; } m.parts = m.parts.filter(q => q.life > 0);
   if(m.shake > 0) m.shake = Math.max(0, m.shake - dt);
   const bl = m.world.b[6]; if(Math.hypot(bl.vx, bl.vy) > 90){ m.trail.push({x: bl.x, y: bl.y}); if(m.trail.length > 14) m.trail.shift(); } else if(m.trail.length) m.trail.shift();
@@ -4472,7 +4488,7 @@ function chFrame(t){
     while(m.acc >= h){ m.acc -= h; CHE.stepWorld(m.world, h, m.state === 'moving' ? m.ev : (m.state === 'penmove' ? m.pev : null)); }
     if(m.state === 'penmove'){ m.pt += dt * k; if(m.pev.goal != null || m.pt > 4 || (m.pt > 0.4 && CHE.allStopped(m.world))) chMidResolve(); }
     if(m.state === 'moving'){
-      while(m.hitIdx < m.ev.hits.length){ const q = m.ev.hits[m.hitIdx++]; if(q.v > 120) m.fxs.push({x: q.x, y: q.y, t: 0, s: Math.min(1, q.v / 700)}); if((q.a === 6 || q.b === 6)){ const c = q.a === 6 ? q.b : q.a; if(c < 3) m.last = c; } }
+      while(m.hitIdx < m.ev.hits.length){ const q = m.ev.hits[m.hitIdx++]; if(q.v > 120) m.fxs.push({x: q.x, y: q.y, t: 0, s: Math.min(1, q.v / 700)}); if(q.v > 170){ const A = m.world.b[q.a], B = m.world.b[q.b], bc = A.team === 2 || B.team === 2, ot = A.team === 2 ? B : A; if(bc){ if(ot.mu) chPop(q.x, q.y - 14, '🧱 ¡MURO!', '#e6d3b3'); else if(ot.im) chPop(q.x, q.y - 14, '🧲 ¡PEGADA!', '#c9d6ff'); else if(ot.re) chPop(q.x, q.y - 14, '🪀 ¡REBOTE!', '#c9ffd6'); } else if(A.ar || B.ar) chPop(q.x, q.y - 14, '🐏 ¡EMBESTIDA!', '#ffd0a0'); else if((A.cap && chRs(A.cap).includes('tanque')) || (B.cap && chRs(B.cap).includes('tanque'))) chPop(q.x, q.y - 14, '🛡 ¡FIRME!', '#d0d8e0'); } if((q.a === 6 || q.b === 6)){ const c = q.a === 6 ? q.b : q.a; if(c < 3) m.last = c; } }
       if(m.ev.goal != null) chAfterShot();
       else if(CHE.allStopped(m.world)){ m.still += dt * k; if(m.still > 0.12){ m.still = 0; chAfterShot(); } } else m.still = 0;
     }
@@ -4507,6 +4523,7 @@ function chDraw(){
   for(let k = 0; k < m.trail.length; k++){ const q = m.trail[k]; ctx.fillStyle = 'rgba(255,255,255,' + (k / m.trail.length * 0.35) + ')'; ctx.beginPath(); ctx.arc(q.x, q.y, CHE.BR * (0.4 + k / m.trail.length * 0.6), 0, 7); ctx.fill(); }
   for(const o of w.b){ if(!o.alive && o.team !== 2) continue; if(o.team === 2) chBall(ctx, o); else chCapDraw(ctx, o, m.cols[o.team], (o.id % 3) + 1, m); }
   for(const q of m.fxs){ const k = q.t / 0.35; ctx.strokeStyle = 'rgba(255,255,255,' + (1 - k) * 0.9 + ')'; ctx.lineWidth = 3 * (1 - k) + 1; ctx.beginPath(); ctx.arc(q.x, q.y, 6 + k * (18 + 16 * q.s), 0, 7); ctx.stroke(); }
+  if(m.pops) for(const q of m.pops){ const k = q.t / 1.3, ty = q.y - 22 * k, tx = Math.max(60, Math.min(CHE.W - 60, q.x)); ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k * k); ctx.font = '900 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.strokeText(q.txt, tx, ty); ctx.fillStyle = q.col; ctx.fillText(q.txt, tx, ty); ctx.restore(); }
   for(const q of m.parts){ ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a); ctx.fillStyle = q.c; ctx.globalAlpha = Math.min(1, q.life); ctx.fillRect(-4, -2, 8, 4); ctx.restore(); }
   ctx.restore();
 }
@@ -4535,6 +4552,7 @@ function chCapDraw(ctx, o, cols, num, m){
     if(st === 'twin' || st === 'solid2' || st === 'checker'){ ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(o.x, o.y, r * (st === 'twin' ? 0.68 : 0.72), 0, 7); ctx.stroke(); } }
   ctx.fillStyle = cols[1]; ctx.font = '800 ' + (r * 0.9) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if(cols[2] === 'rb' || cols[2] === 'rv'){ ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(num, o.x, o.y + 1); } ctx.fillText(num, o.x, o.y + 1);
   if(o.team === 0 && m.lineup && m.lineup[o.id] && m.lineup[o.id].cant){ ctx.fillStyle = '#3b82c4'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(o.x - r * .72, o.y + r * .72, r * .38, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '800 ' + (r * .5) + 'px system-ui'; ctx.fillText('C', o.x - r * .72, o.y + r * .75); }
+  if(o.cap){ const rs = chRs(o.cap); rs.slice(0, 2).forEach((k, i) => { const bx = o.x + (i ? -1 : 1) * r * .78, by = o.y - r * .78, br = r * .42; ctx.fillStyle = CH_RS[k].v > 0 ? 'rgba(20,90,45,.92)' : (CH_RS[k].v < 0 ? 'rgba(140,30,25,.92)' : 'rgba(150,100,10,.92)'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(bx, by, br, 0, 7); ctx.fill(); ctx.stroke(); ctx.font = (br * 1.25) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(CH_RS[k].ic, bx, by + 0.5); }); }
   if(o.yel){ ctx.fillStyle = '#f5c518'; ctx.fillRect(o.x + r * .45, o.y - r * 1.05, 7, 10); }
   if(o.team === 0 && m.sel === o.id && (m.state === 'aim' || m.state === 'setup')){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(o.x, o.y, r + 4, 0, 7); ctx.stroke(); }
   else if(o.team === 0 && (m.state === 'aim' || m.state === 'setup')){ ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(o.x, o.y, r + 3 + Math.sin(m.anim / 12) * 1.2, 0, 7); ctx.stroke(); }
@@ -4590,7 +4608,7 @@ function chPenAct(z){
   render();
 }
 function chPenDiff(P, sh){ // más difícil: tirador flojo o rival fuerte -> barra más rápida, zona buena más estrecha y perfecta más corta
-  const f = Math.max(0.05, Math.min(0.95, 0.5 + (P.oq - chNota(sh)) / 70 - (sh && chRs(sh).includes('frio') ? 0.15 : 0))); return {f, per: Math.round(2300 - 1300 * f), good: 0.29 - 0.17 * f, perf: 0.085 - 0.055 * f, lbl: f < 0.33 ? 'Fácil' : f < 0.66 ? 'Media' : 'Difícil'};
+  const f = Math.max(0.05, Math.min(0.95, 0.5 + (P.oq - chNota(sh)) / 70 - (sh && chRs(sh).includes('frio') ? 0.15 : 0) + (sh && chRs(sh).includes('nerviosa') ? 0.15 : 0))); return {f, per: Math.round(2300 - 1300 * f), good: 0.29 - 0.17 * f, perf: 0.085 - 0.055 * f, lbl: f < 0.33 ? 'Fácil' : f < 0.66 ? 'Media' : 'Difícil'};
 }
 function chPenShOf(car, P){ const lu = (car.lineup || chAutoLineup(car)).map(id => car.squad.find(c => c.id === id)).filter(Boolean); return lu.length ? lu[(P.r - 1) % lu.length] : car.squad[0]; }
 function chPenPos(P){ const k = ((performance.now() - P.t0) % P.dif.per) / P.dif.per; return k < 0.5 ? k * 2 : 2 - k * 2; }
