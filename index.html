@@ -7092,7 +7092,7 @@ document.addEventListener('click', function(e){
   const ov = document.createElement('div'); ov.className = 'askov';
   ov.innerHTML = '<div class="askbox"><div class="asktx"></div><div class="askbt"><button class="btn" data-no>Cancelar</button><button class="btn primary" data-yes>Aceptar</button></div></div>';
   ov.querySelector('.asktx').textContent = el.dataset.ask;
-  ov.addEventListener('click', ev => { ev.stopPropagation(); if(ev.target.closest('[data-yes]')){ ov.remove(); window.__askOK = true; try{ el.click(); } finally { window.__askOK = false; } } else if(ev.target.closest('[data-no]') || ev.target === ov) ov.remove(); }, true);
+  ov.addEventListener('click', ev => { ev.stopPropagation(); if(ev.target.closest('[data-yes]')){ ov.remove(); let tg = el; if(!tg.isConnected){ /* la pantalla se redibujó mientras se confirmaba (p. ej. al llegar datos del servidor): se busca el mismo botón nuevo */ const ds = el.dataset; tg = [...document.querySelectorAll('[data-ask]')].find(x => Object.keys(ds).every(k => x.dataset[k] === ds[k])) || null; } if(!tg) return; window.__askOK = true; try{ tg.click(); } finally { window.__askOK = false; } } else if(ev.target.closest('[data-no]') || ev.target === ov) ov.remove(); }, true);
   document.body.appendChild(ov);
 }, true);
 </script>
