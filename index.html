@@ -573,11 +573,12 @@ body.chps #view .card [style*="color:#b"],body.chps #view .card [style*="color:#
 .drclock{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#223487,#0d1440);color:#fff;border-radius:14px;padding:12px 14px;margin-bottom:10px;border:2px solid #4a63d8;animation:drzoom .5s cubic-bezier(.2,1.4,.4,1)}.drclock.mine{border-color:#f5c518;animation:drzoom .5s cubic-bezier(.2,1.4,.4,1),drglow 1s infinite alternate}.drk{font:900 12px system-ui;letter-spacing:2px;color:#f5c518}.drtm{font:900 22px/1.1 var(--font-display)}.drdv{font-size:12px;opacity:.8}
 .drlast{background:linear-gradient(160deg,#fff6d6,#ffe08a);color:#1d2142;border-radius:14px;padding:10px 14px;margin-bottom:10px;border:2px solid #f5c518;box-shadow:0 0 22px #f5c51888;animation:drflip .7s cubic-bezier(.2,1.2,.4,1)}.drl1{font:800 11px system-ui;letter-spacing:1px}.drl2{font:900 24px/1.1 var(--font-display)}.drl3{display:flex;gap:12px;align-items:center;margin-top:4px;font-weight:800}.drnota{background:#1d2142;color:#f5c518;border-radius:50%;width:46px;height:46px;display:flex;align-items:center;justify-content:center;font:900 22px system-ui}
 .drnext{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;margin-bottom:10px}.drnext span{display:inline-flex;gap:4px;align-items:center;padding:3px 7px;border-radius:10px;background:var(--surface);border:1px solid var(--border)}.drnext .me{border-color:#f5c518;font-weight:800}
-.drlist{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}.drrow{display:flex;flex-wrap:wrap;gap:2px 7px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:5px 8px;font-size:13px}.drrow.new{animation:drslide .45s ease-out}.drrow.me{border-color:#f5c518;background:#fff4c8;color:#1d2142}.drn{font-weight:900;min-width:30px}.drt{font-weight:700;flex:1;min-width:0}.drp{flex:0 0 100%;padding-left:37px;font-size:14px;line-height:1.3}.drp i{font-style:normal;font-weight:900;background:#1d2142;color:#f5c518;border-radius:8px;padding:0 5px}.drp u{text-decoration:none;color:#e0a000;font-size:11px}
+.drlist{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}.drrow{display:flex;flex-wrap:wrap;gap:2px 7px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:5px 8px;font-size:13px}.drrow.new{animation:drslide .45s ease-out}.drrow.me{border-color:#f5c518;background:#fff4c8;color:#1d2142}.drn{font-weight:900;min-width:30px}.drt{font-weight:700;flex:1;min-width:0}.drp{flex:0 0 100%;padding-left:37px;font-size:14px;line-height:1.3}.drp i{font-style:normal;font-weight:900;background:#1d2142;color:#f5c518;border-radius:8px;padding:0 5px}.drp u{text-decoration:none;color:#e0a000;font-size:13px;white-space:nowrap}
 .drctl,.drbtns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.drctl .btn,.drbtns .btn{flex:1;min-width:130px}.drmine{background:#fff4c8;color:#1d2142;border:2px solid #f5c518;border-radius:12px;padding:8px 10px;margin-bottom:8px}.drsel{width:100%;font-size:13px;padding:4px 2px}
 .drpool{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:340px;overflow-y:auto;overflow-x:hidden;margin-bottom:8px;padding-right:2px}.drc{display:flex;gap:5px;align-items:center;text-align:left;min-width:0;overflow:hidden;background:var(--surface);color:inherit;border:1.5px solid var(--border);border-radius:10px;padding:5px;font:inherit;font-size:12px;cursor:pointer}.drc.sel{border-color:#f5c518;background:#fff4c8;color:#1d2142;box-shadow:0 0 12px #f5c51899}.drq{font:900 10px system-ui;opacity:.7;flex:none}.drci{min-width:0;flex:1;line-height:1.25;word-break:break-word}.drc .chn{flex:none;transform:scale(.85)}.drs{color:#e0a000;font-size:11px}
 @keyframes drzoom{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}@keyframes drglow{from{box-shadow:0 0 6px #f5c51855}to{box-shadow:0 0 24px #f5c518}}@keyframes drflip{0%{transform:perspective(500px) rotateX(70deg) scale(.7);opacity:0}100%{transform:none;opacity:1}}@keyframes drslide{from{transform:translateX(-30px);opacity:0}to{transform:none;opacity:1}}
 .drmy{display:flex;flex-direction:column;gap:4px}.drmy>div{display:flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px 8px;font-size:13px}.drmy .chn{transform:scale(.75);margin:-4px -2px}.drmy small{opacity:.75;display:block}.drmy .cant{border-color:#7ac47a}
+.chslot{display:flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px 10px}.chslot.empty{opacity:.75}.chsn{font:900 20px var(--font-display);width:26px;text-align:center;flex:none}.chsb{display:flex;flex-direction:column;gap:4px;flex:none}.chsb .btn{min-width:78px}
 </style>
 </head>
 <body>
@@ -605,6 +606,9 @@ body.chps #view .card [style*="color:#b"],body.chps #view .card [style*="color:#
 <div id="modal-root" class="modal-root" hidden></div>
 
 <script>
+function chpMerge(doc, old){ const a = [doc || null].concat((old || []).slice(1)); while(a.length && !a[a.length - 1]) a.pop(); return a; } // chapas[0] = partida activa; chapas[1..3] = casillas guardadas
+function chpSlot(old, n, e){ const a = (old || []).slice(); while(a.length <= n) a.push(null); a[n] = e || null; while(a.length && !a[a.length - 1]) a.pop(); return a; }
+
 (function(){
 "use strict";
 
@@ -776,7 +780,8 @@ function createLocalStore(){
   return {
     async replaceAll(d){ state = {games: d.games, players: d.players, matches: d.matches, tournaments: d.tournaments || [], botGames: d.botGames || [], chapas: d.chapas || []}; ['games', 'players', 'matches', 'tournaments', 'botGames', 'chapas'].forEach(emit); writeState(); },
     onChapas(cb){ listeners.chapas.add(cb); cb(state.chapas.slice()); return () => listeners.chapas.delete(cb); },
-    async setChapas(doc){ state.chapas = doc ? [doc] : []; emit('chapas'); writeState(); },
+    async setChapas(doc){ state.chapas = chpMerge(doc, state.chapas); emit('chapas'); writeState(); },
+    async setChapaSlot(n, e){ state.chapas = chpSlot(state.chapas, n, e); emit('chapas'); writeState(); },
     onTournaments(cb){ listeners.tournaments.add(cb); cb(state.tournaments.slice()); return () => listeners.tournaments.delete(cb); },
     async addTournament(data){ const id = genId(); state.tournaments.push({id, ...data}); emit('tournaments'); writeState(); return id; },
     async updateTournament(id, data){ const t = state.tournaments.find(x => x.id === id); if(t) Object.assign(t, data); emit('tournaments'); writeState(); },
@@ -817,7 +822,8 @@ function createDbStore(db){
     async updateBotGame(id, data){ const t = bmem.find(x => x.id === id); if(t) Object.assign(t, data); bl.forEach(cb => cb(bmem.slice())); },
     async deleteBotGame(id){ bmem = bmem.filter(x => x.id !== id); bl.forEach(cb => cb(bmem.slice())); },
     onChapas(cb){ cl.add(cb); cb(cmem.slice()); return () => cl.delete(cb); },
-    async setChapas(doc){ cmem = doc ? [doc] : []; cl.forEach(cb => cb(cmem.slice())); },
+    async setChapas(doc){ cmem = chpMerge(doc, cmem); cl.forEach(cb => cb(cmem.slice())); },
+    async setChapaSlot(n, e){ cmem = chpSlot(cmem, n, e); cl.forEach(cb => cb(cmem.slice())); },
     onGames(cb){ return gamesCol.onSnapshot(snap => cb(toArr(snap)), () => {}); },
     onPlayers(cb){ return playersCol.onSnapshot(snap => cb(toArr(snap)), () => {}); },
     onMatches(cb){ return matchesCol.orderBy('createdAt', 'desc').limit(500).onSnapshot(snap => cb(toArr(snap)), () => {}); },
@@ -883,7 +889,8 @@ function createBlobsStore(){
   return {
     async replaceAll(d){ state = {games: d.games, players: d.players, matches: d.matches, tournaments: d.tournaments || [], botGames: d.botGames || [], chapas: d.chapas || []}; ready = true; emitAll(); await save(); },
     onChapas(cb){ listeners.chapas.add(cb); if(ready) cb(state.chapas.slice()); return () => listeners.chapas.delete(cb); },
-    async setChapas(doc){ state.chapas = doc ? [doc] : []; emit('chapas'); await save(); },
+    async setChapas(doc){ state.chapas = chpMerge(doc, state.chapas); emit('chapas'); await save(); },
+    async setChapaSlot(n, e){ state.chapas = chpSlot(state.chapas, n, e); emit('chapas'); await save(); },
     onTournaments(cb){ listeners.tournaments.add(cb); if(ready) cb(state.tournaments.slice()); return () => listeners.tournaments.delete(cb); },
     async addTournament(data){ const id = genId(); state.tournaments.push({id, ...data}); emit('tournaments'); await save(); return id; },
     async updateTournament(id, data){ const t = state.tournaments.find(x => x.id === id); if(t) Object.assign(t, data); emit('tournaments'); await save(); },
@@ -990,7 +997,7 @@ async function init(){
   Store.onMatches(arr => { allMatches = arr; handleLiveMatchChange(); render(); });
   Store.onTournaments(arr => { tournaments = arr; render(); });
   Store.onBotGames(arr => { botGames = arr; render(); });
-  Store.onChapas(arr => { chOnStore(arr[0] || null); });
+  Store.onChapas(arr => { chSlotsArr = arr.slice(1); chOnStore(arr[0] || null); });
 }
 
 async function seedDefaultGames(){
@@ -1147,7 +1154,7 @@ function tournamentShareText(t){
 }
 
 function exportBackup(){
-  const data = {app: 'tanteo', exportedAt: nowISO(), games, players, matches: allMatches, tournaments, botGames, chapas: chCar ? [chCar] : []};
+  const data = {app: 'tanteo', exportedAt: nowISO(), games, players, matches: allMatches, tournaments, botGames, chapas: chpMerge(chReal || chCar, [null].concat(chSlotsArr))};
   const blob = new Blob([JSON.stringify(data)], {type: 'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -3792,7 +3799,7 @@ function chObjective(car, tid){ // objetivo de la directiva según el nivel del 
 function chNewCareer(tid, colors){
   const T = CH_TEAM[tid], car = {id: 'carrera', v: 2, team: tid, home: tid, contract: null, strike: 0, clubs: {}, colors: {}, season: 1, div: {}, money: 150, nid: 0, squad: [], mkt: [], cant: [], hist: [], awards: [], lineup: null, form: null};
   CH_TEAMS.forEach(x => car.div[x.id] = x.d); car.colors[tid] = colors || T.c.slice();
-  chInitSquad(car, T); chBuildSeason(car); chNewMarket(car); chNewCantera(car); return car;
+  chInitSquad(car, T); chBuildSeason(car); car.nextEu = {champ: 'cadiz', reco: 'jerez'}; chEuSetup(car); chNewMarket(car); chNewCantera(car); return car;
 }
 function chEvolveClub(car, tid, club){ // el club ha seguido su camino mientras no estabas
   const away = Math.max(1, car.season - (club.left || car.season)), q = chQ(car, tid); let squad = club.squad;
@@ -3930,7 +3937,7 @@ let chDrTimer = null;
 function chDraftTick(){ chDrTimer = null; const car = chCar; if(!car || chScreen !== 'draft' || !car.draft || currentView !== 'chapas') return; const d = car.draft; if(d.closed || d.paused || d.i >= d.order.length || d.order[d.i] === car.team) return; chDraftAi(car); renderChDraft(); }
 function chDrRow(p, car, big){
   const T = CH_TEAM[p.tid], me = p.tid === car.team, c = p.c;
-  return `<div class="drrow ${me ? 'me' : ''} ${big ? 'new' : ''}"><span class="drn">#${p.n}</span>${chSvg(chCols(p.tid), 26, '')}<span class="drt">${esc(T.n)}</span><span class="drp">${c ? `<b>${esc(c.name)}</b> <i>${chNota(c)}</i> <u>↗${c.tech}</u>` : '— pasa —'}</span></div>`;
+  return `<div class="drrow ${me ? 'me' : ''} ${big ? 'new' : ''}"><span class="drn">#${p.n}</span>${chSvg(chCols(p.tid), 26, '')}<span class="drt">${esc(T.n)}</span><span class="drp">${c ? `<b>${esc(c.name)}</b> <i>${chNota(c)}</i> <u>${chDrStars(c.tech)} ${c.tech}</u>` : '— pasa —'}</span></div>`;
 }
 function chDrMy(car){
   const sq = car.squad.filter(c => !c.leg || true), ca = car.cant || [];
@@ -3987,13 +3994,23 @@ function chPowHtml(){ return ''; }
 function chStyleHtml(){ return `<div class="card section"><div class="section-title">Estilo visual</div><div class="seg" style="margin:0;"><button class="${chStyle === 'vin' ? 'active' : ''}" data-action="ch-style" data-v="vin">Vintage</button><button class="${chStyle === 'cla' ? 'active' : ''}" data-action="ch-style" data-v="cla">Clásico</button><button class="${chStyle === 'ps' ? 'active' : ''}" data-action="ch-style" data-v="ps">Retro 90</button></div></div>`; }
 function chFriendClose(){ if(chReal){ chCar = chReal; chReal = null; } chRes = null; chM = null; chScreen = 'hub'; chMenu = true; }
 function chMenuBtn(ic, t, d, a, extra){ return `<button class="btn block chmenub" data-action="${a}" ${extra || ''}><span class="mi">${ic}</span><span class="mt"><b>${t}</b><span>${d}</span></span></button>`; }
+let chSlotsArr = [];
+function chSlotsHtml(){
+  const real = chReal || chCar, can = !!real && !real.friendly;
+  const row = n => {
+    const e = chSlotsArr[n - 1], d = e && e.doc, when = e ? new Date(e.at).toLocaleString('es-ES', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '';
+    const info = d ? `<b>${esc(CH_TEAM[d.team].n)}</b><br><span class="hint" style="margin:0;">${chFmtDiv(d.div[d.team])} · temporada ${d.season} · jornada ${Math.min(d.jor + 1, CH_JORS)}/${CH_JORS}<br>💾 ${when}</span>` : '<span class="hint" style="margin:0;">Casilla vacía</span>';
+    return `<div class="chslot ${d ? '' : 'empty'}"><span class="chsn">${n}</span><div style="flex:1; min-width:0;">${info}</div><div class="chsb"><button class="btn small primary" data-action="ch-slot-save" data-n="${n}" ${can ? '' : 'disabled'} ${d ? 'data-ask="' + esc('Guardar aquí sustituye la partida de la casilla ' + n + '. ¿Seguro?') + '"' : ''}>Guardar</button>${d ? `<button class="btn small gold" data-action="ch-slot-load" data-n="${n}" data-ask="${esc('Cargar la casilla ' + n + ' sustituye tu temporada actual (lo que no hayas guardado se pierde). ¿Seguro?')}">Cargar</button><button class="btn small ghost" data-action="ch-slot-del" data-n="${n}" data-ask="${esc('Borrar la partida guardada de la casilla ' + n + '. ¿Seguro?')}" title="Borrar">🗑</button>` : ''}</div></div>`;
+  };
+  return `<div class="card section" style="margin-top:10px;"><div class="section-title">💾 Partidas guardadas · máximo 3</div><div class="hint" style="margin:0 0 6px;">Guarda tu temporada tal como está y recupérala cuando quieras.</div><div style="display:grid; gap:6px;">${[1, 2, 3].map(row).join('')}</div></div>`;
+}
 function renderChMenu(){
   const real = chReal || chCar, has = !!real && !real.friendly;
   const info = has ? esc(CH_TEAM[real.team].n) + ' · ' + chFmtDiv(real.div[real.team]) + ' · temporada ' + real.season + ' · jornada ' + Math.min(real.jor + 1, CH_JORS) + '/' + CH_JORS : 'Aún no tienes ninguna';
   viewEl.innerHTML = chExitHtml() + `<h2 style="margin:0 0 10px; font-family:var(--font-display);">⚽ Chapas</h2>` + chStyleHtml() + chPowHtml()
     + `<div style="display:grid; gap:10px; margin-top:10px;">` + chMenuBtn('▶️', 'Seguir temporada', info, 'ch-menu-go', has ? '' : 'disabled')
     + chMenuBtn('🆕', 'Temporada nueva', has ? 'Empiezas de cero: se borra la actual' : 'Elige equipo y empieza la liga', 'ch-menu-new', has ? 'data-ask="Empezar una temporada nueva borra tu temporada actual (plantilla, dinero, historial). ¿Seguro?"' : '')
-    + chMenuBtn('🤝', 'Amistoso', 'Un partido suelto entre dos equipos; no cuenta para tu temporada', 'ch-menu-fr') + `</div>`;
+    + chMenuBtn('🤝', 'Amistoso', 'Un partido suelto entre dos equipos; no cuenta para tu temporada', 'ch-menu-fr') + `</div>` + chSlotsHtml();
 }
 function chFrCols(){ const a = chCols0(chFrA); let b = chCols0(chFrB); if(chDist(a[0], b[0]) < 120){ b = [b[1], b[0]]; if(chDist(a[0], b[0]) < 120) b = ['#c0392b', '#ffffff']; } return [a, b]; }
 function chCols0(tid){ return (CH_TEAM[tid] || CH_TEAM.cadiz).c; }
@@ -4337,6 +4354,9 @@ async function chAction(a, el){
     case 'ch-frshots': chFrShots = [5, 10, 15].includes(Number(el.dataset.v)) ? Number(el.dataset.v) : 5; renderChFriend(); return;
     case 'ch-frmode': chFrPvp = el.dataset.v === '1'; renderChFriend(); return;
     case 'ch-frlvl': chFrLvl = Number(el.dataset.v) || 0; renderChFriend(); return;
+    case 'ch-slot-save': { const n = +el.dataset.n, real = chReal || chCar; if(real && !real.friendly && n >= 1 && n <= 3){ Store.setChapaSlot(n, {at: Date.now(), doc: JSON.parse(JSON.stringify(real))}); } break; }
+    case 'ch-slot-load': { const n = +el.dataset.n, e = chSlotsArr[n - 1]; if(e && e.doc){ if(chReal) chFriendClose(); chCar = JSON.parse(JSON.stringify(e.doc)); chM = null; chRes = null; chSum = null; chScreen = 'hub'; chTab = 'liga'; chSave(); } break; }
+    case 'ch-slot-del': Store.setChapaSlot(+el.dataset.n, null); break;
     case 'ch-menu-go': if(chCar){ chMenu = false; chScreen = 'hub'; } break;
     case 'ch-menu-new': chMenu = false; chPicking = true; chSel = null; chPickCols = null; chScreen = 'hub'; break;
     case 'ch-menu-fr': chScreen = 'friend'; chMenu = true; break;
