@@ -581,6 +581,7 @@ body.chps #view .card [style*="color:#b"],body.chps #view .card [style*="color:#
 .chslot{display:flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px 10px}.chslot.empty{opacity:.75}.chsn{font:900 20px var(--font-display);width:26px;text-align:center;flex:none}.chsb{display:flex;flex-direction:column;gap:4px;flex:none}.chsb .btn{min-width:78px}
 .tacta{margin-top:10px}.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.tchip{display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border-radius:999px;border:1.5px solid var(--border);background:var(--surface);color:inherit;font:inherit;font-weight:700;font-size:14px}.tchip.on.plus{background:#dff3e4;border-color:#2e9e57;color:#14532d}.tchip.on.minus{background:#fde4e1;border-color:#b42318;color:#7a1710}.tnum{width:100%;box-sizing:border-box;font-size:22px;font-weight:800;text-align:center;padding:10px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface);color:inherit}.tlog{display:flex;flex-direction:column;gap:5px}.trow{display:flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px 8px;font-size:14px}.tn{font-weight:900;min-width:22px;opacity:.7}
 html{touch-action:manipulation}button,[data-action],.key,.tchip{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.tnums{display:flex;gap:6px;margin-bottom:4px}.tnumchip{flex:1;min-width:0;padding:11px 0;border-radius:12px;border:1.5px solid var(--border);background:var(--surface);color:inherit;font:inherit;font-weight:800;font-size:18px}.tnumchip.on.plus{background:#dff3e4;border-color:#2e9e57;color:#14532d}.tnumchip.on.minus{background:#fde4e1;border-color:#b42318;color:#7a1710}
 </style>
 </head>
 <body>
@@ -5233,24 +5234,22 @@ function renderTactaScoring(){
   if(tactaHand.mid !== m.id) tactaHand = {mid: m.id, plus: null, minus: null, pm: '', mm: ''};
   const totals = computeTotals(m), ranking = computeRanking(m, totals), T = tactaHand;
   const turnPid = m.playerIds[hands % n]; if(!T.plus || !m.playerIds.includes(T.plus)) T.plus = turnPid; if(T.minus === T.plus) T.minus = null;
+  const nums = (k, max) => Array.from({length: max}, (_, i) => i + 1).map(v => `<button class="tnumchip ${String(T[k]) === String(v) ? 'on ' + (k === 'pm' ? 'plus' : 'minus') : ''}" data-action="tacta-num" data-k="${k}" data-v="${v}">${k === 'pm' ? '+' : '−'}${v}</button>`).join('');
   const chips = (key) => m.playerIds.filter(pid => key === 'plus' || pid !== T.plus).map(pid => { const p = tactaPlayer(m, pid); return `<button class="tchip ${T[key] === pid ? 'on ' + key : ''}" data-action="tacta-pick" data-k="${key}" data-pid="${pid}">${av(p)} ${esc(p.name)}</button>`; }).join('');
   const pm = parseInt(T.pm, 10) || 0, mm = parseInt(T.mm, 10) || 0, ok = T.plus && T.minus && T.plus !== T.minus && (pm > 0 || mm > 0);
   let html = `<div class="scoring-pinned"><div class="match-header"><div class="who"><span class="ic">${m.gameIcon}</span><h2>${esc(m.gameName)}</h2></div><div class="actions"><button class="btn ghost small" data-action="pause-match">⏸ Pausa</button><button class="btn gold small" data-action="finish-match">Finalizar</button><button class="btn ghost small" data-action="cancel-match">Cancelar</button></div></div>`;
   html += `<div class="turn-card"><div class="round">Mano ${hands + 1}</div><div class="who">${av(tactaPlayer(m, turnPid))} Le toca a ${esc(tactaPlayer(m, turnPid).name)}</div></div>`;
   html += `<div class="rank-strip">` + ranking.map(row => { const p = tactaPlayer(m, row.pid); return `<div class="rank-row ${row.rank === 1 ? 'lead' : ''}"><span class="pos">${row.rank}º</span><span class="ic">${av(p)}</span><span class="name">${esc(p.name)}</span><span class="pts">${fmtNum(row.total)}</span></div>`; }).join('') + `</div></div>`;
-  html += `<div class="card section tacta"><div class="section-title">➕ Suma <span class="hint" style="margin:0; text-transform:none;">· el jugador de esta mano (puedes cambiarlo)</span></div><div class="tchips">${chips('plus')}</div><input id="tcP" class="tnum" type="number" inputmode="numeric" min="0" placeholder="puntos que suma" value="${esc(T.pm)}">
-    <div class="section-title" style="margin-top:12px;">➖ Resta <span class="hint" style="margin:0; text-transform:none;">· ¿a quién?</span></div><div class="tchips">${chips('minus')}</div><input id="tcM" class="tnum" type="number" inputmode="numeric" min="0" placeholder="puntos que resta" value="${esc(T.mm)}">
-    <div class="hint" style="margin:8px 0 0;">${ok ? 'Esta mano: <b>' + esc(tactaPlayer(m, T.plus).name) + '</b> ' + (pm ? '+' + pm : '0') + ' · <b>' + esc(tactaPlayer(m, T.minus).name) + '</b> ' + (mm ? '−' + mm : '0') : 'Elige a quién se le resta y escribe las cantidades (pueden ser distintas).'}</div>
+  html += `<div class="card section tacta"><div class="section-title">➕ Suma <span class="hint" style="margin:0; text-transform:none;">· el jugador de esta mano (puedes cambiarlo)</span></div><div class="tchips">${chips('plus')}</div><div class="tnums">${nums('pm', 6)}</div>
+    <div class="section-title" style="margin-top:12px;">➖ Resta <span class="hint" style="margin:0; text-transform:none;">· ¿a quién?</span></div><div class="tchips">${chips('minus')}</div><div class="tnums">${nums('mm', 4)}</div>
+    <div class="hint" style="margin:8px 0 0;">${ok ? 'Esta mano: <b>' + esc(tactaPlayer(m, T.plus).name) + '</b> ' + (pm ? '+' + pm : '0') + ' · <b>' + esc(tactaPlayer(m, T.minus).name) + '</b> ' + (mm ? '−' + mm : '0') : 'Elige a quién se le resta y los puntos de cada lado (suma hasta 6, resta hasta 4).'}</div>
     <button class="btn primary block" style="margin-top:8px;" data-action="tacta-save" ${ok ? '' : 'disabled'}>Anotar mano ▸</button></div>`;
   const log = m.tacta || [];
   if(hands){ html += `<div class="section-title" style="margin:10px 2px 6px;">Manos anotadas</div><div class="tlog">` + Array.from({length: hands}, (_, r) => { const h = log[r], row = m.playerIds.map((pid, c) => entries[r * n + c] || 0);
       const txt = h ? `<b>${esc(tactaPlayer(m, h.p).name)}</b> +${h.a} · <b>${esc(tactaPlayer(m, h.q).name)}</b> −${h.b}` : m.playerIds.map((pid, c) => row[c] ? esc(tactaPlayer(m, pid).name) + ' ' + (row[c] > 0 ? '+' : '') + row[c] : '').filter(Boolean).join(' · ');
       return `<div class="trow"><span class="tn">${r + 1}</span><span style="flex:1; min-width:0;">${txt || '—'}</span><button class="btn small ghost" data-action="tacta-del" data-i="${r}" data-ask="${esc('Borrar la mano ' + (r + 1) + '. ¿Seguro?')}" title="Borrar">✕</button></div>`; }).reverse().join('') + `</div>`; }
   viewEl.innerHTML = html;
-  const a = document.getElementById('tcP'), b = document.getElementById('tcM');
-  if(a) a.oninput = () => { tactaHand.pm = a.value; refreshTactaBtn(); }; if(b) b.oninput = () => { tactaHand.mm = b.value; refreshTactaBtn(); };
 }
-function refreshTactaBtn(){ const T = tactaHand, pm = parseInt(T.pm, 10) || 0, mm = parseInt(T.mm, 10) || 0, ok = T.plus && T.minus && T.plus !== T.minus && (pm > 0 || mm > 0), btn = viewEl.querySelector('[data-action="tacta-save"]'); if(btn) btn.disabled = !ok; }
 
 /* ---------- Contra reloj (Batalla de genios): dos mitades, un cronómetro ---------- */
 
@@ -6582,6 +6581,7 @@ async function handleAction(action, el, ev){
       const k = el.dataset.k, pid = el.dataset.pid; tactaHand[k] = (k === 'plus' || tactaHand[k] !== pid) ? pid : null; if(k === 'plus' && tactaHand.minus === pid) tactaHand.minus = null;
       renderScoring(); break;
     }
+    case 'tacta-num': { const k = el.dataset.k, v = el.dataset.v; tactaHand[k] = String(tactaHand[k]) === v ? '' : v; renderScoring(); break; }
     case 'tacta-save': {
       const m = liveMatch, T = tactaHand, pm = parseInt(T.pm, 10) || 0, mm = parseInt(T.mm, 10) || 0;
       if(!(T.plus && T.minus && T.plus !== T.minus && (pm > 0 || mm > 0))) break;
@@ -7019,7 +7019,7 @@ async function handleAction(action, el, ev){
   }
 }
 
-const FAST_SEL = '.key, .tchip, [data-action="setup-toggle-player"], [data-action="setup-select-game"], [data-action="save-score"], [data-action="cursor-back"], [data-action="tacta-save"]';
+const FAST_SEL = '.key, .tchip, [data-action="setup-toggle-player"], [data-action="setup-select-game"], [data-action="save-score"], [data-action="cursor-back"], [data-action="tacta-save"], [data-action="tacta-num"]';
 let fastDown = null, fastSkip = null; // en el móvil, la acción se dispara al levantar el dedo: no se pierde si la pantalla se redibuja entre el toque y el 'click'
 viewEl.addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest(FAST_SEL); fastDown = el && e.pointerType !== 'mouse' && !el.disabled && !el.hasAttribute('data-ask') ? {x: e.clientX, y: e.clientY} : null; }, {passive: true});
 viewEl.addEventListener('pointerup', e => {
