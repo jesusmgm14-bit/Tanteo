@@ -3108,7 +3108,8 @@ const CH_RS = {
 const CH_RS_RARE = ['resorte', 'iman', 'goleadora', 'lider'];
 const CH_RS_POOL = ['canon', 'tanque', 'fino', 'infat', 'frio', 'chapon', 'patin', 'canon', 'tanque', 'fino', 'infat', 'frio', 'chapon', 'patin', 'fogosa', 'fogosa', 'cristal', 'cansina', 'ariete', 'ariete', 'muralla', 'muralla', 'iman', 'resorte', 'inspirada', 'inspirada', 'lider', 'limpia', 'limpia', 'goleadora', 'torpe', 'nerviosa'];
 function chRs(c){ // rasgos de una chapa: se reparten una vez y se quedan
-  if(!c.rs){ const r = Math.random(), n = c.leg ? 2 : (r < 0.2 ? 0 : (r < 0.76 ? 1 : 2)); c.rs = []; const pool = c.leg ? CH_RS_POOL.filter(k => CH_RS[k].v > 0) : CH_RS_POOL;
+  if(c.rs && c.rs.length > 1) c.rs.length = 1;
+  if(!c.rs){ const r = Math.random(), n = c.leg ? 1 : (r < 0.25 ? 0 : 1); c.rs = []; const pool = c.leg ? CH_RS_POOL.filter(k => CH_RS[k].v > 0) : CH_RS_POOL;
     for(let t = 0; c.rs.length < n && t < 40; t++){ const k = pool[Math.floor(Math.random() * pool.length)]; if(!c.rs.includes(k) && !(k === 'infat' && c.rs.includes('cansina')) && !(k === 'cansina' && c.rs.includes('infat'))) c.rs.push(k); } }
   return c.rs;
 }
@@ -4311,7 +4312,7 @@ async function chBotTurn(){
   m.botAim = {id: ch.id, ang: ch.ang, p: ch.power}; await chSleep(520); m.botAim = null; if(m.state !== 'bot' || !m.live) return;
   chFire(ch.id, ch.ang, ch.power, team);
 }
-function chPop(x, y, txt, col){ const m = chM; if(!m || window.__CH_FAST) return; m.pops = (m.pops || []).filter(q => q.t < 1.1).slice(-5); m.pops.push({x, y, txt, col: col || '#fff', t: 0}); }
+function chPop(x, y, txt, col){ return; /* sin rótulos en el campo */ const m = chM; if(!m || window.__CH_FAST) return; m.pops = (m.pops || []).filter(q => q.t < 1.1).slice(-5); m.pops.push({x, y, txt, col: col || '#fff', t: 0}); }
 function chFire(id, ang, power, team){
   const m = chM, o = m.world.b[id];
   if(o.cap && o.team < 2){ const rs = chRs(o.cap); if(rs.includes('inspirada') && Math.random() < 0.1){ power *= 1.18; chPop(o.x, o.y - o.r - 6, '✨ ¡INSPIRADA!', '#ffe066'); } else if(rs.includes('torpe') && Math.random() < 0.1){ power *= 0.8; chPop(o.x, o.y - o.r - 6, '🥴 ¡SE LE ESCAPA!', '#ff9a8a'); } else if(rs.includes('canon')) chPop(o.x, o.y - o.r - 6, '💥 CAÑONAZO', '#ffd27a'); else if(rs.includes('fogosa')) chPop(o.x, o.y - o.r - 6, '🔥 ¡CON RABIA!', '#ffab7a'); else if(rs.includes('fino')) chPop(o.x, o.y - o.r - 6, '🎯 PULSO FIRME', '#bfe3ff'); }
@@ -4552,9 +4553,9 @@ function chCapDraw(ctx, o, cols, num, m){
     if(st === 'twin' || st === 'solid2' || st === 'checker'){ ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(o.x, o.y, r * (st === 'twin' ? 0.68 : 0.72), 0, 7); ctx.stroke(); } }
   ctx.fillStyle = cols[1]; ctx.font = '800 ' + (r * 0.9) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if(cols[2] === 'rb' || cols[2] === 'rv'){ ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(num, o.x, o.y + 1); } ctx.fillText(num, o.x, o.y + 1);
   if(o.team === 0 && m.lineup && m.lineup[o.id] && m.lineup[o.id].cant){ ctx.fillStyle = '#3b82c4'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(o.x - r * .72, o.y + r * .72, r * .38, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '800 ' + (r * .5) + 'px system-ui'; ctx.fillText('C', o.x - r * .72, o.y + r * .75); }
-  if(o.cap){ const rs = chRs(o.cap).slice(0, 2); if(rs.length){ const n = rs.length, w = 8 + n * 17, h = 20, px = o.x - w / 2, py = o.y + r + 3, ng = rs.some(k => CH_RS[k].v < 0), ps = rs.some(k => CH_RS[k].v > 0);
-    ctx.save(); ctx.fillStyle = 'rgba(8,16,28,.88)'; ctx.strokeStyle = ng && !ps ? '#ff7b6b' : (ps ? '#7dff9a' : '#ffd24a'); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px, py, w, h, 10) : ctx.rect(px, py, w, h); ctx.fill(); ctx.stroke();
-    ctx.font = '15px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; rs.forEach((k, q) => ctx.fillText(CH_RS[k].ic, px + 4 + 8.5 + q * 17, py + h / 2 + 1)); ctx.restore(); } }
+  if(o.cap){ const k = chRs(o.cap)[0]; if(k){ const bx = o.x + r * .72, by = o.y + r * .72, br = Math.max(8.5, r * .55), v = CH_RS[k].v;
+    ctx.save(); ctx.fillStyle = v > 0 ? '#17673a' : (v < 0 ? '#9c2a20' : '#a8740a'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(bx, by, br, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.font = (br * 1.35) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(CH_RS[k].ic, bx, by + 1); ctx.restore(); } }
   if(o.yel){ ctx.fillStyle = '#f5c518'; ctx.fillRect(o.x + r * .45, o.y - r * 1.05, 7, 10); }
   if(o.team === 0 && m.sel === o.id && (m.state === 'aim' || m.state === 'setup')){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(o.x, o.y, r + 4, 0, 7); ctx.stroke(); }
   else if(o.team === 0 && (m.state === 'aim' || m.state === 'setup')){ ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(o.x, o.y, r + 3 + Math.sin(m.anim / 12) * 1.2, 0, 7); ctx.stroke(); }
