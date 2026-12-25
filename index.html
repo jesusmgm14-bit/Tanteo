@@ -3104,7 +3104,7 @@ const CH_RS_RARE = ['resorte', 'iman', 'goleadora', 'lider'];
 const CH_RS_POOL = ['canon', 'canon', 'tanque', 'tanque', 'fino', 'fino', 'infat', 'infat', 'frio', 'chapon', 'patin', 'ariete', 'ariete', 'muralla', 'muralla', 'iman', 'resorte', 'inspirada', 'inspirada', 'lider', 'limpia', 'limpia', 'goleadora'];
 const CH_RS_W = {canon: 'Siempre: cada tiro suyo sale más fuerte.', tanque: 'Siempre: pesa más, así que cuesta moverla.', fino: 'Cuando apuntas con ella: la barra de fuerza sube y baja más despacio y es más fácil clavarla.', infat: 'Cada vez que tira: gasta menos energía.', frio: 'Cuando tira un penalti: la zona buena de la barra es más amplia.', chapon: 'Siempre: es algo más grande, más fácil de acertar y de usar para chocar.', patin: 'Tras cada golpe: desliza más lejos antes de pararse.', ariete: 'Cuando choca con otra chapa: la empuja con un 20% más de fuerza.', muralla: 'Cuando el balón la golpea: pierde un 22% de velocidad.', iman: 'Cuando toca el balón: casi no rebota, se queda cerca.', resorte: 'Cuando toca el balón: sale rebotado con más fuerza.', inspirada: 'Al azar: una de cada diez veces que tira, lo hace con un 18% más de fuerza.', lider: 'Mientras está en el campo: las otras chapas de su equipo se cansan un 10% menos.', limpia: 'Cuando su tiro choca con una rival: un 60% de las veces se evita la falta.', goleadora: 'Cuando marca un gol: recupera un 20% de energía.'};
 function chRs(c){ // rasgos de una chapa: se reparten una vez y se quedan
-  if(c.rs){ c.rs = c.rs.filter(k => CH_RS[k] && CH_RS[k].v > 0).slice(0, 1); if(!c.rs.length) c.rs = null; }
+  if(c.rs){ const had = c.rs.length; c.rs = c.rs.filter(k => CH_RS[k] && CH_RS[k].v > 0).slice(0, 1); if(had && !c.rs.length) c.rs = null; } // [] es «sin rasgo» y no se vuelve a sortear
   if(!c.rs){ const r = Math.random(), n = c.leg ? 1 : (r < 0.12 ? 1 : 0); c.rs = []; const pool = c.leg ? CH_RS_POOL.filter(k => CH_RS[k].v > 0) : CH_RS_POOL;
     for(let t = 0; c.rs.length < n && t < 40; t++){ const k = pool[Math.floor(Math.random() * pool.length)]; if(!c.rs.includes(k) && !(k === 'infat' && c.rs.includes('cansina')) && !(k === 'cansina' && c.rs.includes('infat'))) c.rs.push(k); } }
   return c.rs;
@@ -4307,7 +4307,7 @@ async function chAction(a, el){
 }
 
 /* ---------- Chapas: el partido ---------- */
-window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a); window.__arrs = () => [0,1,2,3,4].map(chArr).join(''); window.__legs = () => CH_LEG.map(x => { const c = {name: x[0], leg: x[1], pot: 50, peso: 50, tam: 50, tech: 50}; chLegFix(c); return [x[0], chNota(c), c.pot, c.peso, c.tam, chLegCost(chNota(c))]; }); window.__chRosSeason = () => chRosterSeason(chCar); window.__chTrf = () => chAiTransfers(chCar); window.__chStar = n => { const c = chStarFix({name: n, age: 3, pot: 40, peso: 40, tam: 40}); return [chNota(c), c.age, c.tech]; }; window.__chDev = () => chRsDevelop(chCar); window.__chCap = (n, o) => chNewCap(chCar, n, o || {}); window.__chCar = () => chCar; window.__chPenStart = (gf, ga) => { chM = null; chPenStart(gf, ga, true, {}); render(); }; window.__chScreen = n => { chScreen = n; render(); };
+window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a); window.__arrs = () => [0,1,2,3,4].map(chArr).join(''); window.__legs = () => CH_LEG.map(x => { const c = {name: x[0], leg: x[1], pot: 50, peso: 50, tam: 50, tech: 50}; chLegFix(c); return [x[0], chNota(c), c.pot, c.peso, c.tam, chLegCost(chNota(c))]; }); window.__chRosSeason = () => chRosterSeason(chCar); window.__chTrf = () => chAiTransfers(chCar); window.__chStar = n => { const c = chStarFix({name: n, age: 3, pot: 40, peso: 40, tam: 40}); return [chNota(c), c.age, c.tech]; }; window.__chLine = () => { chLineFix(); return chM.note; }; window.__chMid = t => chMidStart(t); window.__chDev = () => chRsDevelop(chCar); window.__chCap = (n, o) => chNewCap(chCar, n, o || {}); window.__chCar = () => chCar; window.__chPenStart = (gf, ga) => { chM = null; chPenStart(gf, ga, true, {}); render(); }; window.__chScreen = n => { chScreen = n; render(); };
 const CHP_PRESETS = [{n: '2 arriba · 1 atrás', p: [[0.27, 0.64], [0.73, 0.64], [0.5, 0.82]]}, {n: '1 arriba · 2 atrás', p: [[0.5, 0.62], [0.25, 0.80], [0.75, 0.80]]}, {n: 'Línea de 3', p: [[0.2, 0.68], [0.5, 0.68], [0.8, 0.68]]}, {n: 'Muro', p: [[0.24, 0.85], [0.5, 0.85], [0.76, 0.85]]}];
 const chSleep = ms => new Promise(r => setTimeout(r, window.__CH_FAST ? 2 : ms));
 function chStartMatch(){
@@ -4378,7 +4378,7 @@ function chInitCanvas(){
   cv.addEventListener('pointerup', () => { if(m.drag >= 0){ m.drag = -1; m.sel = -1; chCar.form = m.form; chRefresh(); } if(m.aim && m.aim.drag){ const a = m.aim; a.drag = false; if(a.bar && a.dd <= m.world.b[a.id].r + 12){ m.aim = null; m.sel = -1; chRefresh(); } else if(a.p > 0.12 && m.state === 'penaim'){ m.aim = null; m.sel = -1; chMidRelease(a); } else if(a.p > 0.12 && m.state === 'aim') chFire(a.id, a.ang, a.p, (m.pvp && m.turn === 1) ? 1 : 0, !!a.inz); else { m.aim = null; m.sel = -1; chRefresh(); } } });
   cv.addEventListener('pointercancel', () => { m.aim = null; m.drag = -1; });
   document.getElementById('chPre').onclick = e => { const b = e.target.closest('button'); if(!b || m.state !== 'setup') return; m.form = CHP_PRESETS[Number(b.dataset.k)].p.map(q => q.slice()); chCar.form = m.form; chPlace(); };
-  document.getElementById('chKick').onclick = () => { if(m.state !== 'setup') return; chLineFix(); document.getElementById('chSetup').hidden = true; chMsg('');
+  document.getElementById('chKick').onclick = () => { if(m.state !== 'setup') return; chLineFix(); m.saque = true; document.getElementById('chSetup').hidden = true; chMsg('');
     if(!m.kickInit){ chStartTurn(); return; } m.kickInit = false; m.turn = 0; if(window.__CH_FAST){ chStartTurn(); return; } m.state = 'half'; chRefresh(); chBanner('h2', '⚽', '¡PITIDO<br>INICIAL!', esc(CH_TEAM[chCar.team].n) + ' vs ' + esc(m.T.n), null, 1500); setTimeout(() => { if(m.live) chStartTurn(); }, 1600); };
   document.getElementById('chSubBtn').onclick = chSubOpen;
   document.getElementById('chPause').onclick = chPauseOpen;
@@ -4395,15 +4395,17 @@ function chBanner(cls, icon, title, sub, cards, ms){ // anuncio animado sobre el
 function chSubBan(inc, out){ if(window.__CH_FAST) return 0; chBanner('sub', '🔄', 'CAMBIO', `<span class="in">▲ ENTRA ${esc(inc.name)}</span><br><span class="out">▼ SALE ${esc(out.name)}</span>`, null, 2000); return 2100; }
 function chTurnsOf(v){ return [5, 10, 15].includes(Number(v)) ? Number(v) : (Number(v) >= 20 ? 15 : 5); }
 function chForfeit(team){ const m = chM; m.shots[team] = Math.max(0, m.shots[team] - Math.max(0, 2 - (m.tn || 0))); m.tn = 0; } // el turno acaba: se pierde el toque que quedaba
-const CH_LINE = 70;
-function chLineFix(){ // tras cada turno: detrás de la línea de tu portería solo puede quedar una chapa del equipo que defiende; las demás salen a la línea
-  const m = chM, w = m.world, H = CHE.H, W = CHE.W; let moved = 0;
+const CH_LINE = 80;
+function chLineFix(){ // zona prohibida junto a cada portería: solo una chapa defensora puede quedarse detrás de la línea, y los atacantes solo pueden estar ahí si hay un defensor
+  const m = chM, w = m.world, H = CHE.H, W = CHE.W; let moved = 0; const mv = new Set();
+  const out = (o, t) => { o.y = t === 0 ? H - CH_LINE - o.r - 2 : CH_LINE + o.r + 2; o.vx = o.vy = 0; mv.add(o); moved++; };
   [0, 1].forEach(t => {
-    const inZ = o => t === 0 ? o.y > H - CH_LINE : o.y < CH_LINE, ids = w.b.filter(o => o.team === t && o.alive && inZ(o)); if(ids.length < 2) return;
-    ids.sort((a, b) => t === 0 ? b.y - a.y : a.y - b.y); ids.slice(1).forEach(o => { o.y = t === 0 ? H - CH_LINE - o.r - 2 : CH_LINE + o.r + 2; o.vx = o.vy = 0; moved++; });
-    for(let k = 0; k < 4; k++) for(const o of w.b.slice(0, 6)){ if(!o.alive) continue; for(const q of w.b.slice(0, 6)){ if(q === o || !q.alive) continue; const dx = o.x - q.x, dy = o.y - q.y, d = Math.hypot(dx, dy) || 1, mn = o.r + q.r + 1; if(d < mn && ids.includes(o)){ o.x = Math.max(o.r + 3, Math.min(W - o.r - 3, o.x + (dx / d || 1) * (mn - d))); } } }
+    const inZ = o => t === 0 ? o.y > H - CH_LINE : o.y < CH_LINE, alive = k => w.b.filter(o => o.team === k && o.alive && inZ(o));
+    const ds = alive(t); ds.sort((a, b) => t === 0 ? b.y - a.y : a.y - b.y); ds.slice(1).forEach(o => out(o, t));
+    if(!alive(t).length) alive(1 - t).forEach(o => out(o, t));
   });
-  if(moved) m.note = '↩ ' + moved + (moved > 1 ? ' chapas recolocadas' : ' chapa recolocada') + ' (línea)';
+  if(moved){ for(let k = 0; k < 5; k++) for(const o of mv){ for(const q of w.b.slice(0, 6)){ if(q === o || !q.alive) continue; const dx = o.x - q.x, dy = o.y - q.y, d = Math.hypot(dx, dy) || 1, mn = o.r + q.r + 1; if(d < mn) o.x = Math.max(o.r + 3, Math.min(W - o.r - 3, o.x + (dx / d || 1) * (mn - d))); } }
+    m.note = '↩ ' + moved + (moved > 1 ? ' chapas recolocadas' : ' chapa recolocada') + ' (línea)'; }
 }
 function chStartTurn(){
   const m = chM; if(!m || !m.live) return;
@@ -4437,6 +4439,7 @@ function chFire(id, ang, power, team, perf){
   const m = chM, o = m.world.b[id]; m.note = ''; if(perf){ power *= 1.04; if(!window.__CH_FAST) m.fxs.push({x: o.x, y: o.y, t: 0, s: 1, g: 1}); }
   if(o.cap && o.team < 2){ const rs = chRs(o.cap); if(rs.includes('inspirada') && Math.random() < 0.1){ power *= 1.18; chPop(o.x, o.y - o.r - 6, '✨ ¡INSPIRADA!', '#ffe066'); } else if(rs.includes('torpe') && Math.random() < 0.1){ power *= 0.8; chPop(o.x, o.y - o.r - 6, '🥴 ¡SE LE ESCAPA!', '#ff9a8a'); } else if(rs.includes('canon')) chPop(o.x, o.y - o.r - 6, '💥 CAÑONAZO', '#ffd27a'); else if(rs.includes('fogosa')) chPop(o.x, o.y - o.r - 6, '🔥 ¡CON RABIA!', '#ffab7a'); else if(rs.includes('fino')) chPop(o.x, o.y - o.r - 6, '🎯 PULSO FIRME', '#bfe3ff'); }
   if(m.bonus[team] > 0){ m.bonus[team]--; m.wasFree = true; } else { m.shots[team]--; m.tn = (m.tn || 0) + 1; m.tnTeam = team; m.tnUsed = id; m.wasFree = false; }
+  m.isSaque = !!m.saque && !m.wasFree; m.saque = false;
   if(o.cap && o.team < 2){ const en = o.cap.en == null ? 100 : o.cap.en, rs = chRs(o.cap), ef = (rs.includes('infat') ? 0.6 : 1) * (rs.includes('cansina') ? 1.4 : 1) * ((o.team === 0 ? m.lineup : m.oppCaps).some(q => q !== o.cap && chRs(q).includes('lider')) ? 0.9 : 1); if(!perf) ang += (Math.random() - 0.5) * 2 * (1 - en / 100) * 0.06 + (rs.includes('fogosa') ? (Math.random() - 0.5) * 0.07 : 0); o.cap.en = Math.max(0, en - (o.team === 0 ? 7 * (1 - 0.06 * chStaffSk(chCar, 'dep', 'a')) : 7) * ef); }
   m.shooter = id; m.ev = {hits: [], goal: null}; m.hitIdx = 0; m.trail = []; CHE.shoot(m.world, id, ang, power); m.state = 'moving'; m.sel = -1; m.aim = null;
   m.world.b.slice(0, 3).forEach((q, i) => { if(q.alive) m.minutes[m.lineup[i].id] += 4.5; });
@@ -4473,10 +4476,10 @@ function chMidStart(taker){ // penalti dentro del campo: las demás chapas se ap
   const m = chM, w = m.world, W = CHE.W, H = CHE.H, sgn = taker === 0, yy = f => sgn ? f * H : (1 - f) * H;
   const human = taker === 0 || m.pvp, pool = taker === 0 ? m.lineup : m.oppCaps, sh = pool.slice().sort((a, b) => chNota(b) - chNota(a))[0];
   const tk = w.b.filter(o => o.team === taker && o.alive), df = w.b.filter(o => o.team === 1 - taker && o.alive), shP = tk.find(o => o.cap === sh) || tk[0], kp = df[0];
-  const ball = w.b[6]; ball.x = W / 2; ball.y = yy(0.30); ball.vx = ball.vy = 0;
+  const prev = w.b.slice(0, 6).map(o => ({o, x: o.x, y: o.y})), ball = w.b[6]; ball.x = W / 2; ball.y = yy(0.30); ball.vx = ball.vy = 0;
   if(shP){ shP.x = W / 2; shP.y = yy(0.40); shP.vx = shP.vy = 0; } if(kp){ kp.x = W / 2; kp.y = yy(0.045); kp.vx = kp.vy = 0; }
   let k = 0; w.b.forEach(o => { if(o.team < 2 && o.alive && o !== shP && o !== kp){ const left = k % 2 === 0; o.x = left ? W * 0.07 : W * 0.93; o.y = H * (0.44 + 0.07 * Math.floor(k / 2)); o.vx = o.vy = 0; k++; } });
-  chMid = {taker, human, sh, shP, kp, oq: chOppQ(chCar, m.opp), phase: human ? 'power' : 'defend', z: null, dif: null, msg: '', goal: null, tn: taker === 0 ? CH_TEAM[chCar.team].n : m.T.n};
+  chMid = {prev, taker, human, sh, shP, kp, oq: chOppQ(chCar, m.opp), phase: human ? 'power' : 'defend', z: null, dif: null, msg: '', goal: null, tn: taker === 0 ? CH_TEAM[chCar.team].n : m.T.n};
   chPen = chMid; if(human){ chMid.dif = chPenDiff({oq: chOppQ(chCar, m.opp)}, sh); chMid.t0 = performance.now(); } m.state = human ? 'penaim' : 'pen'; chRefresh(); chMidPanel(); if(human) chPenBar();
 }
 function chMidAct(z){
@@ -4518,7 +4521,10 @@ function chMidResolve(){
 function chMidEnd(){
   const P = chMid, m = chM; if(!P || !m) return; chMid = null; chPen = null; const p = document.getElementById('chMidP'); if(p) p.hidden = true;
   if(P.goal){ m.score[P.taker]++; if(P.taker === 0){ m.goals[P.sh.id] = (m.goals[P.sh.id] || 0) + 1; } }
-  chPlace(); m.turn = 1 - P.taker; m.tn = 0; m.tnTeam = m.turn; m.bonus = [0, 0]; m.wasFree = false; m.state = 'half'; chRefresh(); chStartTurn();
+  if(P.goal || !P.prev) chPlace(); else { // penalti no marcado: las chapas vuelven a su sitio y el juego sigue donde queda la pelota
+    const ball = m.world.b[6]; ball.x = Math.max(CHE.BR, Math.min(CHE.W - CHE.BR, ball.x)); ball.y = Math.max(CHE.BR, Math.min(CHE.H - CHE.BR, ball.y)); ball.vx = ball.vy = 0; P.prev.forEach(q => { q.o.x = q.x; q.o.y = q.y; q.o.vx = q.o.vy = 0; });
+    for(let k = 0; k < 4; k++) for(const o of m.world.b.slice(0, 6)){ if(!o.alive) continue; const dx = o.x - ball.x, dy = o.y - ball.y, d = Math.hypot(dx, dy) || 1, mn = o.r + CHE.BR + 2; if(d < mn){ o.x = Math.max(o.r + 3, Math.min(CHE.W - o.r - 3, ball.x + dx / d * mn)); o.y = Math.max(o.r + 3, Math.min(CHE.H - o.r - 3, ball.y + dy / d * mn)); } } }
+  m.turn = 1 - P.taker; m.tn = 0; m.tnTeam = m.turn; m.bonus = [0, 0]; m.wasFree = false; m.state = 'half'; chRefresh(); chStartTurn();
 }
 function chMidPanel(){
   const P = chMid, m = chM, el = document.getElementById('chMidP'); if(!P || !m || !el) return; const wasHidden = el.hidden; el.hidden = false;
@@ -4613,7 +4619,8 @@ function chFrame(t){
     if(m.state === 'penmove'){ m.pt += dt * k; if(m.pev.goal != null || m.pt > 4 || (m.pt > 0.4 && CHE.allStopped(m.world))) chMidResolve(); }
     if(m.state === 'moving'){
       while(m.hitIdx < m.ev.hits.length){ const q = m.ev.hits[m.hitIdx++]; if(q.v > 120) m.fxs.push({x: q.x, y: q.y, t: 0, s: Math.min(1, q.v / 700)}); if(q.v > 300 && !window.__CH_FAST){ m.hs = Math.max(m.hs || 0, Math.min(0.06, q.v / 12000)); m.shake = Math.max(m.shake || 0, Math.min(0.32, q.v / 2600)); for(let z = 0, nz = 4 + Math.min(8, Math.floor(q.v / 140)); z < nz; z++){ const an = Math.random() * 6.283, sp = 90 + Math.random() * 230; m.parts.push({x: q.x, y: q.y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, c: z % 2 ? '#fff6c8' : '#ffd24a', life: 0.22 + Math.random() * 0.2, a: an, sc: 0.55, g: 0}); } } if(q.v > 170){ const A = m.world.b[q.a], B = m.world.b[q.b], bc = A.team === 2 || B.team === 2, ot = A.team === 2 ? B : A; if(bc){ if(ot.mu) chPop(q.x, q.y - 14, '🧱 ¡MURO!', '#e6d3b3'); else if(ot.im) chPop(q.x, q.y - 14, '🧲 ¡PEGADA!', '#c9d6ff'); else if(ot.re) chPop(q.x, q.y - 14, '🪀 ¡REBOTE!', '#c9ffd6'); } else if(A.ar || B.ar) chPop(q.x, q.y - 14, '🐏 ¡EMBESTIDA!', '#ffd0a0'); else if((A.cap && chRs(A.cap).includes('tanque')) || (B.cap && chRs(B.cap).includes('tanque'))) chPop(q.x, q.y - 14, '🛡 ¡FIRME!', '#d0d8e0'); } if((q.a === 6 || q.b === 6)){ const c = q.a === 6 ? q.b : q.a; if(c < 3) m.last = c; } }
-      if(m.ev.goal != null) chAfterShot();
+      if(m.ev.goal != null && m.isSaque){ m.ev.goal = null; m.isSaque = false; const bl = m.world.b[6]; bl.x = CHE.W / 2; bl.y = CHE.H / 2; bl.vx = bl.vy = 0; m.note = '✖ Del saque no vale gol'; }
+      else if(m.ev.goal != null) chAfterShot();
       else if(CHE.allStopped(m.world)){ m.still += dt * k; if(m.still > 0.12){ m.still = 0; chAfterShot(); } } else m.still = 0;
     }
   }
