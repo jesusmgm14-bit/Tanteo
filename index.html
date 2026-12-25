@@ -3101,18 +3101,25 @@ function chLegRelease(car, n){ // cada ventana puede salir alguna leyenda joven 
   car.fore = (car.fore || []).slice(-4); const base = CH_DQ[car.div[car.team]];
   for(let k = 0; k < n; k++) if(chLegFree(car).length) car.fore.push(chLegCap(car, base + rnd(-4, 14)));
 }
+function chRareCap(c, age){ // las chapas de más de 90 son poco habituales (y ya maduras); las de más de 95 son una rareza y están en su plenitud
+  const r = Math.random(); let lim = r < 0.025 ? 99 : (r < 0.10 ? 95 : (r < 0.30 ? 92 : 90)); if((age == null ? 6 : age) < 5) lim = Math.min(lim, 90);
+  for(let k = 0; k < 6 && chNota(c) > lim; k++){ const f = (lim - 0.4) / chNota(c); c.pot = Math.round(c.pot * f); c.peso = Math.round(c.peso * f); c.tam = Math.round(c.tam * f); }
+  return c;
+}
 function chNewCap(car, nota, opts){
   opts = opts || {}; const used = new Set((car.squad || []).concat(car.mkt || [], car.cant || [], car.fore || [], opts.avoid || [], Object.keys(car.rosters || {}).reduce((a, k) => a.concat(car.rosters[k]), [])).map(c => c.name));
   let name = CH_NAMES.filter(n => !used.has(n)); if(!name.length){ const b = CH_NAMES.filter(n => !used.has(n + ' Jr.')); name = b.length ? [b[rndi(0, b.length - 1)] + ' Jr.'] : ['Chapa ' + (++car.nid)]; } name = name[rndi(0, name.length - 1)];
   const sp = opts.spread == null ? 12 : opts.spread;
   const c = {id: 'c' + (++car.nid), name, pot: clampA(nota + rnd(-sp, sp)), peso: clampA(nota + rnd(-sp, sp)), tam: clampA(nota + rnd(-sp, sp)), en: 100, min: 0, age: opts.age || rndi(3, 7), gl: 0, yelS: 0, susp: 0, hist: [], prem: [], up: 0, ct: rndi(1, 3), org: opts.org || car.team};
-  c.tech = opts.tech || Math.min(99, chNota(c) + rndi(0, 6)); if(c.tech < chNota(c)) c.tech = chNota(c);
+  if(!opts.noRare) chRareCap(c, c.age);
+  { const n = chNota(c); if(n > 95){ c.age = rndi(6, 8); c.tech = n; } else if(n > 90){ c.age = Math.max(c.age, 5); } }
+  c.tech = chNota(c) > 95 ? chNota(c) : (opts.tech || Math.min(95, chNota(c) + rndi(0, 6))); if(c.tech < chNota(c)) c.tech = chNota(c);
   return c;
 }
 function chCapsFor(tid, forceQ){ // plantilla de 6 chapas del rival
   const T = CH_TEAM[tid], q = forceQ || T.q, len = T.tr === 'lenero', used = new Set(), pick = () => { let n; do { n = CH_NAMES[rndi(0, CH_NAMES.length - 1)]; } while(used.has(n)); used.add(n); return n; };
   const mk = (p, w, t) => ({name: pick(), pot: clampA(p), peso: clampA(w), tam: clampA(t), en: 100});
-  return [mk(q - 12, q + 12 + (len ? 6 : 0), q), mk(q + 12 + (len ? 6 : 0), q - 10, q - 5), mk(q + (T.tr === 'atacante' ? 6 : 0), q, q + 6), mk(q - 4, q + 4, q), mk(q + 6, q - 6, q - 4), mk(q - 8, q + 6, q + 2)];
+  return [mk(q - 12, q + 12 + (len ? 6 : 0), q), mk(q + 12 + (len ? 6 : 0), q - 10, q - 5), mk(q + (T.tr === 'atacante' ? 6 : 0), q, q + 6), mk(q - 4, q + 4, q), mk(q + 6, q - 6, q - 4), mk(q - 8, q + 6, q + 2)].map(c => chRareCap(c));
 }
 function chSchedule(teams){ // doble vuelta con el método del círculo
   const a = teams.slice(), n = a.length, rounds = [];
@@ -4114,7 +4121,7 @@ async function chAction(a, el){
 }
 
 /* ---------- Chapas: el partido ---------- */
-window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a); window.__chPenStart = (gf, ga) => { chM = null; chPenStart(gf, ga, true, {}); render(); }; window.__chScreen = n => { chScreen = n; render(); };
+window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a); window.__chCap = (n, o) => chNewCap(chCar, n, o || {}); window.__chCar = () => chCar; window.__chPenStart = (gf, ga) => { chM = null; chPenStart(gf, ga, true, {}); render(); }; window.__chScreen = n => { chScreen = n; render(); };
 const CHP_PRESETS = [{n: '2 arriba · 1 atrás', p: [[0.27, 0.64], [0.73, 0.64], [0.5, 0.82]]}, {n: '1 arriba · 2 atrás', p: [[0.5, 0.62], [0.25, 0.80], [0.75, 0.80]]}, {n: 'Línea de 3', p: [[0.2, 0.68], [0.5, 0.68], [0.8, 0.68]]}, {n: 'Muro', p: [[0.24, 0.85], [0.5, 0.85], [0.76, 0.85]]}];
 const chSleep = ms => new Promise(r => setTimeout(r, window.__CH_FAST ? 2 : ms));
 function chStartMatch(){
