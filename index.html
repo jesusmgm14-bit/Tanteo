@@ -4366,7 +4366,7 @@ function chPauseOpen(){
 function chSetupOpen(){ // parada de juego: tras un gol o al empezar la 2ª parte puedes cambiar de táctica y hacer cambios hasta que se saque
   const m = chM; if(!m || !m.live) return;
   if(window.__CH_FAST || window.__CH_AUTO || m.pvp){ chStartTurn(); return; }
-  m.state = 'setup'; const su = document.getElementById('chSetup'); if(su) su.hidden = false; chMsg('🧩 Parada: cambia de táctica o haz cambios y saca'); chRefresh();
+  m.state = 'setup'; const su = document.getElementById('chSetup'); if(su) su.hidden = false; chMsg(chCar.friendly ? '🧩 Parada: cambia de táctica, recoloca las chapas y saca' : '🧩 Parada: cambia de táctica o haz cambios y saca'); chRefresh();
 }
 function chSubOpen(){
   const m = chM, p = document.getElementById('chSubP'); if(!p || (m.state !== 'aim' && m.state !== 'setup') || (m.pvp && m.turn === 1)) return; const stop = m.state === 'setup';
