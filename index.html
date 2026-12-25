@@ -3428,6 +3428,21 @@ function chRosterAdd(car, tid, c){ // un fichaje llega a otro club y se queda en
   const L = chRoster(car, tid); ['pide', 'venta', 'loan', 'tr', 'trp', 'rol'].forEach(k => { delete c[k]; }); c.club = tid; c.org = c.org || tid; c.cl = chClause(c); L.push(c);
   if(L.length > 6){ const w = L.slice().sort((a, b) => chNota(a) - chNota(b))[0]; car.rosters[tid] = L.filter(x => x !== w); }
 }
+function chAiTransfers(car){ // en cada ventana los demás clubes también se fichan entre sí: quien tiene dinero ficha al que le interesa y le devuelve a su más flojo
+  car.trf = car.trf || []; const others = CH_TEAMS.filter(t => t.id !== car.team).map(t => t.id), n = rndi(3, 6); let done = 0;
+  for(let k = 0; k < 40 && done < n; k++){
+    const tot = others.reduce((a, id) => a + Math.max(1, chBud(car, id)), 0); let r = Math.random() * tot, buyer = others[0]; for(const id of others){ r -= Math.max(1, chBud(car, id)); if(r <= 0){ buyer = id; break; } }
+    const seller = others[rndi(0, others.length - 1)]; if(seller === buyer || (car.div[seller] < car.div[buyer] && Math.random() < 0.85)) continue;
+    const S = chRoster(car, seller), B = chRoster(car, buyer), pool = S.filter(c => !c.leg), w = B.slice().sort((a, b) => chNota(a) - chNota(b))[0]; if(!pool.length || !w) continue;
+    const tw = pool.reduce((a, c) => a + chNota(c), 0); let q = Math.random() * tw, c = pool[0]; for(const x of pool){ q -= chNota(x); if(q <= 0){ c = x; break; } }
+    const price = Math.round(chPrice(c) * 0.8); if(chNota(c) < chNota(w) + 3 || chBud(car, buyer) < price * 2) continue;
+    car.rosters[seller] = S.filter(x => x !== c); car.rosters[buyer] = B.filter(x => x !== w);
+    c.club = buyer; c.cl = chClause(c); car.rosters[buyer].push(c); w.club = seller; w.cl = chClause(w); car.rosters[seller].push(w);
+    car.bud = car.bud || {}; car.bud[buyer] = chBud(car, buyer) - price; car.bud[seller] = chBud(car, seller) + price;
+    car.trf.unshift({n: c.name, nota: chNota(c), from: seller, to: buyer, price, season: car.season, jor: car.jor}); done++;
+  }
+  car.trf = car.trf.slice(0, 14); return done;
+}
 function chRosterSeason(car){ // cada temporada, la plantilla de cada club evoluciona: los jóvenes crecen, los veteranos bajan, se retiran y llegan relevos, pero el núcleo continúa
   Object.keys(car.rosters || {}).forEach(tid => {
     if(tid === car.team) return; let L = car.rosters[tid]; const q = chQ(car, tid);
@@ -3712,6 +3727,7 @@ function chWindowTick(car){ // abre la ventana (1 jornada): renueva libres y pla
   car.squad.concat(car.cant || []).filter(c => c.venta && Math.random() < 0.6).forEach(c => { const t = CH_TEAMS.filter(x => x.id !== car.team)[rndi(0, CH_TEAMS.length - 2)]; car.offers.push({cid: c.id, club: t.id, amt: chOfferValue(c)}); });
   car.squad.filter(c => c.pide).forEach(c => { if(chSqN(car) > 3){ const cl = chClause(c), t = CH_TEAM[c.pide.club]; car.squad = car.squad.filter(x => x !== c); chRosterAdd(car, c.pide.club, c); car.money += cl; chLed(car, 'ing', 'traspasos', cl); car.lineup = null; car.news.unshift('📩 ' + t.n + ' ha pagado la cláusula de ' + c.name + ' (no le mejoraste el contrato): recibes ' + cl + ' monedas.'); } else { delete c.pide; } });
   if(car.jor >= CH_MID) chPideGen(car, 0.6);
+  chAiTransfers(car);
   chLegRelease(car, Math.random() < 0.6 ? 1 : (Math.random() < 0.5 ? 2 : 0));
   const first = car.season === 1 && car.jor === 0 && !car.hist.length;
   if(!first && chSqN(car) > 3 && Math.random() < 0.3){
@@ -4084,6 +4100,7 @@ function chMercadoHtml(){
   const car = chCar, w = chWinInfo(car), news = car.news || [];
   let html = news.length ? `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);">${news.map(n => `<div style="font-size:14px; padding:2px 0;">${esc(n)}</div>`).join('')}<button class="btn small ghost" data-action="ch-news">Entendido</button></div>` : '';
   html += chPtsShopHtml(car);
+  if(car.trf && car.trf.length) html += `<div class="card section"><div class="section-title">📰 Fichajes en la liga</div>${car.trf.slice(0, 8).map(t => `<div style="font-size:14px; padding:3px 0; border-top:1px solid var(--border);"><b>${esc(t.n)}</b> <span class="hint" style="margin:0;">nota ${t.nota}</span><br>${esc(CH_TEAM[t.from].n)} ➜ <b>${esc(CH_TEAM[t.to].n)}</b> · ${t.price}</div>`).join('')}</div>`;
   if(!w){
     return html + `<div class="card section" style="text-align:center;"><div style="font-size:26px;">🔒</div><div style="font-weight:800;">Mercado cerrado</div><div class="hint" style="margin:4px 0 0;">Abre ${chNextWin(car)}: el de inicio dura 2 jornadas y el de mitad de liga, una. Mientras tanto no se puede fichar ni vender (la cantera sí).</div></div><div class="hint">Plantilla ${chSqN(car)}/${CH_MAXSQ} · 💰 ${car.money}. Ojo: cada chapa tiene una cláusula y, de vez en cuando, un rival puede pagarla cuando se abre el mercado.</div>`;
   }
@@ -4288,7 +4305,7 @@ async function chAction(a, el){
 }
 
 /* ---------- Chapas: el partido ---------- */
-window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a); window.__arrs = () => [0,1,2,3,4].map(chArr).join(''); window.__legs = () => CH_LEG.map(x => { const c = {name: x[0], leg: x[1], pot: 50, peso: 50, tam: 50, tech: 50}; chLegFix(c); return [x[0], chNota(c), c.pot, c.peso, c.tam, chLegCost(chNota(c))]; }); window.__chRosSeason = () => chRosterSeason(chCar); window.__chDev = () => chRsDevelop(chCar); window.__chCap = (n, o) => chNewCap(chCar, n, o || {}); window.__chCar = () => chCar; window.__chPenStart = (gf, ga) => { chM = null; chPenStart(gf, ga, true, {}); render(); }; window.__chScreen = n => { chScreen = n; render(); };
+window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a); window.__arrs = () => [0,1,2,3,4].map(chArr).join(''); window.__legs = () => CH_LEG.map(x => { const c = {name: x[0], leg: x[1], pot: 50, peso: 50, tam: 50, tech: 50}; chLegFix(c); return [x[0], chNota(c), c.pot, c.peso, c.tam, chLegCost(chNota(c))]; }); window.__chRosSeason = () => chRosterSeason(chCar); window.__chTrf = () => chAiTransfers(chCar); window.__chDev = () => chRsDevelop(chCar); window.__chCap = (n, o) => chNewCap(chCar, n, o || {}); window.__chCar = () => chCar; window.__chPenStart = (gf, ga) => { chM = null; chPenStart(gf, ga, true, {}); render(); }; window.__chScreen = n => { chScreen = n; render(); };
 const CHP_PRESETS = [{n: '2 arriba · 1 atrás', p: [[0.27, 0.64], [0.73, 0.64], [0.5, 0.82]]}, {n: '1 arriba · 2 atrás', p: [[0.5, 0.62], [0.25, 0.80], [0.75, 0.80]]}, {n: 'Línea de 3', p: [[0.2, 0.68], [0.5, 0.68], [0.8, 0.68]]}, {n: 'Muro', p: [[0.24, 0.85], [0.5, 0.85], [0.76, 0.85]]}];
 const chSleep = ms => new Promise(r => setTimeout(r, window.__CH_FAST ? 2 : ms));
 function chStartMatch(){
