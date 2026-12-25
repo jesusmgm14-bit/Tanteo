@@ -3830,8 +3830,10 @@ function chCopaHtml(){
   return html;
 }
 function chMoodTxt(c){ const rr = chRol(c), m = (c.mood || 0) + (rr ? rr.v * 0.35 : 0); return m > 0.3 ? {ic: '😄', t: 'Contenta', col: '#1e7a3c'} : m < -0.3 ? {ic: '😠', t: 'Descontenta', col: '#b42318'} : {ic: '😐', t: 'Normal', col: '#6b7a72'}; }
-const CH_ARR = [['#ff5a73', 'M12 20V5M5.5 11.5 12 5l6.5 6.5'], ['#ffb02e', 'M6 18 18 6M8 6h10v10'], ['#8fe06a', 'M5 12h14'], ['#6fc3f0', 'M6 6l12 12M18 8v10H8'], ['#f2f2f2', 'M12 4v15M5.5 12.5 12 19l6.5-6.5']];
-function chArr(l){ const a = CH_ARR[l]; return `<svg class="charr" viewBox="0 0 24 24" width="20" height="20" style="vertical-align:-5px;"><rect x="0.5" y="0.5" width="23" height="23" rx="3" fill="#0d1f26" stroke="#4c6a70"/><path d="${a[1]}" fill="none" stroke="${a[0]}" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter"/></svg>`; }
+const CH_ARR = [['#ff6a7c', '#c2243c', 0], ['#ffc04a', '#d47a00', 45], ['#a6f070', '#4aa82a', null], ['#8fd4f8', '#2a82b8', 135], ['#ffffff', '#9aa6aa', 180]];
+let chArrN = 0;
+function chArr(l){ const a = CH_ARR[l], id = 'cga' + (++chArrN), body = a[2] === null ? '<rect x="4.5" y="10.5" width="19" height="7" rx="1.5"/>' : `<g transform="rotate(${a[2]} 14 14)"><path d="M14 3.5 24.5 15H18.2V24.5H9.8V15H3.5Z"/></g>`;
+  return `<svg class="charr" viewBox="0 0 28 28" width="24" height="24" style="vertical-align:-7px;"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a[0]}"/><stop offset="1" stop-color="${a[1]}"/></linearGradient></defs><rect x="0.6" y="0.6" width="26.8" height="26.8" rx="2.5" fill="#102a33" stroke="#5f8790" stroke-width="1.2"/><rect x="2.4" y="2.4" width="23.2" height="23.2" rx="1" fill="none" stroke="#0a1a20" stroke-width="1"/><g fill="url(#${id})" stroke="#07141a" stroke-width="1" stroke-linejoin="round">${body}</g></svg>`; }
 function chFormTxt(c){ const f = c.fv || 0; return f > 0.6 ? {ic: chArr(0), t: 'Forma excelente', col: '#1e7a3c'} : f > 0.25 ? {ic: chArr(1), t: 'Buena forma', col: '#1e7a3c'} : f < -0.6 ? {ic: chArr(4), t: 'Forma pésima', col: '#b42318'} : f < -0.25 ? {ic: chArr(3), t: 'Mala forma', col: '#b42318'} : {ic: chArr(2), t: 'Forma normal', col: '#6b7a72'}; }
 function chStaffStarsOf(car, role){ const st = car.gest && car.gest.staff && car.gest.staff[role]; return st ? chStaffStars(st) : 0; }
 function chMoodTick(car, played, gf, ga, stat){ // tras cada partido: ánimo y forma de cada chapa; el director deportivo ayuda
@@ -4123,7 +4125,7 @@ async function chAction(a, el){
 }
 
 /* ---------- Chapas: el partido ---------- */
-window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a); window.__chCap = (n, o) => chNewCap(chCar, n, o || {}); window.__chCar = () => chCar; window.__chPenStart = (gf, ga) => { chM = null; chPenStart(gf, ga, true, {}); render(); }; window.__chScreen = n => { chScreen = n; render(); };
+window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a); window.__arrs = () => [0,1,2,3,4].map(chArr).join(''); window.__chCap = (n, o) => chNewCap(chCar, n, o || {}); window.__chCar = () => chCar; window.__chPenStart = (gf, ga) => { chM = null; chPenStart(gf, ga, true, {}); render(); }; window.__chScreen = n => { chScreen = n; render(); };
 const CHP_PRESETS = [{n: '2 arriba · 1 atrás', p: [[0.27, 0.64], [0.73, 0.64], [0.5, 0.82]]}, {n: '1 arriba · 2 atrás', p: [[0.5, 0.62], [0.25, 0.80], [0.75, 0.80]]}, {n: 'Línea de 3', p: [[0.2, 0.68], [0.5, 0.68], [0.8, 0.68]]}, {n: 'Muro', p: [[0.24, 0.85], [0.5, 0.85], [0.76, 0.85]]}];
 const chSleep = ms => new Promise(r => setTimeout(r, window.__CH_FAST ? 2 : ms));
 function chStartMatch(){
