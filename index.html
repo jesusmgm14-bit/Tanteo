@@ -3175,6 +3175,11 @@ function chRareCap(c, age){ // las chapas de más de 90 son poco habituales (y y
 }
 const CH_STARS = {'Magico Gonzáles': [86, 92], 'Pepe Mejiaz': [84, 90]}; // ídolos cadistas: siempre salen con media alta, sea cual sea el nivel de la liga
 function chStarFix(c){ const r = CH_STARS[c.name]; if(!r) return c; const n = rndi(r[0], r[1]); c.pot = clampA(n + rndi(-3, 3)); c.peso = clampA(n + rndi(-3, 3)); c.tam = clampA(n + rndi(-3, 3)); const d = n - chNota(c); c.tam = clampA(c.tam + d); c.age = Math.max(c.age || 5, 5); c.tech = Math.max(chNota(c), Math.min(95, chNota(c) + rndi(0, 4))); return c; }
+function chMargen(age){ // lo que puede crecer: unas tienen mucho recorrido, otras casi ninguno (y es bastante aleatorio)
+  const r = Math.random(); if(age >= 8) return rndi(0, 2); if(age >= 6) return r < 0.7 ? rndi(0, 4) : rndi(5, 10);
+  return r < 0.45 ? rndi(0, 6) : (r < 0.8 ? rndi(7, 16) : rndi(17, 30));
+}
+function chTechCap(){ const r = Math.random(); return r < 0.03 ? 99 : (r < 0.10 ? 95 : (r < 0.25 ? 92 : 89)); }
 function chNewCap(car, nota, opts){
   opts = opts || {}; const used = new Set((car.squad || []).concat(car.mkt || [], car.cant || [], car.fore || [], opts.avoid || [], Object.keys(car.rosters || {}).reduce((a, k) => a.concat(car.rosters[k]), [])).map(c => c.name));
   let name = CH_NAMES.filter(n => !used.has(n)); if(!name.length){ const b = CH_NAMES.filter(n => !used.has(n + ' Jr.')); name = b.length ? [b[rndi(0, b.length - 1)] + ' Jr.'] : ['Chapa ' + (++car.nid)]; } name = name[rndi(0, name.length - 1)];
@@ -3182,7 +3187,7 @@ function chNewCap(car, nota, opts){
   const c = {id: 'c' + (++car.nid), name, pot: clampA(nota + rnd(-sp, sp)), peso: clampA(nota + rnd(-sp, sp)), tam: clampA(nota + rnd(-sp, sp)), en: 100, min: 0, age: opts.age || rndi(3, 7), gl: 0, yelS: 0, susp: 0, hist: [], prem: [], up: 0, ct: rndi(1, 3), org: opts.org || car.team};
   if(!opts.noRare) chRareCap(c, c.age);
   { const n = chNota(c); if(n > 95){ c.age = rndi(6, 8); c.tech = n; } else if(n > 90){ c.age = Math.max(c.age, 5); } }
-  c.tech = chNota(c) > 95 ? chNota(c) : (opts.tech || Math.min(95, chNota(c) + rndi(0, 6))); if(c.tech < chNota(c)) c.tech = chNota(c);
+  c.tech = chNota(c) > 95 ? chNota(c) : (opts.tech || Math.min(chTechCap(), chNota(c) + chMargen(c.age))); if(c.tech < chNota(c)) c.tech = chNota(c);
   return chStarFix(c);
 }
 function chOppSquad(car, tid, qEff){ // el rival juega con su plantilla de siempre (copias con la energía al 100%), ajustada a la dificultad
@@ -3456,7 +3461,7 @@ function chAiTransfers(car){ // en cada ventana los demás clubes también se fi
 function chRosterSeason(car){ // cada temporada, la plantilla de cada club evoluciona: los jóvenes crecen, los veteranos bajan, se retiran y llegan relevos, pero el núcleo continúa
   Object.keys(car.rosters || {}).forEach(tid => {
     if(tid === car.team) return; let L = car.rosters[tid]; const q = chQ(car, tid);
-    L.forEach(c => { c.age = (c.age || 5) + 1; if(c.age <= 8){ if(Math.random() < 0.75){ const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + rndi(1, 3)); } } else { c.pot = clampA(c.pot - rndi(1, 2)); c.peso = clampA(c.peso - rndi(0, 1)); } });
+    L.forEach(c => { c.age = (c.age || 5) + 1; if(c.age <= 8){ if(Math.random() < 0.75 && chNota(c) < (c.tech || 99)){ const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + rndi(1, 3)); } } else { c.pot = clampA(c.pot - rndi(1, 2)); c.peso = clampA(c.peso - rndi(0, 1)); } });
     L = L.filter(c => !(c.age >= 12 && Math.random() < 0.35 * (c.age - 11)));
     car.prospects = car.prospects || {}; (car.prospects[tid] || []).forEach(p => { p.age = (p.age || 1) + 1; const gap = Math.max(0, (p.tech || 60) - chNota(p)), dd = Math.round(gap * 0.28 + rnd(0, 2)); if(dd) ['pot', 'peso', 'tam'].forEach(k => { p[k] = clampA(p[k] + dd + rndi(-1, 1)); }); });
     car.prospects[tid] = (car.prospects[tid] || []).filter(p => { const w = L.slice().sort((a, b) => chNota(a) - chNota(b))[0]; if(w && chNota(p) > chNota(w)){ L = L.filter(x => x !== w); delete p.cant; p.club = tid; L.push(p); return false; } return p.age <= 6; });
@@ -3882,14 +3887,17 @@ function chDraftOrder(car){ // el primero en elegir es el último de la sexta di
   else best = CH_TEAMS.slice().sort((a, b) => (car.div[a.id] - car.div[b.id]) || (chQ(car, b.id) - chQ(car, a.id))).map(t => t.id);
   return best.reverse();
 }
-function chDraftPool(car, n){ // un joven de primer año por equipo: del número 1 (nota media y gran techo) al último (uno más)
-  const pool = [];
+function chDraftPool(car, n){ // un joven de primer año por equipo: nota de salida y techo bastante independientes (hay de 60 con techo 70 y de 40 con techo 85); los techos de 90+ son rarísimos
+  const pool = []; let n90 = 0, n85 = 0;
   for(let k = 0; k < n; k++){
-    const f = n > 1 ? k / (n - 1) : 0, nota = 54 - 28 * f + rnd(-2, 2), tech = Math.round(Math.max(nota + 8, Math.min(95, 95 - 45 * Math.pow(f, 0.85) + rnd(-3, 3)))); let c;
-    for(let t = 0; t < 6; t++){ c = chNewCap(car, nota, {age: 1, spread: 5, noRare: true, tech, avoid: pool}); if(!CH_STARS[c.name]) break; }
-    c.tech = Math.max(tech, chNota(c) + 4); c.cant = 1; c.cy = 1; c.age = 1; pool.push(c);
+    const nota = Math.round(28 + 34 * Math.pow(Math.random(), 1.15)), r = Math.random(); let tech = Math.min(95, nota + (r < 0.28 ? rndi(0, 8) : r < 0.68 ? rndi(9, 22) : r < 0.92 ? rndi(23, 38) : rndi(39, 52)));
+    if(tech >= 90){ if(n90 >= 1 || Math.random() < 0.35) tech = rndi(83, 89); else n90++; }
+    if(tech >= 85 && tech < 90){ if(n85 >= 3) tech = rndi(72, 84); else n85++; }
+    let c; for(let t = 0; t < 6; t++){ c = chNewCap(car, nota, {age: 1, spread: 5, noRare: true, tech, avoid: pool}); if(!CH_STARS[c.name]) break; }
+    c.tech = Math.min(95, Math.max(tech, chNota(c) + 2)); c.cant = 1; c.cy = 1; c.age = 1; pool.push(c);
   }
-  pool.sort((a, b) => (0.6 * b.tech + 0.4 * chNota(b)) - (0.6 * a.tech + 0.4 * chNota(a))); pool.forEach((c, i) => { c.dq = i + 1; c.prom = i < 6; });
+  if(!n90 && Math.random() < 0.3){ const c = pool[rndi(0, pool.length - 1)]; c.tech = rndi(90, 95); }
+  pool.sort((a, b) => (0.55 * b.tech + 0.45 * chNota(b)) - (0.55 * a.tech + 0.45 * chNota(a))); pool.forEach((c, i) => { c.dq = i + 1; c.prom = i < 6; });
   return pool;
 }
 function chDraftMake(car){ const order = chDraftOrder(car); return {season: car.season, order, pool: chDraftPool(car, order.length), picks: [], i: 0, sel: null, closed: false, paused: false, mine: null, last: null}; }
@@ -3933,12 +3941,12 @@ function renderChDraft(){
   }
   const T = CH_TEAM[d.order[d.i]];
   html += `<div class="drclock ${mineTurn ? 'mine' : ''}">${chSvg(chCols(d.order[d.i]), 72, '')}<div><div class="drk">${mineTurn ? '¡TE TOCA ELEGIR!' : 'ELIGE'}</div><div class="drtm">${esc(T.n)}</div><div class="drdv">${chFmtDiv(car.div[d.order[d.i]])} · pick #${d.i + 1}</div></div></div>`;
-  if(d.last) html += `<div class="drlast" key="${d.last.n}"><div class="drl1">PICK #${d.last.n} · ${esc(CH_TEAM[d.last.tid].n)}</div>${d.last.c ? `<div class="drl2">${esc(d.last.c.name)}</div><div class="drl3"><span class="drnota">${chNota(d.last.c)}</span><span>techo ${d.last.c.tech}<br>${chDrStars(d.last.c.tech)}</span></div>` : '<div class="drl2">Pasa</div>'}</div>`;
+  if(d.last) html += `<div class="drlast" key="${d.last.n}"><div class="drl1">PICK #${d.last.n} · ${esc(CH_TEAM[d.last.tid].n)}</div>${d.last.c ? `<div class="drl2">${esc(d.last.c.name)}</div><div class="drl3"><span class="drnota">${chNota(d.last.c)}</span><span>techo ${d.last.c.tech} (+${d.last.c.tech - chNota(d.last.c)})<br>${chDrStars(d.last.c.tech)}</span></div>` : '<div class="drl2">Pasa</div>'}</div>`;
   const nxt = d.order.slice(d.i + 1, d.i + 5);
   if(nxt.length) html += `<div class="drnext"><span>Siguen:</span>${nxt.map((t, k) => `<span class="${t === car.team ? 'me' : ''}">${chSvg(chCols(t), 18, '')}${esc(CH_TEAM[t].n)}</span>`).join('')}</div>`;
   if(mineTurn){
     const sel = d.pool.find(c => c.id === d.sel), sq = chSqN(car) < CH_MAXSQ, ca = chCantTotal(car) < CH_MAXCANT;
-    html += `<div class="card section"><div class="section-title">Elige a tu joven · ordenados por calidad</div><div class="drpool">${d.pool.map(c => `<button class="drc ${d.sel === c.id ? 'sel' : ''}" data-action="ch-dr-sel" data-id="${c.id}"><span class="drq">#${c.dq}</span><span class="chn"${chChapaStyle(c)}>${chNota(c)}</span><span class="drci"><b>${esc(c.name)}</b><br><span class="drs">${chDrStars(c.tech)} techo ${c.tech}</span></span></button>`).join('')}</div>
+    html += `<div class="card section"><div class="section-title">Elige a tu joven · ordenados por calidad</div><div class="drpool">${d.pool.map(c => `<button class="drc ${d.sel === c.id ? 'sel' : ''}" data-action="ch-dr-sel" data-id="${c.id}"><span class="drq">#${c.dq}</span><span class="chn"${chChapaStyle(c)}>${chNota(c)}</span><span class="drci"><b>${esc(c.name)}</b><br><span class="drs">${chDrStars(c.tech)} techo ${c.tech} <i style="font-style:normal;opacity:.8;">(+${c.tech - chNota(c)})</i></span></span></button>`).join('')}</div>
       <div class="drbtns">${sel ? `<div class="drsel"><b>${esc(sel.name)}</b> · Pot ${sel.pot} · Peso ${sel.peso} · Tam ${sel.tam} · techo ${sel.tech}</div><button class="btn primary" data-action="ch-dr-take" data-to="squad" ${sq ? '' : 'disabled'}>👕 Al primer equipo</button><button class="btn primary" data-action="ch-dr-take" data-to="cant" ${ca ? '' : 'disabled'}>🌱 A la cantera</button>${sq || ca ? '' : '<div class="hint">Sin hueco en plantilla ni en cantera: libera una plaza o pasa.</div>'}` : '<div class="hint">Toca a un joven para verlo y elegirlo.</div>'}<button class="btn ghost" data-action="ch-dr-auto">🤖 Que elija el mejor</button><button class="btn ghost" data-action="ch-dr-pass">Pasar</button></div></div>`;
   } else if(!mineDone){
     html += `<div class="drctl"><button class="btn primary" data-action="ch-dr-skip">⏭ Ir a mi turno (pick #${myN})</button><button class="btn ghost" data-action="ch-dr-pause">${d.paused ? '▶ Seguir' : '⏸ Pausa'}</button></div>`;
