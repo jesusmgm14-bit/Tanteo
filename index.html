@@ -566,7 +566,7 @@ body.chps #view [style*="background:#fdecea"],body.chps #view [style*="backgroun
 body.chps #view [style*="color:#"]:not([style*="background"]){filter:brightness(2.1)}
 body.chps #view .card [style*="color:#b"],body.chps #view .card [style*="color:#6"]{text-shadow:0 0 1px #000}
 
-.chrs{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 2px}.chrst{font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;color:#fff;background:#1e7a3c}.chrst.v0{background:#a8740a}.chrst.v-1{background:#b42318}
+.chrs{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 2px}.chrst{border:0;cursor:pointer;font-family:inherit;font-size:12px;font-weight:800;padding:2px 7px;border-radius:999px;color:#fff;background:#1e7a3c}.chrst.v0{background:#a8740a}.chrst.v-1{background:#b42318}
 
 .chrsi i{font-style:normal;font-size:16px;margin-left:2px;vertical-align:-1px}
 </style>
@@ -3091,9 +3091,6 @@ const CH_RS = {
   frio: {n: 'Sangre fría', ic: '🧊', v: 1, d: 'Más acierto en los penaltis'},
   chapon: {n: 'Chapona', ic: '⭕', v: 1, d: 'Algo más grande: más fácil de acertar y de chocar'},
   patin: {n: 'Patinadora', ic: '🛷', v: 1, d: 'Resbala más lejos tras el golpe'},
-  fogosa: {n: 'Fogosa', ic: '🔥', v: 0, d: 'Tira un 5% más fuerte, pero con más error'},
-  cristal: {n: 'De cristal', ic: '🩹', v: -1, d: 'Se lesiona con más facilidad'},
-  cansina: {n: 'Cansina', ic: '🪫', v: -1, d: 'Se cansa un 40% más al tirar'},
   ariete: {n: 'Ariete', ic: '🐏', v: 1, d: 'Al chocar con una chapa, la empuja un 20% más'},
   muralla: {n: 'Muralla', ic: '🧱', v: 1, d: 'El balón pierde fuerza al chocar con ella'},
   iman: {n: 'Imán', ic: '🧲', v: 1, d: 'El balón se le pega: rebota mucho menos'},
@@ -3101,19 +3098,18 @@ const CH_RS = {
   inspirada: {n: 'Inspirada', ic: '✨', v: 1, d: 'Una de cada diez veces tira un 18% más fuerte'},
   lider: {n: 'Líder', ic: '👑', v: 1, d: 'Sus compañeras se cansan un 10% menos'},
   limpia: {n: 'Limpia', ic: '😇', v: 1, d: 'Casi nunca provoca falta'},
-  goleadora: {n: 'Goleadora', ic: '🥅', v: 1, d: 'Al marcar recupera un 20% de energía'},
-  torpe: {n: 'Torpe', ic: '🥴', v: -1, d: 'Una de cada diez veces el tiro sale un 20% más flojo'},
-  nerviosa: {n: 'Nerviosa', ic: '😰', v: -1, d: 'Falla más en los penaltis'}
+  goleadora: {n: 'Goleadora', ic: '🥅', v: 1, d: 'Al marcar recupera un 20% de energía'}
 };
 const CH_RS_RARE = ['resorte', 'iman', 'goleadora', 'lider'];
-const CH_RS_POOL = ['canon', 'tanque', 'fino', 'infat', 'frio', 'chapon', 'patin', 'canon', 'tanque', 'fino', 'infat', 'frio', 'chapon', 'patin', 'fogosa', 'fogosa', 'cristal', 'cansina', 'ariete', 'ariete', 'muralla', 'muralla', 'iman', 'resorte', 'inspirada', 'inspirada', 'lider', 'limpia', 'limpia', 'goleadora', 'torpe', 'nerviosa'];
+const CH_RS_POOL = ['canon', 'canon', 'tanque', 'tanque', 'fino', 'fino', 'infat', 'infat', 'frio', 'chapon', 'patin', 'ariete', 'ariete', 'muralla', 'muralla', 'iman', 'resorte', 'inspirada', 'inspirada', 'lider', 'limpia', 'limpia', 'goleadora'];
+const CH_RS_W = {canon: 'Siempre: cada tiro suyo sale más fuerte.', tanque: 'Siempre: pesa más, así que cuesta moverla.', fino: 'Cuando apuntas con ella: la barra de fuerza sube y baja más despacio y es más fácil clavarla.', infat: 'Cada vez que tira: gasta menos energía.', frio: 'Cuando tira un penalti: la zona buena de la barra es más amplia.', chapon: 'Siempre: es algo más grande, más fácil de acertar y de usar para chocar.', patin: 'Tras cada golpe: desliza más lejos antes de pararse.', ariete: 'Cuando choca con otra chapa: la empuja con un 20% más de fuerza.', muralla: 'Cuando el balón la golpea: pierde un 22% de velocidad.', iman: 'Cuando toca el balón: casi no rebota, se queda cerca.', resorte: 'Cuando toca el balón: sale rebotado con más fuerza.', inspirada: 'Al azar: una de cada diez veces que tira, lo hace con un 18% más de fuerza.', lider: 'Mientras está en el campo: las otras chapas de su equipo se cansan un 10% menos.', limpia: 'Cuando su tiro choca con una rival: un 60% de las veces se evita la falta.', goleadora: 'Cuando marca un gol: recupera un 20% de energía.'};
 function chRs(c){ // rasgos de una chapa: se reparten una vez y se quedan
-  if(c.rs && c.rs.length > 1) c.rs.length = 1;
+  if(c.rs){ c.rs = c.rs.filter(k => CH_RS[k] && CH_RS[k].v > 0).slice(0, 1); if(!c.rs.length) c.rs = null; }
   if(!c.rs){ const r = Math.random(), n = c.leg ? 1 : (r < 0.25 ? 0 : 1); c.rs = []; const pool = c.leg ? CH_RS_POOL.filter(k => CH_RS[k].v > 0) : CH_RS_POOL;
     for(let t = 0; c.rs.length < n && t < 40; t++){ const k = pool[Math.floor(Math.random() * pool.length)]; if(!c.rs.includes(k) && !(k === 'infat' && c.rs.includes('cansina')) && !(k === 'cansina' && c.rs.includes('infat'))) c.rs.push(k); } }
   return c.rs;
 }
-function chRsHtml(c){ const r = chRs(c); return r.length ? `<div class="chrs">${r.map(k => `<span class="chrst v${CH_RS[k].v}" title="${esc(CH_RS[k].d)}">${CH_RS[k].ic} ${CH_RS[k].n}</span>`).join('')}</div><div class="hint" style="margin:0 0 2px; font-size:11px;">${r.map(k => CH_RS[k].d).join(' · ')}</div>` : ''; }
+function chRsHtml(c){ const r = chRs(c); return r.length ? `<div class="chrs">${r.map(k => `<button class="chrst" data-action="ch-rsinfo" data-k="${k}">${CH_RS[k].ic} ${CH_RS[k].n} <span style="opacity:.8;">ⓘ</span></button>`).join('')}</div>` : ''; }
 const CH_CAPATTR = {1: 99, 2: 90, 3: 80, 4: 70, 5: 62, 6: 55}; // tope de atributo por división
 const CH_MAXSQ = 8, CH_JORS = 14, CH_MID = 7;
 const rnd = (a, b) => a + Math.random() * (b - a), rndi = (a, b) => Math.floor(rnd(a, b + 1)), clampA = x => Math.max(5, Math.min(99, Math.round(x)));
@@ -4177,6 +4173,7 @@ async function chAction(a, el){
     case 'ch-demo': { const c = car.squad.find(x => x.id === el.dataset.id); if(c && c.cant && car.squad.length > 3){ car.squad = car.squad.filter(x => x !== c); car.cant.push(c); car.lineup = null; chSave(); } break; }
     case 'ch-venta': { const c = car.squad.concat(car.cant || []).find(x => x.id === el.dataset.id); if(c){ c.venta = c.venta ? 0 : 1; if(c.venta && !c.cant) c.rol = 'trf'; else if(!c.venta && c.rol === 'trf') c.rol = null; chSave(); } break; }
     case 'ch-ptsbuy': { const L = chPtsStars(car), c = L.find(x => x.id === el.dataset.id); if(c && (car.pts || 0) >= c.pts && car.squad.length < CH_MAXSQ){ car.pts -= c.pts; c.ct = 3; delete c.price; delete c.pts; car.squad.push(c); car.ptsMkt = L.filter(x => x !== c); car.lineup = null; chSave(); } break; }
+    case 'ch-rsinfo': { const k = el.dataset.k, r = CH_RS[k]; if(r){ modalRoot.innerHTML = `<div class="modal-card"><div style="text-align:center; font-size:46px;">${r.ic}</div><h3 class="modal-title" style="text-align:center;">${esc(r.n)}</h3><div style="text-align:center; font-weight:700;">${esc(r.d)}</div><div class="hint" style="margin:10px 0;"><b>Cuándo actúa:</b> ${esc(CH_RS_W[k] || '')}</div><div class="modal-actions"><button class="btn primary" data-action="modal-close">Entendido</button></div></div>`; modalRoot.hidden = false; } return; }
     case 'ch-train': { const c = car.squad.find(x => x.id === el.dataset.id); if(!c || !chTrainSlots(car)) break; const ord = [null, 'pot', 'peso', 'tam'], nx = ord[(ord.indexOf(c.tr || null) + 1) % 4]; if(!c.tr && car.squad.filter(x => x.tr).length >= chTrainSlots(car)) break; c.tr = nx; if(!nx) c.trp = 0; chSave(); break; }
     case 'ch-rol': { const c = car.squad.find(x => x.id === el.dataset.id); if(c) chRolPick(c); return; }
     case 'ch-oacc': { const o = (car.offers || []).find(x => x.cid === el.dataset.id), c = car.squad.concat(car.cant || []).find(x => x.id === el.dataset.id); if(o && c && chWinInfo(car) && (!car.squad.includes(c) || car.squad.length > 3)){ car.money += o.amt; chLed(car, 'ing', 'traspasos', o.amt); car.squad = car.squad.filter(x => x !== c); car.cant = (car.cant || []).filter(x => x !== c); car.offers = car.offers.filter(x => x.cid !== c.id); car.lineup = null; car.news = ['🤝 Has vendido a ' + c.name + ' a ' + CH_TEAM[o.club].n + ' por ' + o.amt + ' monedas.']; chSave(); } break; }
