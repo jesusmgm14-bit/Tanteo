@@ -3125,9 +3125,11 @@ const CH_RS = {
 const CH_RS_RARE = ['resorte', 'iman', 'goleadora', 'lider'];
 const CH_RS_POOL = ['canon', 'canon', 'tanque', 'tanque', 'fino', 'fino', 'infat', 'infat', 'frio', 'chapon', 'patin', 'ariete', 'ariete', 'muralla', 'muralla', 'iman', 'resorte', 'inspirada', 'inspirada', 'lider', 'limpia', 'limpia', 'goleadora'];
 const CH_RS_W = {canon: 'Siempre: cada tiro suyo sale más fuerte.', tanque: 'Siempre: pesa más, así que cuesta moverla.', fino: 'Cuando apuntas con ella: la barra de fuerza sube y baja más despacio y es más fácil clavarla.', infat: 'Cada vez que tira: gasta menos energía.', frio: 'Cuando tira un penalti: la zona buena de la barra es más amplia.', chapon: 'Siempre: es algo más grande, más fácil de acertar y de usar para chocar.', patin: 'Tras cada golpe: desliza más lejos antes de pararse.', ariete: 'Cuando choca con otra chapa: la empuja con un 20% más de fuerza.', muralla: 'Cuando el balón la golpea: pierde un 22% de velocidad.', iman: 'Cuando toca el balón: casi no rebota, se queda cerca.', resorte: 'Cuando toca el balón: sale rebotado con más fuerza.', inspirada: 'Al azar: una de cada diez veces que tira, lo hace con un 18% más de fuerza.', lider: 'Mientras está en el campo: las otras chapas de su equipo se cansan un 10% menos.', limpia: 'Cuando su tiro choca con una rival: un 60% de las veces se evita la falta.', goleadora: 'Cuando marca un gol: recupera un 20% de energía.'};
+let chLazyT = null;
+function chLazySave(){ /* los rasgos se reparten al verlos: se guardan enseguida o la copia del servidor los sortearía de nuevo cada pocos segundos */ if(chLazyT) return; chLazyT = setTimeout(() => { chLazyT = null; if(chCar && !chReal) chSave(); }, 50); }
 function chRs(c){ // rasgos de una chapa: se reparten una vez y se quedan
   if(c.rs){ const had = c.rs.length; c.rs = c.rs.filter(k => CH_RS[k] && CH_RS[k].v > 0).slice(0, 1); if(had && !c.rs.length) c.rs = null; } // [] es «sin rasgo» y no se vuelve a sortear
-  if(!c.rs){ const r = Math.random(), n = c.leg ? 1 : (r < 0.12 ? 1 : 0); c.rs = []; const pool = c.leg ? CH_RS_POOL.filter(k => CH_RS[k].v > 0) : CH_RS_POOL;
+  if(!c.rs){ chLazySave(); const r = Math.random(), n = c.leg ? 1 : (r < 0.12 ? 1 : 0); c.rs = []; const pool = c.leg ? CH_RS_POOL.filter(k => CH_RS[k].v > 0) : CH_RS_POOL;
     for(let t = 0; c.rs.length < n && t < 40; t++){ const k = pool[Math.floor(Math.random() * pool.length)]; if(!c.rs.includes(k) && !(k === 'infat' && c.rs.includes('cansina')) && !(k === 'cansina' && c.rs.includes('infat'))) c.rs.push(k); } }
   return c.rs;
 }
@@ -3310,7 +3312,7 @@ function chLegMigrate(car){ // las leyendas viejas del mercado o la cantera desa
 }
 function chLegCost(n){ return Math.round((300 + (n - 80) * (n - 80) * 3.1) / 10) * 10; }
 function chLegShop(car){ // cada temporada se ofrecen tres leyendas; las mejores cuestan más
-  if(!car.legShop){ const f = chLegFree(car).sort(() => Math.random() - 0.5).slice(0, 3); car.legShop = f.map(i => { const c = chNewCap(car, CH_DQ[car.div[car.team]] + rnd(2, 12), {spread: 6, age: 2}); chLegify(car, c, i); c.pts = chLegCost(chNota(c)); c.ct = 99; return c; }); }
+  if(!car.legShop){ const f = chLegFree(car).sort(() => Math.random() - 0.5).slice(0, 3); car.legShop = f.map(i => { const c = chNewCap(car, CH_DQ[car.div[car.team]] + rnd(2, 12), {spread: 6, age: 2}); chLegify(car, c, i); c.pts = chLegCost(chNota(c)); c.ct = 99; return c; }); if(car === chCar) setTimeout(chSave, 0); /* se guarda ya: si no, la copia del servidor no las tiene y se sortean otras cada pocos segundos */ }
   return car.legShop;
 }
 function chPtsShopHtml(car){
