@@ -3930,7 +3930,7 @@ function chDraftDue(car){
   if(!car || car.friendly) return false; const d = car.draft;
   if(d && d.season === car.season) return !d.closed;
   if(car.jor > 0 || (car.res && car.res.length)){ car.draft = {season: car.season, closed: true, skipped: true, picks: [], pool: [], order: [], i: 0}; return false; }
-  car.draft = chDraftMake(car); return true;
+  car.draft = chDraftMake(car); setTimeout(chSave, 0); return true;
 }
 function chDraftPlace(car, tid, c){
   c.org = tid; car.prospects = car.prospects || {}; const L = car.prospects[tid] = car.prospects[tid] || []; c.club = tid; c.cl = chClause(c); L.push(c);
@@ -3951,7 +3951,7 @@ function chDraftMine(car, id, dest){
 }
 function chDraftPass(car){ const d = car.draft; if(d.order[d.i] !== car.team) return; const p = {n: d.i + 1, tid: car.team, c: null, dest: 'pass'}; d.picks.push(p); d.i++; d.mine = p; d.last = p; d.sel = null; }
 let chDrTimer = null;
-function chDraftTick(){ chDrTimer = null; const car = chCar; if(!car || chScreen !== 'draft' || !car.draft || currentView !== 'chapas') return; const d = car.draft; if(d.closed || d.paused || d.i >= d.order.length || d.order[d.i] === car.team) return; chDraftAi(car); renderChDraft(); }
+function chDraftTick(){ chDrTimer = null; const car = chCar; if(!car || chScreen !== 'draft' || !car.draft || currentView !== 'chapas') return; const d = car.draft; if(d.closed || d.paused || d.i >= d.order.length || d.order[d.i] === car.team) return; chDraftAi(car); if(car.draft.i % 3 === 0 || car.draft.i >= car.draft.order.length || car.draft.order[car.draft.i] === car.team) chSave(); renderChDraft(); }
 function chDrRow(p, car, big){
   const T = CH_TEAM[p.tid], me = p.tid === car.team, c = p.c;
   return `<div class="drrow ${me ? 'me' : ''} ${big ? 'new' : ''}"><span class="drn">#${p.n}</span>${chSvg(chCols(p.tid), 26, '')}<span class="drt">${esc(T.n)}</span><span class="drp">${c ? `<b>${esc(c.name)}</b> <i>${chNota(c)}</i> <u>${chDrStars(c.tech)} ${c.tech}</u>` : '— pasa —'}</span></div>`;
@@ -3991,7 +3991,7 @@ function renderChDraft(){
 }
 function chFx(){ if(chCar && chCar.friendly) return {home: false, neutral: true, opp: chFrB, pair: [chCar.team, chFrB], friendly: true}; return chKind === 'copa' ? chCupFixture(chCar) : (chKind === 'eu' ? chEuFixture(chCar) : chNextFixture(chCar)); }
 function chSave(){ if(chCar && chCar.friendly) return; try{ Store.setChapas(chCar); }catch(e){} }
-function chOnStore(doc){ if(chReal){ chReal = doc; return; } if((chScreen === 'play' && chM) || chScreen === 'pen' || chScreen === 'midpen') return; chCar = doc; if(doc && CH_TEAMS.some(t => !doc.div[t.id])){ CH_TEAMS.forEach(t => { if(!doc.div[t.id]) doc.div[t.id] = t.d; }); chBuildSeason(doc); doc.news = ['🆕 La liga crece: 8 equipos por división y 14 jornadas. Se reinicia la temporada actual.'].concat(doc.news || []).slice(0, 6); chSave(); }
+function chOnStore(doc){ if(chReal){ chReal = doc; return; } if((chScreen === 'play' && chM) || chScreen === 'pen' || chScreen === 'midpen') return; if(chScreen === 'draft' && chCar && chCar.draft && !chCar.draft.closed && doc && doc.id === chCar.id) return; /* el draft en curso no se pisa con la copia (antigua) del servidor */ chCar = doc; if(doc && CH_TEAMS.some(t => !doc.div[t.id])){ CH_TEAMS.forEach(t => { if(!doc.div[t.id]) doc.div[t.id] = t.d; }); chBuildSeason(doc); doc.news = ['🆕 La liga crece: 8 equipos por división y 14 jornadas. Se reinicia la temporada actual.'].concat(doc.news || []).slice(0, 6); chSave(); }
   if(currentView === 'chapas') render(); }
 function chShade(hex, f){ const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, a = Math.abs(f); r = Math.round(r + (t - r) * a); g = Math.round(g + (t - g) * a); b = Math.round(b + (t - b) * a); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
 function chDist(a, b){ const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); return Math.hypot((x >> 16) - (y >> 16), ((x >> 8) & 255) - ((y >> 8) & 255), (x & 255) - (y & 255)); }
@@ -4385,7 +4385,7 @@ async function chAction(a, el){
     case 'ch-dr-take': { const d = car.draft; if(chDraftMine(car, d.sel, el.dataset.to)){ d.paused = false; chSave(); } break; }
     case 'ch-dr-auto': { const d = car.draft, c = d.pool[0]; if(c && !(chSqN(car) < CH_MAXSQ && chDraftMine(car, c.id, 'squad')) && !(chCantTotal(car) < CH_MAXCANT && chDraftMine(car, c.id, 'cant'))) chDraftPass(car); d.paused = false; chSave(); break; }
     case 'ch-dr-pass': { chDraftPass(car); car.draft.paused = false; chSave(); break; }
-    case 'ch-dr-skip': chDraftUntil(car, true); break;
+    case 'ch-dr-skip': chDraftUntil(car, true); chSave(); break;
     case 'ch-dr-pause': car.draft.paused = !car.draft.paused; break;
     case 'ch-dr-fin': chDraftUntil(car, false); chSave(); break;
     case 'ch-dr-go': car.draft.closed = true; chScreen = 'hub'; chTab = 'liga'; chSave(); break;
