@@ -3423,21 +3423,40 @@ function chEuRecordUser(car, fx, gf, ga, pw){
   const c = car.eu[fx.eu], k = fx.pair.join('|'), uf = fx.pair[0] === car.team, a0 = uf ? gf : ga, b0 = uf ? ga : gf, w = chCupWinner(car, fx.pair[0], fx.pair[1], a0, b0, pw);
   c.res[k] = {ga: a0, gb: b0, pen: w.pen, w: w.w}; chEuRound(car, fx.eu); chEuTick(car); return {won: w.w === car.team, pen: w.pen};
 }
+let chKoOpen = {};
+function chKoCard(car, o){ /* tarjeta de una competición: estado en una línea, solo los partidos que quedan y, en botones, rondas anteriores y reglas */
+  const nm = t => esc(CH_TEAM[t].n), op = chKoOpen[o.key] || '';
+  let h = `<div class="card section"${o.gold ? ' style="border-color:var(--gold);"' : ''}><div class="section-title">${o.title}</div><div style="font-size:15px;">${o.status}</div>`;
+  const pend = (o.pairs || []).filter(p => !(o.res || {})[p[0] + '|' + p[1]]);
+  if(!pend.length && o.alive && o.alive.length > 1 && o.alive.length <= 8 && !o.pairs){ /* el cuadro de la ronda aún no está sorteado: se listan los equipos que siguen */
+    h += `<div class="hint" style="margin:8px 0 3px;">Siguen en juego · ${o.rounds[o.r]}</div><div style="font-size:14px; line-height:1.5;">${o.alive.map(nm).join(' · ')}</div>`;
+  }
+  if(pend.length){
+    const mine = pend.filter(p => p[0] === car.team || p[1] === car.team), rest = pend.filter(p => !mine.includes(p)), show = mine.concat(rest).slice(0, 8);
+    h += `<div class="hint" style="margin:8px 0 3px;">Por jugar · ${o.rounds[o.r]}</div>` + show.map(p => `<div style="font-size:14px; padding:2px 0; ${p.includes(car.team) ? 'font-weight:800;' : ''}">${nm(p[0])} <span style="color:var(--text-muted);">vs</span> ${nm(p[1])}</div>`).join('') + (pend.length > show.length ? `<div class="hint" style="margin:2px 0 0;">y ${pend.length - show.length} más</div>` : '');
+  }
+  const done = o.log.length > 0;
+  h += `<div style="display:flex; gap:6px; margin-top:8px;">${done ? `<button class="btn small ${op === 'prev' ? 'primary' : ''}" style="flex:1;" data-action="ch-ko" data-k="${o.key}" data-w="prev">📜 Rondas anteriores</button>` : ''}<button class="btn small ghost ${op === 'rules' ? 'primary' : ''}" style="flex:1;" data-action="ch-ko" data-k="${o.key}" data-w="rules">ℹ️ Reglas</button></div>`;
+  if(op === 'prev' && done){
+    const byR = {}; o.log.forEach(l => { (byR[l.r] = byR[l.r] || []).push(l); });
+    h += Object.keys(byR).map(Number).sort((a, b) => b - a).map(r => `<div class="hint" style="margin:8px 0 3px;">${o.rounds[r]}</div>` + byR[r].map(l => `<div style="font-size:13px; padding:1px 0; ${l.a === car.team || l.b === car.team ? 'font-weight:800;' : ''}">${nm(l.a)} ${l.ga}–${l.gb} ${nm(l.b)}${l.pen ? ' (pen.)' : ''}</div>`).join('')).join('');
+  }
+  if(op === 'rules') h += `<div class="hint" style="margin:8px 0 0;">${o.rules}</div>`;
+  return h + '</div>';
+}
 function chEuHtml(car){
   let html = '';
   ['champ', 'reco'].forEach(key => {
     const c = car.eu && car.eu[key], E = EU[key]; if(!c) return;
     const mine = c.alive.includes(car.team) || c.out || c.log.some(l => l.a === car.team || l.b === car.team);
-    html += `<div class="card section" style="border-color:var(--gold);"><div class="section-title">${E.ic} ${E.n} · ${E.size} equipos${mine ? '' : ' (no participas)'}</div><div style="font-size:14px;">`;
-    if(c.champ) html += `Campeón: <b>${esc(CH_TEAM[c.champ].n)}</b>${c.champ === car.team ? ' 🏆 ¡Eres tú!' : ''}`;
-    else if(c.out) html += `Eliminado en <b>${esc(c.exit)}</b>.`;
-    else if(mine) html += `Sigues en ${E.n}. Próxima ronda: <b>${E.rounds[c.r]}</b> (tras la jornada ${E.after[c.r]}).`;
-    else html += `La disputan ${c.alive.map(t => esc(CH_TEAM[t].n)).join(', ')}.`;
-    html += `</div><div class="hint" style="margin:6px 0 0;">${E.size === 8 ? 'Para el campeón de Primera. ' : 'Para el campeón de Copa (o su finalista si el campeón ya juega la Champions). '}Rivales: capitales de provincia de España, mejor cuanto más habitantes, aunque hay sorpresas. Partido único (empate: penaltis). Premios por ronda: ${E.prize.join(' · ')}.</div></div>`;
-    const lg = c.log.filter(l => l.a === car.team || l.b === car.team);
-    if(lg.length) html += `<div class="card section"><div class="section-title">Tus partidos de ${E.n}</div>${lg.map(l => `<div style="display:flex; justify-content:space-between; font-size:14px; padding:2px 0;"><span style="color:var(--text-muted);">${E.rounds[l.r]}</span><span>${esc(CH_TEAM[l.a].n)} ${l.ga}–${l.gb} ${esc(CH_TEAM[l.b].n)}${l.pen ? ' (pen.)' : ''}</span></div>`).join('')}</div>`;
+    let st;
+    if(c.champ) st = `Campeón: <b>${esc(CH_TEAM[c.champ].n)}</b>${c.champ === car.team ? ' 🏆 ¡Eres tú!' : ''}`;
+    else if(c.out) st = `Eliminado en <b>${esc(c.exit)}</b>.`;
+    else if(mine) st = `Sigues. Próxima ronda: <b>${E.rounds[c.r]}</b> (tras la jornada ${E.after[c.r]}).`;
+    else st = `Próxima ronda: <b>${E.rounds[c.r]}</b> (tras la jornada ${E.after[c.r]}).`;
+    html += chKoCard(car, {key: 'eu' + key, gold: true, title: `${E.ic} ${E.n}${mine ? '' : ' · no participas'}`, status: st, pairs: c.pairs, res: c.res, alive: c.champ || c.out ? null : c.alive, r: c.r, rounds: E.rounds, log: c.log,
+      rules: `${E.size} equipos. ${E.size === 8 ? 'Para el campeón de Primera. ' : 'Para el campeón de Copa (o su finalista si el campeón ya juega la Champions). '}Rivales: capitales de provincia de España, mejor cuanto más habitantes, aunque hay sorpresas. Partido único (empate: penaltis). Premios por ronda: ${E.prize.join(' · ')}.`});
   });
-  const nx = car.nextEu;
   return html;
 }
 function chBestChapas(car, sum){ // las 3 mejores chapas de la temporada: salen de Primera y de la Champions; cuanto mejor quedó su equipo, más opciones
@@ -4154,16 +4173,14 @@ function chLigaHtml(){
   return html;
 }
 function chCopaHtml(){
-  const car = chCar, c = car.cup || chCupInit(car), mine = c.log.filter(l => l.a === car.team || l.b === car.team), nxe = car.nextEu;
-  let html = chEuHtml(car) + (nxe && (nxe.champ === car.team || nxe.reco === car.team) ? `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);">🎟 Estás clasificado para la <b>${nxe.champ === car.team ? 'Champions' : 'Recopa'}</b> de la próxima temporada.</div>` : '') + `<div class="card section"><div class="section-title">🏆 Copa de Cádiz · 36 equipos</div><div style="font-size:14px;">`;
-  if(c.champ) html += `Campeón: <b>${esc(CH_TEAM[c.champ].n)}</b>${c.champ === car.team ? ' 🏆 ¡Es tu equipo!' : ''}`;
-  else if(c.out) html += `Eliminado en <b>${esc(c.exit)}</b>. Quedan ${c.alive.length + c.byes.length} equipos.`;
-  else html += `Sigues en la copa. Próxima ronda: <b>${CUP_ROUNDS[c.r]}</b> · quedan ${c.alive.length} equipos.`;
-  html += `</div><div class="hint" style="margin:6px 0 0;">Todas las divisiones juegan: los ${2 * (CH_TEAMS.length - 32)} equipos más débiles hacen una previa. Eliminatorias a partido único (si hay empate, penaltis). Juega en casa el equipo más débil (si son iguales, sorteo); la final, en campo neutral. Rondas tras las jornadas ${CUP_AFTER.join(', ')}. Premio de ronda: ${CUP_PRIZE.join(' · ')}.</div></div>`;
-  if(mine.length) html += `<div class="card section"><div class="section-title">Tus partidos</div>${mine.map(l => `<div style="display:flex; justify-content:space-between; font-size:14px; padding:2px 0;"><span style="color:var(--text-muted);">${CUP_ROUNDS[l.r]}</span><span>${esc(CH_TEAM[l.a].n)} ${l.ga}–${l.gb} ${esc(CH_TEAM[l.b].n)}${l.pen ? ' (pen.)' : ''}</span></div>`).join('')}</div>`;
-  const last = c.log.filter(l => l.r === c.r - 1);
-  if(last.length) html += `<div class="card section"><div class="section-title">${CUP_ROUNDS[c.r - 1]}</div>${last.map(l => `<div style="font-size:13px; padding:1px 0; ${l.w === car.team ? 'font-weight:800;' : ''}">${esc(CH_TEAM[l.a].n)} ${l.ga}–${l.gb} ${esc(CH_TEAM[l.b].n)}${l.pen ? ' (pen.)' : ''}</div>`).join('')}</div>`;
-  return html;
+  const car = chCar, c = car.cup || chCupInit(car), nxe = car.nextEu;
+  let st;
+  if(c.champ) st = `Campeón: <b>${esc(CH_TEAM[c.champ].n)}</b>${c.champ === car.team ? ' 🏆 ¡Es tu equipo!' : ''}`;
+  else if(c.out) st = `Eliminado en <b>${esc(c.exit)}</b>. Quedan ${c.alive.length + c.byes.length} equipos.`;
+  else st = `Sigues en la copa. Próxima ronda: <b>${CUP_ROUNDS[c.r]}</b> (tras la jornada ${CUP_AFTER[c.r]}) · quedan ${c.alive.length} equipos.`;
+  return chEuHtml(car) + (nxe && (nxe.champ === car.team || nxe.reco === car.team) ? `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);">🎟 Estás clasificado para la <b>${nxe.champ === car.team ? 'Champions' : 'Recopa'}</b> de la próxima temporada.</div>` : '')
+    + chKoCard(car, {key: 'cup', title: '🏆 Copa de Cádiz', status: st, pairs: c.pairs, res: c.res, alive: c.champ ? null : c.alive.concat(c.byes || []), r: Math.min(c.r, 5), rounds: CUP_ROUNDS, log: c.log,
+      rules: `${CH_TEAMS.length} equipos. Todas las divisiones juegan: los ${2 * (CH_TEAMS.length - 32)} más débiles hacen una previa. Eliminatorias a partido único (si hay empate, penaltis). Juega en casa el equipo más débil (si son iguales, sorteo); la final, en campo neutral. Rondas tras las jornadas ${CUP_AFTER.join(', ')}. Premio de ronda: ${CUP_PRIZE.join(' · ')}.`});
 }
 function chMoodTxt(c, mo){ const rr = chRol(c), m = (mo != null ? mo : (c.mood || 0)) + (rr ? rr.v * 0.35 : 0); return m > 0.3 ? {ic: '😄', t: 'Contenta', col: '#1e7a3c'} : m < -0.3 ? {ic: '😠', t: 'Descontenta', col: '#b42318'} : {ic: '😐', t: 'Normal', col: '#6b7a72'}; }
 const CH_ARR = [['#ff6a7c', '#c2243c', 0], ['#ffc04a', '#d47a00', 45], ['#a6f070', '#4aa82a', null], ['#8fd4f8', '#2a82b8', 135], ['#ffffff', '#9aa6aa', 180]];
@@ -4623,6 +4640,7 @@ async function chAction(a, el){
     case 'ch-lendto': { const c = (car.cant || []).find(x => x.id === el.dataset.id), t = el.dataset.t; if(c && !c.loan && CH_TEAM[t] && car.div[t] != null){ c.loan = {club: t, n0: chNota(c)}; c.venta = false; chLendId = null; car.news = ['🤝 ' + c.name + ' se va cedido a ' + CH_TEAM[t].n + ' una temporada.'].concat(car.news || []).slice(0, 6); chSave(); } break; }
     case 'ch-ficha': { const id = el.dataset.id, inList = car.cant.find(x => x.id === id), c = inList || car.squad.find(x => x.id === id); if(c && c.cant && (!inList || chSqN(car) < CH_MAXSQ)){ openConfirm('Ficha de primer equipo', '<p class="hint">' + esc(c.name) + ' pasará a ser del primer equipo para siempre: ya no volverá a la cantera ni caduca a las 3 temporadas, podrás venderlo, pero cobrará sueldo completo. ¿Seguro?</p>', 'Dar ficha', false, () => { /* la carrera puede haberse recargado con el aviso abierto: se busca de nuevo */ const car = chCar, inL = car.cant.find(x => x.id === id), c = inL || car.squad.find(x => x.id === id); if(c && c.cant){ if(inL){ car.cant = car.cant.filter(x => x !== c); car.squad.push(c); } delete c.cant; delete c.cy; c.ct = 2; car.lineup = null; chSave(); } closeModal(); render(); }); return; } break; }
     case 'ch-news': car.news = []; chSave(); break;
+    case 'ch-ko': { const k = el.dataset.k, w = el.dataset.w; chKoOpen[k] = chKoOpen[k] === w ? '' : w; break; }
     case 'ch-sell': { const c = car.squad.find(x => x.id === el.dataset.id); if(c && chSqN(car) > 3 && chWinInfo(car)){ car.money += Math.round(chPrice(c) * 0.7); chLed(car, 'ing', 'traspasos', Math.round(chPrice(c) * 0.7)); car.squad = car.squad.filter(x => x !== c); car.lineup = null; chSave(); } break; }
     case 'ch-sign': { const from = el.dataset.from, list = from === 'ros' ? chRoster(car, el.dataset.club) : (from === 'pro' ? ((car.prospects || {})[el.dataset.club] || []) : (car[from] || [])), c = list.find(x => x.id === el.dataset.id), price = (from === 'ros' || from === 'pro') ? (c && c.cl) : (c && c.price); if(c && chSqN(car) < CH_MAXSQ && (from === 'cant' || (chWinInfo(car) && car.money >= price))){ if(from !== 'cant'){ car.money -= price; chLed(car, 'gas', 'fichajes', price); c.ct = 3; } delete c.price; delete c.cl; delete c.club; car.squad.push(c); if(car.watch) car.watch = car.watch.filter(x => x.id !== c.id); if(from === 'ros'){ car.rosters[el.dataset.club] = list.filter(x => x !== c); chRosterFill(car, el.dataset.club); } else if(from === 'pro'){ car.prospects[el.dataset.club] = list.filter(x => x !== c); } else car[from] = list.filter(x => x !== c); car.lineup = null; chSave(); } break; }
     case 'ch-reset': openConfirm('Carrera nueva', '<p class="hint">Se borrará tu liga actual (equipo, plantilla e historial). ¿Seguro?</p>', 'Borrar y empezar', true, () => { chCar = null; chSel = null; chScreen = 'hub'; Store.setChapas(null); closeModal(); render(); }); return;
