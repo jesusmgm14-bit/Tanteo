@@ -3019,7 +3019,7 @@ const CHE = (function(){
     }
     for(const o of b){ if(!o.alive) continue; const sp0 = Math.hypot(o.vx, o.vy), f = Math.exp(-o.k * (0.7 + 0.6 * Math.exp(-sp0 / 250)) * dt); o.rot = (o.rot || 0) + sp0 * dt * 0.06; o.vx *= f; o.vy *= f; if(Math.hypot(o.vx, o.vy) < 11){ o.vx = o.vy = 0; } }
     const ball = b[6];
-    if(ev && ev.goal == null && !ev.void && ball.x > GL + 3 && ball.x < GR - 3 && (ball.y < -4 || ball.y > H + 4)){ const side = ball.y < -4 ? 0 : 1; if(ev.rule){ const t = new Set(); for(const h of ev.hits){ if(h.a === 6) t.add(h.b); else if(h.b === 6) t.add(h.a); } if(t.size < 2) ev.void = side + 1; else ev.goal = side; } else ev.goal = side; }
+    if(ev && ev.goal == null && !ev.void && ball.x > GL + 3 && ball.x < GR - 3 && (ball.y < -4 || ball.y > H + 4)){ const side = ball.y < -4 ? 0 : 1; if(ev.kick){ const k = ev.kick, t = new Set(k.touched || []); for(const h of ev.hits){ const o = h.a === 6 ? h.b : (h.b === 6 ? h.a : -1); if(o >= 0 && o !== 6 && w.b[o].team === k.team && o !== k.first) t.add(o); } if(t.size < 1) ev.void = side + 1; else ev.goal = side; } else ev.goal = side; }
   }
   function analyseFoul(w, shooter, hits){
     let touched = false;
@@ -3559,7 +3559,8 @@ function chOppInt(car, kind, opp){ /* el rival tira del público: más cuanto me
   return Math.max(-0.08, Math.min(0.2, 0.3 * dq + 0.03 * rel));
 }
 function chInterest(car, kind, opp){ // interés de la afición: posición en la tabla, racha reciente y tipo de partido
-  let f = 0; (car.res || []).slice(-3).forEach(r => { const dif = r.a === car.team ? r.ga - r.gb : r.gb - r.ga; f += dif > 0 ? 0.03 : (dif < 0 ? -0.03 : 0); });
+  let f = 0; (car.res || []).slice(-3).forEach(r => { const dif = r.a === car.team ? r.ga - r.gb : r.gb - r.ga; f += dif > 0 ? 0.06 : (dif < 0 ? -0.04 : 0); });
+  if(car.jor > 0 && chFill(car) >= 0.9) f += 0.1; /* líder: el estadio se llena */
   return Math.min(1.25, Math.max(0.3, chFill(car) + f + (kind === 'copa' ? 0.1 : (kind === 'eu' ? 0.22 : 0)) + chOppInt(car, kind, opp)));
 }
 function chAtt(car, kind, opp){ // asistencia y taquilla de un partido en casa
@@ -4549,7 +4550,7 @@ async function chAction(a, el){
 }
 
 /* ---------- Chapas: el partido ---------- */
-window.__chAtt = (k, o) => chAtt(chCar, k, o); window.__chGrow = c => { chGrow(c); }; window.__chNewSeason = () => { const sum = {}; chNewSeason(chCar, sum); render(); }; window.__chMood = (...a) => chMoodTick(...a); window.__chRol = c => chRol(c); window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a); window.__arrs = () => [0,1,2,3,4].map(chArr).join(''); window.__legs = () => CH_LEG.map(x => { const c = {name: x[0], leg: x[1], pot: 50, peso: 50, tam: 50, tech: 50}; chLegFix(c); return [x[0], chNota(c), c.pot, c.peso, c.tam, chLegCost(chNota(c))]; }); window.__chRosSeason = () => chRosterSeason(chCar); window.__chTrf = () => chAiTransfers(chCar); window.__chStar = n => { const c = chStarFix({name: n, age: 3, pot: 40, peso: 40, tam: 40}); return [chNota(c), c.age, c.tech]; }; window.__chLine = () => { chLineFix(); return chM.note; }; window.__chMid = t => chMidStart(t); window.__chDraft = () => chCar.draft; window.__chEnd = () => { const sum = chSeasonEnd(chCar); chNewSeason(chCar, sum); chScreen = 'hub'; render(); }; window.__chDev = () => chRsDevelop(chCar); window.__chCap = (n, o) => chNewCap(chCar, n, o || {}); window.__chCar = () => chCar; window.__chPenStart = (gf, ga) => { chM = null; chPenStart(gf, ga, true, {}); render(); }; window.__chScreen = n => { chScreen = n; render(); };
+window.__chAtt = (k, o) => chAtt(chCar, k, o); window.__CHE = CHE; window.__chGrow = c => { chGrow(c); }; window.__chNewSeason = () => { const sum = {}; chNewSeason(chCar, sum); render(); }; window.__chMood = (...a) => chMoodTick(...a); window.__chRol = c => chRol(c); window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a); window.__arrs = () => [0,1,2,3,4].map(chArr).join(''); window.__legs = () => CH_LEG.map(x => { const c = {name: x[0], leg: x[1], pot: 50, peso: 50, tam: 50, tech: 50}; chLegFix(c); return [x[0], chNota(c), c.pot, c.peso, c.tam, chLegCost(chNota(c))]; }); window.__chRosSeason = () => chRosterSeason(chCar); window.__chTrf = () => chAiTransfers(chCar); window.__chStar = n => { const c = chStarFix({name: n, age: 3, pot: 40, peso: 40, tam: 40}); return [chNota(c), c.age, c.tech]; }; window.__chLine = () => { chLineFix(); return chM.note; }; window.__chMid = t => chMidStart(t); window.__chDraft = () => chCar.draft; window.__chEnd = () => { const sum = chSeasonEnd(chCar); chNewSeason(chCar, sum); chScreen = 'hub'; render(); }; window.__chDev = () => chRsDevelop(chCar); window.__chCap = (n, o) => chNewCap(chCar, n, o || {}); window.__chCar = () => chCar; window.__chPenStart = (gf, ga) => { chM = null; chPenStart(gf, ga, true, {}); render(); }; window.__chScreen = n => { chScreen = n; render(); };
 const CHP_PRESETS = [{n: '2 arriba · 1 atrás', p: [[0.27, 0.64], [0.73, 0.64], [0.5, 0.82]]}, {n: '1 arriba · 2 atrás', p: [[0.5, 0.62], [0.25, 0.80], [0.75, 0.80]]}, {n: 'Línea de 3', p: [[0.2, 0.68], [0.5, 0.68], [0.8, 0.68]]}, {n: 'Muro', p: [[0.24, 0.85], [0.5, 0.85], [0.76, 0.85]]}];
 const chSleep = ms => new Promise(r => setTimeout(r, window.__CH_FAST ? 2 : ms));
 function chStartMatch(){
@@ -4685,11 +4686,13 @@ function chFire(id, ang, power, team, perf){
   if(m.bonus[team] > 0){ m.bonus[team]--; m.wasFree = true; } else { m.shots[team]--; m.tn = (m.tn || 0) + 1; m.tnTeam = team; m.tnUsed = id; m.wasFree = false; }
   m.isSaque = !!m.saque && !m.wasFree && (m.saqueTeam == null || m.saqueTeam === team); /* si el que debía sacar se quedó sin tiros, el rival no saca: su gol vale */ m.saque = false;
   if(o.cap && o.team < 2){ const en = o.cap.en == null ? 100 : o.cap.en, rs = chRs(o.cap), ef = (rs.includes('infat') ? 0.6 : 1) * (rs.includes('cansina') ? 1.4 : 1) * ((o.team === 0 ? m.lineup : m.oppCaps).some(q => q !== o.cap && chRs(q).includes('lider')) ? 0.9 : 1); if(!perf) ang += (Math.random() - 0.5) * 2 * (1 - en / 100) * 0.06 + (rs.includes('fogosa') ? (Math.random() - 0.5) * 0.07 : 0); o.cap.en = Math.max(0, en - (o.team === 0 ? 7 * (1 - 0.06 * chStaffSk(chCar, 'dep', 'a')) : 7) * ef); }
-  m.shooter = id; m.ev = {hits: [], goal: null, rule: true}; m.hitIdx = 0; m.trail = []; CHE.shoot(m.world, id, ang, power); m.state = 'moving'; m.sel = -1; m.aim = null;
+  if(m.isSaque) m.kick = {team, first: id, n: 1, touched: []}; else if(m.kick){ if(team !== m.kick.team || m.wasFree || ++m.kick.n > 2) m.kick = null; }
+  m.shooter = id; m.ev = {hits: [], goal: null, rule: true, kick: m.kick || null}; m.hitIdx = 0; m.trail = []; CHE.shoot(m.world, id, ang, power); m.state = 'moving'; m.sel = -1; m.aim = null;
   m.world.b.slice(0, 3).forEach((q, i) => { if(q.alive) m.minutes[m.lineup[i].id] += 4.5; });
   chRefresh();
 }
-function chAfterShot(){
+function chKickMerge(){ const m = chM, k = m && m.kick; if(!k || !m.ev) return; for(const h of m.ev.hits){ const o = h.a === 6 ? h.b : (h.b === 6 ? h.a : -1); if(o >= 0 && o !== 6 && m.world.b[o].team === k.team && o !== k.first && !k.touched.includes(o)) k.touched.push(o); } }
+function chAfterShot(){ chKickMerge();
   const m = chM, w = m.world, ev = m.ev;
   if(ev.goal != null){ const stm = m.world.b[m.shooter].team; if(!m.wasFree) chForfeit(stm); else m.shots[stm] = Math.max(0, m.shots[stm] - 2); /* gol de tiro libre: el saque lo hace el rival y este turno se da por jugado (si no, al final sobraban tiros seguidos) */ return chGoal(ev.goal); }
   const foul = CHE.analyseFoul(w, m.shooter, ev.hits), sh = w.b[m.shooter];
@@ -4793,7 +4796,7 @@ function chMidPanel(){
   if(wasHidden) el.scrollIntoView({block: 'nearest', behavior: 'smooth'});
 }
 function chGoal(team){
-  const m = chM, W = CHE.W, H = CHE.H; m.score[team]++; m.state = 'goal'; m.shake = 0.55;
+  const m = chM, W = CHE.W, H = CHE.H; m.kick = null; m.score[team]++; m.state = 'goal'; m.shake = 0.55;
   if(team === 0 && m.last >= 0 && m.lineup[m.last]){ m.goals[m.lineup[m.last].id]++; const sc = m.lineup[m.last]; if(chRs(sc).includes('goleadora')){ sc.en = Math.min(100, (sc.en == null ? 100 : sc.en) + 20); const ob = m.world.b[m.last]; chPop(ob.x, ob.y - ob.r - 6, '🥅 ¡+20% ENERGÍA!', '#9df2b0'); } }
   for(let k = 0; k < 70; k++) m.parts.push({x: W / 2 + (Math.random() - .5) * 120, y: team === 0 ? 20 : H - 20, vx: (Math.random() - .5) * 420, vy: (team === 0 ? 1 : -1) * Math.random() * 380 + (team === 0 ? 80 : -80), c: ['#f5c518', '#fff', m.cols[team][0], '#e5533d'][k % 4], life: 1.4 + Math.random() * .6, a: Math.random() * 6});
   const g = document.getElementById('chGoal'); if(g){ g.hidden = false; g.textContent = team === 0 ? '¡GOOOL! ⚽' : '¡Gol de ' + m.T.n + '!'; }
@@ -4874,9 +4877,8 @@ function chFrame(t){
     if(m.state === 'penmove'){ m.pt += dt * k; if(m.pev.goal != null || m.pt > 4 || (m.pt > 0.4 && CHE.allStopped(m.world))) chMidResolve(); }
     if(m.state === 'moving'){
       while(m.hitIdx < m.ev.hits.length){ const q = m.ev.hits[m.hitIdx++]; if(q.v > 120) m.fxs.push({x: q.x, y: q.y, t: 0, s: Math.min(1, q.v / 700)}); if(q.v > 300 && !window.__CH_FAST){ m.hs = Math.max(m.hs || 0, Math.min(0.06, q.v / 12000)); m.shake = Math.max(m.shake || 0, Math.min(0.32, q.v / 2600)); for(let z = 0, nz = 4 + Math.min(8, Math.floor(q.v / 140)); z < nz; z++){ const an = Math.random() * 6.283, sp = 90 + Math.random() * 230; m.parts.push({x: q.x, y: q.y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, c: z % 2 ? '#fff6c8' : '#ffd24a', life: 0.22 + Math.random() * 0.2, a: an, sc: 0.55, g: 0}); } } if(q.v > 170){ const A = m.world.b[q.a], B = m.world.b[q.b], bc = A.team === 2 || B.team === 2, ot = A.team === 2 ? B : A; if(bc){ if(ot.mu) chPop(q.x, q.y - 14, '🧱 ¡MURO!', '#e6d3b3'); else if(ot.im) chPop(q.x, q.y - 14, '🧲 ¡PEGADA!', '#c9d6ff'); else if(ot.re) chPop(q.x, q.y - 14, '🪀 ¡REBOTE!', '#c9ffd6'); } else if(A.ar || B.ar) chPop(q.x, q.y - 14, '🐏 ¡EMBESTIDA!', '#ffd0a0'); else if((A.cap && chRs(A.cap).includes('tanque')) || (B.cap && chRs(B.cap).includes('tanque'))) chPop(q.x, q.y - 14, '🛡 ¡FIRME!', '#d0d8e0'); } if((q.a === 6 || q.b === 6)){ const c = q.a === 6 ? q.b : q.a; if(c < 3) m.last = c; } }
-      if(m.ev.void){ const sd = m.ev.void; m.ev.void = null; const bl = m.world.b[6]; bl.x = CHE.W / 2; bl.y = m.isSaque ? CHE.H / 2 : (sd === 1 ? CH_LINE + 22 : CHE.H - CH_LINE - 22); bl.vx = bl.vy = 0; m.note = m.isSaque ? '✖ Del saque no vale gol' : '✖ Gol sin tocar otra chapa no vale'; chVoidShow(m.isSaque ? 'Del saque no vale gol' : 'Hay que tocar el balón con otra chapa antes de marcar'); }
-      if(m.ev.goal != null && m.isSaque){ m.ev.goal = null; m.isSaque = false; const bl = m.world.b[6]; bl.x = CHE.W / 2; bl.y = CHE.H / 2; bl.vx = bl.vy = 0; m.note = '✖ Del saque no vale gol'; chVoidShow('Del saque no vale gol'); }
-      else if(m.ev.goal != null) chAfterShot();
+      if(m.ev.void){ const sd = m.ev.void; m.ev.void = null; const bl = m.world.b[6]; bl.x = CHE.W / 2; bl.y = CHE.H / 2; bl.vx = bl.vy = 0; m.note = '✖ Del saque: debe tocar otra chapa del que saca'; chVoidShow('Del saque de centro: antes del gol tiene que tocar el balón otra chapa del equipo que saca'); }
+      if(m.ev.goal != null) chAfterShot();
       else if(CHE.allStopped(m.world)){ m.still += dt * k; if(m.still > 0.12){ m.still = 0; chAfterShot(); } } else m.still = 0;
     }
   }
