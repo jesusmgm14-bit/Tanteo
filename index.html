@@ -3326,10 +3326,18 @@ function chLegShopHtml(car){
   const L = chLegShop(car);
   return `<div class="card section" style="border-color:var(--gold);"><div class="section-title">🌟 Leyendas</div><div class="hint" style="margin:0;">Tienes <b>${car.pts || 0}</b> puntos, y solo valen para esto. Se ganan jugando: victoria 8, empate 3, derrota 1, +1 por gol (hasta 5); en copa y torneos europeos valen ×1,5. Y al acabar la temporada: título, ascenso, copa, objetivo cumplido y Bota de Oro. Las leyendas solo se consiguen con puntos, son <b>intransferibles</b> (no se venden ni se ceden) y no envejecen. Puedes coleccionar todas las que quieras, pero solo una juega en tu plantilla, además de tus ${CH_MAXSQ} fichas. Cada temporada se ofrecen tres distintas; las más grandes cuestan más. Tus leyendas: <b>${car.squad.filter(c => c.leg).length + (car.legs || []).length}</b> de ${CH_LEG.length}.</div></div>` + (L.length ? '' : '<div class="hint">Ya tienes todas las leyendas.</div>') + L.map(c => chCapCard(c, `<div class="hint" style="margin:6px 0 0;">${esc(c.leg)}</div><button class="btn small gold" style="margin-top:6px;" data-action="ch-legbuy" data-id="${c.id}" data-ask="${esc('Conseguir a la leyenda ' + c.name + ' por ' + c.pts + ' puntos. Es intransferible. ¿Seguro?')}" ${(car.pts || 0) >= c.pts ? '' : 'disabled'}>🌟 ${c.pts} puntos</button>`)).join('');
 }
+function chLR(c){ /* curva de aprendizaje propia: lr = lo rápido que aprende (0,6–1,5) y sd = cuánto se frena al acercarse a su techo (0,7–2,2); se reparten una vez y se guardan */
+  if(c.lr == null){ c.lr = Math.round((0.6 + 0.9 * Math.random()) * 100) / 100; c.sd = Math.round((0.7 + 1.5 * Math.random()) * 100) / 100; chLazySave(); } return c; }
+function chRest(c){ const gap = Math.max(0, chTechE(c) - chNota(c)); return Math.min(1, gap / 20); } /* 1 = lejos del techo, →0 = cerca */
+function chBrake(c){ chLR(c); const rf = chRest(c); return 0.8 + 2.4 * Math.pow(1 - rf, c.sd); } /* coste de minutos: crece al acercarse al techo */
 function chGrow(c){
-  if(c.leg) return; // los minutos hacen crecer a los jóvenes
-  while(c.age <= 8 && c.min >= (c.nx || 150) && chNota(c) < chTechE(c)){
-    c.nx = (c.nx || 150) + Math.round(150 * (c.leg ? 0.5 : 1) * (1 - 0.07 * chStaffSk(chCar, 'dep', 'b'))); const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + rndi(2, 4));
+  if(c.leg) return; chLR(c); // los minutos hacen crecer a los jóvenes
+  const sea = chCar ? chCar.season : 0; if(c.sgS !== sea){ c.sgS = sea; c.sg = 0; } const capS = Math.max(1, Math.round(1 + 3 * c.lr)); /* tope de nota por temporada */
+  while(c.age <= 8 && c.min >= (c.nx || 150) && chNota(c) < chTechE(c) && c.sg < capS){
+    const rf = chRest(c), b0 = chNota(c);
+    c.nx = (c.nx || 150) + Math.round(150 * chBrake(c) / c.lr * (c.leg ? 0.5 : 1) * (1 - 0.07 * chStaffSk(chCar, 'dep', 'b')));
+    const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + (rf > 0.55 ? rndi(2, 4) : (rf > 0.25 ? rndi(1, 3) : rndi(1, 2))));
+    c.sg += Math.max(1, chNota(c) - b0);
   }
 }
 const CUP_ROUNDS = ['Previa', 'Dieciseisavos', 'Octavos', 'Cuartos', 'Semifinales', 'Final'], CUP_AFTER = [1, 4, 7, 9, 11, 14], CUP_PRIZE = [15, 25, 40, 65, 100, 200];
@@ -3479,7 +3487,7 @@ function chAiTransfers(car){ // en cada ventana los demás clubes también se fi
 function chRosterSeason(car){ // cada temporada, la plantilla de cada club evoluciona: los jóvenes crecen, los veteranos bajan, se retiran y llegan relevos, pero el núcleo continúa
   Object.keys(car.rosters || {}).forEach(tid => {
     if(tid === car.team) return; let L = car.rosters[tid]; const q = chQ(car, tid);
-    L.forEach(c => { c.ct = chRCt(c) - 1; if(c.ct <= 0) c.ct = rndi(1, 3); /* el club le renueva */ c.age = (c.age || 5) + 1; if(c.age <= 8){ if(Math.random() < 0.75 && chNota(c) < (c.tech || 99)){ const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + rndi(1, 3)); } } else { c.pot = clampA(c.pot - rndi(1, 2)); c.peso = clampA(c.peso - rndi(0, 1)); } });
+    L.forEach(c => { c.ct = chRCt(c) - 1; if(c.ct <= 0) c.ct = rndi(1, 3); /* el club le renueva */ c.age = (c.age || 5) + 1; if(c.age <= 8){ if(Math.random() < Math.min(0.85, 0.6 * chLR(c).lr * (0.35 + chRest(c))) && chNota(c) < (c.tech || 99)){ const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + (chRest(c) > 0.5 ? rndi(1, 3) : rndi(1, 2))); } } else { c.pot = clampA(c.pot - rndi(1, 2)); c.peso = clampA(c.peso - rndi(0, 1)); } });
     L = L.filter(c => !(c.age >= 12 && Math.random() < 0.35 * (c.age - 11)));
     car.prospects = car.prospects || {}; (car.prospects[tid] || []).forEach(p => { p.ct = chRCt(p) - 1; p.age = (p.age || 1) + 1; const gap = Math.max(0, (p.tech || 60) - chNota(p)), dd = Math.round(gap * 0.28 + rnd(0, 2)); if(dd) ['pot', 'peso', 'tam'].forEach(k => { p[k] = clampA(p[k] + dd + rndi(-1, 1)); }); });
     car.prospects[tid] = (car.prospects[tid] || []).filter(p => { const w = L.slice().sort((a, b) => chNota(a) - chNota(b))[0]; if(w && chNota(p) > chNota(w)){ L = L.filter(x => x !== w); delete p.cant; p.club = tid; L.push(p); return false; } if(p.ct > 0) return true; p.ct = rndi(1, 3); return false; });
@@ -3826,7 +3834,7 @@ function chNewCareer(tid, colors){
 function chEvolveClub(car, tid, club){ // el club ha seguido su camino mientras no estabas
   const away = Math.max(1, car.season - (club.left || car.season)), q = chQ(car, tid); let squad = club.squad;
   for(let y = 0; y < away; y++){
-    squad.forEach(c => { c.age++; if(c.rol === 'pro' && c.age > 4) c.rol = null; if(c.rol === 'ref' && c.age < 7) c.rol = null; c.min = c.min || 0; if(c.age > 8){ c.pot = clampA(c.pot - rndi(1, 2)); c.peso = clampA(c.peso - rndi(0, 1)); } else if(c.age <= 5 && chNota(c) < chTechE(c)){ const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + rndi(2, 4)); } c.en = 100; c.susp = 0; c.yelS = 0; });
+    squad.forEach(c => { c.age++; if(c.rol === 'pro' && c.age > 4) c.rol = null; if(c.rol === 'ref' && c.age < 7) c.rol = null; c.min = c.min || 0; if(c.age > 8){ c.pot = clampA(c.pot - rndi(1, 2)); c.peso = clampA(c.peso - rndi(0, 1)); } else if(c.age <= 5 && chNota(c) < chTechE(c) && Math.random() < Math.min(0.9, 0.55 * chLR(c).lr * (0.35 + chRest(c)))){ const k = ['pot', 'peso', 'tam'][rndi(0, 2)]; c[k] = clampA(c[k] + (chRest(c) > 0.5 ? rndi(2, 4) : rndi(1, 2))); } c.en = 100; c.susp = 0; c.yelS = 0; });
     squad = squad.filter(c => !(c.age >= 12 && Math.random() < 0.4) && Math.random() > 0.15); // retiros y traspasos
   }
   const old = squad.length;
@@ -4535,7 +4543,7 @@ async function chAction(a, el){
 }
 
 /* ---------- Chapas: el partido ---------- */
-window.__chNewSeason = () => { const sum = {}; chNewSeason(chCar, sum); render(); }; window.__chMood = (...a) => chMoodTick(...a); window.__chRol = c => chRol(c); window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a); window.__arrs = () => [0,1,2,3,4].map(chArr).join(''); window.__legs = () => CH_LEG.map(x => { const c = {name: x[0], leg: x[1], pot: 50, peso: 50, tam: 50, tech: 50}; chLegFix(c); return [x[0], chNota(c), c.pot, c.peso, c.tam, chLegCost(chNota(c))]; }); window.__chRosSeason = () => chRosterSeason(chCar); window.__chTrf = () => chAiTransfers(chCar); window.__chStar = n => { const c = chStarFix({name: n, age: 3, pot: 40, peso: 40, tam: 40}); return [chNota(c), c.age, c.tech]; }; window.__chLine = () => { chLineFix(); return chM.note; }; window.__chMid = t => chMidStart(t); window.__chDraft = () => chCar.draft; window.__chEnd = () => { const sum = chSeasonEnd(chCar); chNewSeason(chCar, sum); chScreen = 'hub'; render(); }; window.__chDev = () => chRsDevelop(chCar); window.__chCap = (n, o) => chNewCap(chCar, n, o || {}); window.__chCar = () => chCar; window.__chPenStart = (gf, ga) => { chM = null; chPenStart(gf, ga, true, {}); render(); }; window.__chScreen = n => { chScreen = n; render(); };
+window.__chGrow = c => { chGrow(c); }; window.__chNewSeason = () => { const sum = {}; chNewSeason(chCar, sum); render(); }; window.__chMood = (...a) => chMoodTick(...a); window.__chRol = c => chRol(c); window.__chM = () => chM; window.__chTurn = () => chStartTurn(); window.__chBan = (...a) => chBanner(...a); window.__chFire = (...a) => chFire(...a); window.__arrs = () => [0,1,2,3,4].map(chArr).join(''); window.__legs = () => CH_LEG.map(x => { const c = {name: x[0], leg: x[1], pot: 50, peso: 50, tam: 50, tech: 50}; chLegFix(c); return [x[0], chNota(c), c.pot, c.peso, c.tam, chLegCost(chNota(c))]; }); window.__chRosSeason = () => chRosterSeason(chCar); window.__chTrf = () => chAiTransfers(chCar); window.__chStar = n => { const c = chStarFix({name: n, age: 3, pot: 40, peso: 40, tam: 40}); return [chNota(c), c.age, c.tech]; }; window.__chLine = () => { chLineFix(); return chM.note; }; window.__chMid = t => chMidStart(t); window.__chDraft = () => chCar.draft; window.__chEnd = () => { const sum = chSeasonEnd(chCar); chNewSeason(chCar, sum); chScreen = 'hub'; render(); }; window.__chDev = () => chRsDevelop(chCar); window.__chCap = (n, o) => chNewCap(chCar, n, o || {}); window.__chCar = () => chCar; window.__chPenStart = (gf, ga) => { chM = null; chPenStart(gf, ga, true, {}); render(); }; window.__chScreen = n => { chScreen = n; render(); };
 const CHP_PRESETS = [{n: '2 arriba · 1 atrás', p: [[0.27, 0.64], [0.73, 0.64], [0.5, 0.82]]}, {n: '1 arriba · 2 atrás', p: [[0.5, 0.62], [0.25, 0.80], [0.75, 0.80]]}, {n: 'Línea de 3', p: [[0.2, 0.68], [0.5, 0.68], [0.8, 0.68]]}, {n: 'Muro', p: [[0.24, 0.85], [0.5, 0.85], [0.76, 0.85]]}];
 const chSleep = ms => new Promise(r => setTimeout(r, window.__CH_FAST ? 2 : ms));
 function chStartMatch(){
