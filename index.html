@@ -428,7 +428,7 @@ body.bplay .app{padding-top:calc(env(safe-area-inset-top, 0px) + 10px);}
 .chnum{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;font-size:10px;margin-right:4px;vertical-align:1px;}
 .chbar{height:5px;border-radius:3px;background:#e7e3d8;overflow:hidden;}.chbar i{display:block;height:100%;background:#2f7d5b;}.chbar.w i{background:#8a6d3b;}.chbar.t i{background:#6a5acd;}
 .chrow{margin-top:8px;font-size:13px;color:var(--text-muted);}.chpre button{font-size:11px;padding:7px 3px;line-height:1.15;}
-.chdock{position:fixed; left:0; right:0; bottom:0; z-index:40; background:var(--surface); border-top:1.5px solid var(--border); box-shadow:0 -2px 12px rgba(0,0,0,.3); padding:4px 6px calc(5px + env(safe-area-inset-bottom));}.chdock .seg{margin:0;}.chdock .seg button{padding:7px 2px !important; font-size:12.5px !important;}.chdsub{display:flex; gap:5px; overflow-x:auto; padding:0 0 5px; scrollbar-width:none;}.chdsub::-webkit-scrollbar{display:none;}.chdsub button{flex:none; border:1px solid var(--border); background:var(--surface-2,#f3f5f2); color:var(--text); border-radius:999px; padding:3px 10px; font-size:11px; font-weight:700; cursor:pointer;}
+.chdock{position:fixed; left:0; right:0; bottom:0; z-index:40; background:var(--surface); border-top:1.5px solid var(--border); box-shadow:0 -2px 12px rgba(0,0,0,.3); padding:4px 6px calc(5px + env(safe-area-inset-bottom));}.chdock.flow{position:static; display:flex; flex-direction:column-reverse; box-shadow:none; border:0; background:none; padding:0 0 10px;}.chdock.flow .chdsub{padding:6px 0 0;}.chdock .seg{margin:0;}.chdock .seg button{padding:7px 2px !important; font-size:12.5px !important;}.chdsub{display:flex; gap:5px; overflow-x:auto; padding:0 0 5px; scrollbar-width:none;}.chdsub::-webkit-scrollbar{display:none;}.chdsub button{flex:none; border:1px solid var(--border); background:var(--surface-2,#f3f5f2); color:var(--text); border-radius:999px; padding:3px 10px; font-size:11px; font-weight:700; cursor:pointer;}
 .chsub{position:fixed;inset:0;background:rgba(15,30,22,.7);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50;}.chsubin{background:var(--surface);border-radius:16px;padding:14px;width:100%;max-width:340px;max-height:80vh;overflow:auto;}
 .chteams{display:grid;grid-template-columns:1fr 1fr;gap:6px;}.chteam{display:flex;align-items:center;gap:8px;background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:7px 9px;font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;color:var(--text);}.chteam.sel{border-color:var(--accent);background:var(--accent-soft);}
 .cht{width:100%;border-collapse:collapse;font-size:13px;}.cht th{font-size:11px;color:var(--text-muted);font-weight:600;padding:3px 2px;}.cht td{text-align:center;padding:5px 2px;border-top:1px solid var(--border);}.cht tr.me td{background:var(--accent-soft);font-weight:700;}.cht tr.up td:first-child{box-shadow:inset 3px 0 #2e9d5e;}.cht tr.down td:first-child{box-shadow:inset 3px 0 #c0392b;}
@@ -4114,7 +4114,7 @@ function renderChHub(){
   let html = `<div class="chtop">${chHeader()}<div style="display:flex; flex-direction:column; gap:6px;"><button class="btn chexit2" style="flex:1;" data-action="ch-exit" title="Salir de Chapas">🚪</button><button class="btn chexit2" style="flex:1;" data-action="ch-goslots" title="Guardar / cargar partida">💾</button></div></div>` + chCrisisHtml(chCar) + chArrivalHtml() + ``;
   const dock = `<div class="chdock"><div class="chdsub" id="chdsub"></div><div class="seg" style="margin:0;">${tabs.map(t => `<button class="${chTab === t[0] ? 'active' : ''}" data-action="ch-tab" data-v="${t[0]}" style="padding-left:4px; padding-right:4px; font-size:13px;${t[0] === 'mercado' ? (chWinInfo(chCar) ? ' background:#2e9e5b; color:#fff; font-weight:800;' : ' opacity:.45; filter:grayscale(1);') : ''}">${t[1]}${t[0] === 'mercado' && chOfferCount(chCar) ? `<b class="nbadge2">${chOfferCount(chCar)}</b>` : ''}</button>`).join('')}</div></div>`;
   if(chTab === 'liga') html += chLigaHtml(); else if(chTab === 'copa') html += chCopaHtml(); else if(chTab === 'plantilla') html += chPlantillaHtml(); else if(chTab === 'mercado') html += chMercadoHtml(); else if(chTab === 'gestion') html += chGestionHtml(); else html += chClubHtml() + chCampsHtml(chCar);
-  viewEl.innerHTML = html + '<div style="height:96px;"></div>' + dock; chDockSub();
+  viewEl.innerHTML = html + '<div id="chdsp" style="height:96px;"></div>' + dock; chDockSub();
   ['chCa', 'chCb'].forEach(id => { const el = document.getElementById(id); if(el) el.onchange = () => { chCar.colors[chCar.team] = [document.getElementById('chCa').value, document.getElementById('chCb').value]; chSave(); renderChHub(); }; });
 }
 function chRow(car, t, i, d, n){
@@ -4366,9 +4366,17 @@ function chDockSub(){ // submenú compacto sobre la barra principal: un botón p
   const row = document.getElementById('chdsub'); if(!row) return;
   const ts = Array.from(viewEl.querySelectorAll('.section-title')).filter(t => !t.closest('.chdock')), seen = {}, out = [];
   ts.forEach((t, i) => { let tx = (t.childNodes[0] ? t.childNodes[0].textContent : t.textContent).replace(/\s+/g, ' ').trim(); tx = tx.split(/[:·(]/)[0].trim(); if(!tx) return; if(tx.length > 16){ tx = tx.slice(0, 16); tx = tx.slice(0, tx.lastIndexOf(' ') > 6 ? tx.lastIndexOf(' ') : 16); } if(seen[tx]) return; seen[tx] = 1; out.push({i, tx}); });
-  if(out.length < 2){ row.style.display = 'none'; return; }
-  row.innerHTML = out.map(o => `<button data-action="ch-sgo" data-i="${o.i}">${esc(o.tx)}</button>`).join('');
+  if(out.length < 2) row.style.display = 'none'; else row.innerHTML = out.map(o => `<button data-action="ch-sgo" data-i="${o.i}">${esc(o.tx)}</button>`).join('');
+  chDockFit();
 }
+function chDockMode(){ /* en un navegador normal la barra va fija abajo. Si la página vive en un visor que ajusta su alto al contenido (el alto de la ventana no cabe en una pantalla o es diminuto), una barra fija quedaría al final de todo: entonces va en la página, arriba */
+  const d = document.querySelector('.chdock'), sp = document.getElementById('chdsp'); if(!d || !sp) return;
+  const sh = (screen && screen.height) || 0, ih = window.innerHeight, auto = sh > 0 && (ih > sh * 1.02 || ih < sh * 0.45);
+  if(auto && !d.classList.contains('flow')){ d.classList.add('flow'); sp.style.display = 'none'; const top = viewEl.querySelector('.chtop'); if(top) top.insertAdjacentElement('afterend', d); }
+  else if(!auto && d.classList.contains('flow')){ d.classList.remove('flow'); sp.style.display = ''; viewEl.appendChild(d); }
+}
+let chDockBound = false;
+function chDockFit(){ chDockMode(); setTimeout(chDockMode, 350); setTimeout(chDockMode, 1200); if(!chDockBound){ chDockBound = true; window.addEventListener('resize', () => { if(document.querySelector('.chdock')) chDockMode(); }); } }
 function chMercadoBody(){
   chLegMigrate(chCar); chPromoteAll(chCar);
   const car = chCar, w = chWinInfo(car), news = car.news || [];
