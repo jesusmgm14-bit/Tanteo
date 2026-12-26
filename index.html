@@ -4362,7 +4362,7 @@ function chWatchHtml(car, w){
     const c = f.c, club = CH_TEAM[f.tid]; return chCapCard(c, `<div class="hint" style="margin:4px 0 0;">🏟 <b>${esc(club.n)}</b> · ${chFmtDiv(car.div[f.tid])}${f.pro ? ' · 🎓 cantera (draft)' : ''}</div>${chRivalAct(car, c, f.tid, f.pro ? 'pro' : 'ros', w)}`); }).join('') + `</div>`;
 }
 function chMercadoHtml(){ return chMercadoBody(); }
-const CH_SUBS = {plantilla: [['Entrenamiento', 'Entrenamiento'], ['Cantera', 'Cantera']], mercado: [['Ofertas', 'Ofertas por tus'], ['Mercado', 'Ventas de otros'], ['Libres', 'Libres'], ['Cesiones', 'Cesiones']], gestion: [['Estadio', 'Estadio'], ['Contratos', 'Publicidad'], ['Personal', 'Personal']], equipo: [['Partidas', 'Partidas'], ['Trayectoria', 'trayectoria']]};
+const CH_SUBS = {plantilla: [['Entrenamiento', 'Entrenamiento'], ['Cantera', 'Cantera']], mercado: [['Ofertas', 'Ofertas por tus'], ['Mercado', 'Ventas de otros'], ['Libres', 'Libres'], ['Cesiones', 'Cesiones'], ['Leyendas', 'Leyendas']], gestion: [['Estadio', 'Estadio'], ['Contratos', 'Publicidad'], ['Personal', 'Personal']], equipo: [['Partidas', 'Partidas'], ['Trayectoria', 'trayectoria']]};
 function chSubCount(lb){ const car = chCar; if(!car) return 0; if(lb === 'Ofertas') return chOfferCount(car); if(lb === 'Mercado') return (car.mkt || []).filter(c => c.from && CH_TEAM[c.from]).length; if(lb === 'Libres') return (car.mkt || []).filter(c => !(c.from && CH_TEAM[c.from])).length; return 0; }
 function chDockSub(){ // submenú compacto bajo las pestañas: solo los accesos que cada pestaña define (Liga y Copas no llevan)
   const row = document.getElementById('chdsub'); if(!row) return;
@@ -4371,12 +4371,20 @@ function chDockSub(){ // submenú compacto bajo las pestañas: solo los accesos 
   if(!out.length){ row.style.display = 'none'; return; }
   row.innerHTML = out.map(o => `<button data-action="ch-sgo" data-i="${o.i}">${esc(o.tx)}${o.n ? `<b class="chdn ${o.tx === 'Ofertas' ? 'hot' : ''}">${o.n}</b>` : ''}</button>`).join('');
 }
+function chForeHtml(car){
+  let h = '';
+  if(!car.fore) chLegRelease(car, 2);
+  h += `<div class="section-title" style="margin:14px 2px 6px;">🌍 Leyendas en clubes extranjeros</div>`;
+  if(!car.fore.length) h += `<div class="hint">Ninguna disponible ahora.</div>`;
+  car.fore.slice().sort((a, b) => b.price - a.price).forEach(c => { h += chCapCard(c, `<button class="btn small gold" style="margin-top:6px;" data-action="ch-sign" data-id="${c.id}" data-from="fore" data-ask="${esc('Fichar a ' + c.name + ' por ' + c.price + ' monedas. ¿Seguro?')}" ${car.money >= c.price && chSqN(car) < CH_MAXSQ ? '' : 'disabled'}>${chSqN(car) >= CH_MAXSQ ? 'Sin hueco (' + chSqN(car) + '/' + CH_MAXSQ + ')' : 'Fichar · ' + c.price}</button>`); });
+  return h;
+}
 function chMercadoBody(){
   chLegMigrate(chCar); chPromoteAll(chCar);
   const car = chCar, w = chWinInfo(car), news = car.news || [];
   let html = news.length ? `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);">${news.map(n => `<div style="font-size:14px; padding:2px 0;">${esc(n)}</div>`).join('')}<button class="btn small ghost" data-action="ch-news">Entendido</button></div>` : '';
   html += chWatchHtml(car, w);
-  const tail = () => chCesHtml(car, w) + chLegShopHtml(car);
+  const tail = () => chCesHtml(car, w) + chLegShopHtml(car) + (w ? chForeHtml(car) : '');
   if(car.trf && car.trf.length) html += `<div class="card section"><div class="section-title">📰 Fichajes en la liga</div>${car.trf.slice(0, 8).map(t => `<div style="font-size:14px; padding:3px 0; border-top:1px solid var(--border);"><b>${esc(t.n)}</b> <span class="hint" style="margin:0;">nota ${t.nota}</span><br>${esc(CH_TEAM[t.from].n)} ➜ <b>${esc(CH_TEAM[t.to].n)}</b> · ${t.price}</div>`).join('')}</div>`;
   if(!w){
     return html + `<div class="card section" style="text-align:center;"><div style="font-size:26px;">🔒</div><div style="font-weight:800;">Mercado cerrado</div><div class="hint" style="margin:4px 0 0;">Abre ${chNextWin(car)}: el de inicio dura 2 jornadas y el de mitad de liga, una. Mientras tanto no se puede fichar ni vender (la cantera sí).</div></div><div class="hint">Plantilla ${chSqN(car)}/${CH_MAXSQ} · 💰 ${car.money}. Ojo: cada chapa tiene una cláusula y, de vez en cuando, un rival puede pagarla cuando se abre el mercado.</div>` + tail();
@@ -4393,10 +4401,6 @@ function chMercadoBody(){
   html += `<div class="section-title" style="margin:10px 2px 6px;">Libres</div>`;
   if(!libres.length) html += `<div class="hint">No queda nadie libre.</div>`;
   libres.slice().sort((a, b) => b.price - a.price).forEach(c => { html += chCapCard(c, '', buyBtn(c)); });
-  if(!car.fore) chLegRelease(car, 2);
-  html += `<div class="section-title" style="margin:14px 2px 6px;">🌍 Leyendas en clubes extranjeros</div>`;
-  if(!car.fore.length) html += `<div class="hint">Ninguna disponible ahora.</div>`;
-  car.fore.slice().sort((a, b) => b.price - a.price).forEach(c => { html += chCapCard(c, `<button class="btn small gold" style="margin-top:6px;" data-action="ch-sign" data-id="${c.id}" data-from="fore" data-ask="${esc('Fichar a ' + c.name + ' por ' + c.price + ' monedas. ¿Seguro?')}" ${car.money >= c.price && chSqN(car) < CH_MAXSQ ? '' : 'disabled'}>${chSqN(car) >= CH_MAXSQ ? 'Sin hueco (' + chSqN(car) + '/' + CH_MAXSQ + ')' : 'Fichar · ' + c.price}</button>`); });
   const md = chMkDiv || car.div[car.team], teams = CH_TEAMS.filter(t => t.id !== car.team && car.div[t.id] === md).sort((a, b) => b.q - a.q), tm = (chMkTeam && teams.find(t => t.id === chMkTeam)) ? chMkTeam : (teams[0] && teams[0].id);
   html += `<div class="section-title" style="margin:14px 2px 6px;">Cláusulas: elige cualquier chapa de cualquier club</div>`;
   html += `<div class="chip-row scroll" style="margin-bottom:6px;">${[1, 2, 3, 4, 5, 6].map(d => `<button class="chip ${md === d ? 'selected' : ''}" data-action="ch-mkdiv" data-v="${d}">${d}ª</button>`).join('')}</div>`;
