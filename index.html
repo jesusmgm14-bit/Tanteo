@@ -3208,6 +3208,7 @@ function chNewCap(car, nota, opts){
   return chStarFix(c);
 }
 function chOppSquad(car, tid, qEff){ // el rival juega con su plantilla de siempre (copias con la energía al 100%), ajustada a la dificultad
+  if(!car.friendly) chPromote(car, tid);
   const base = chRosterOf(car, tid), src = car.friendly && chReal ? chReal : car, d = Math.round(qEff - chQ(src, tid));
   return base.map(c => { chRs(c); const o = Object.assign({}, c, {en: 100, rs: (c.rs || []).slice(), hist: [], prem: []}); delete o.club; if(d){ o.pot = clampA(c.pot + d); o.peso = clampA(c.peso + d); o.tam = clampA(c.tam + d); } return o; });
 }
@@ -3900,7 +3901,7 @@ function chNewSeason(car, sum){
   if(keep.length >= 3) car.squad = keep;
   chPideGen(car, 0.75);
   car.squad.forEach(c => { c.mood = (c.mood || 0) * 0.5; c.fv = 0; });
-  chPreTake(car); chRsDevelop(car); chRosterSeason(car);
+  chPreTake(car); chRsDevelop(car); chRosterSeason(car); chPromoteAll(car);
   car.squad.forEach(c => { c.gl = 0; });
   chContractsSeason(car); chPreJoin(car);
   car.ptsMkt = null; car.legShop = null; chBuildSeason(car); chEuSetup(car); chNewMarket(car); chCanteraSeason(car); chNewCantera(car); car.lineup = null;
@@ -3939,6 +3940,7 @@ function chDraftDue(car){
 function chDraftPlace(car, tid, c){
   c.org = tid; c.ct = 3; car.prospects = car.prospects || {}; const L = car.prospects[tid] = car.prospects[tid] || []; c.club = tid; c.cl = chClause(c); L.push(c);
   if(L.length > 3){ L.sort((a, b) => b.tech - a.tech); L.length = 3; }
+  chPromote(car, tid);
   const b = Math.max(0, Math.round((c.tech - 70) / 10)); car.qd = car.qd || {}; car.qd[tid] = Math.max(-20, Math.min(20, (car.qd[tid] || 0) + b));
 }
 function chDraftAi(car){
@@ -4244,6 +4246,14 @@ function chPlantillaHtml(){
 }
 let chMkDiv = null, chMkTeam = null;
 const CH_WATCH_MAX = 5;
+function chPromote(car, tid){ // una promesa del draft mejor que alguien del primer equipo (o igual y con más techo) pasa a jugar; el que sale deja su sitio
+  const P = (car.prospects || {})[tid]; if(!P || !P.length) return false; let L = chRoster(car, tid), ch = false;
+  P.slice().sort((a, b) => (chNota(b) + 0.15 * Math.max(0, chTechE(b) - chNota(b))) - (chNota(a) + 0.15 * Math.max(0, chTechE(a) - chNota(a)))).forEach(p => {
+    const w = L.slice().sort((a, b) => chNota(a) - chNota(b) || chTechE(a) - chTechE(b))[0];
+    if(w && (chNota(p) > chNota(w) || (chNota(p) >= chNota(w) - 1 && chTechE(p) > chTechE(w)))){ L = L.filter(x => x !== w); delete p.cant; p.club = tid; p.cl = chClause(p); L.push(p); car.prospects[tid] = car.prospects[tid].filter(x => x !== p); ch = true; } });
+  if(ch){ car.rosters[tid] = L; car.news = car.news || []; } return ch;
+}
+function chPromoteAll(car){ let ch = false; Object.keys(car.prospects || {}).forEach(t => { if(chPromote(car, t)) ch = true; }); if(ch) chLazySave(); return ch; }
 function chPreTake(car){ // al acabar la temporada: los chapas con precontrato dejan su club
   car.preIn = []; (car.pre || []).forEach(p => { const f = chFindRival(car, p.id); if(!f){ car.money += p.prima; chLed(car, 'ing', 'traspasos', p.prima); (car.news = car.news || []).unshift('↩️ ' + p.name + ' ya no estaba en su club: te devuelven la prima (' + p.prima + ').'); return; }
     if(f.pro) car.prospects[f.tid] = car.prospects[f.tid].filter(x => x !== f.c); else { car.rosters[f.tid] = car.rosters[f.tid].filter(x => x !== f.c); chRosterFill(car, f.tid); }
@@ -4289,7 +4299,7 @@ function chWatchHtml(car, w){
     const c = f.c, club = CH_TEAM[f.tid]; return chCapCard(c, `<div class="hint" style="margin:4px 0 0;">🏟 <b>${esc(club.n)}</b> · ${chFmtDiv(car.div[f.tid])}${f.pro ? ' · 🎓 cantera (draft)' : ''}</div>${chRivalAct(car, c, f.tid, f.pro ? 'pro' : 'ros', w)}`); }).join('') + `</div>`;
 }
 function chMercadoHtml(){
-  chLegMigrate(chCar);
+  chLegMigrate(chCar); chPromoteAll(chCar);
   const car = chCar, w = chWinInfo(car), news = car.news || [];
   let html = news.length ? `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);">${news.map(n => `<div style="font-size:14px; padding:2px 0;">${esc(n)}</div>`).join('')}<button class="btn small ghost" data-action="ch-news">Entendido</button></div>` : '';
   html += chLegShopHtml(car);
