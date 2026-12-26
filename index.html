@@ -4362,7 +4362,7 @@ function chWatchHtml(car, w){
     const c = f.c, club = CH_TEAM[f.tid]; return chCapCard(c, `<div class="hint" style="margin:4px 0 0;">🏟 <b>${esc(club.n)}</b> · ${chFmtDiv(car.div[f.tid])}${f.pro ? ' · 🎓 cantera (draft)' : ''}</div>${chRivalAct(car, c, f.tid, f.pro ? 'pro' : 'ros', w)}`); }).join('') + `</div>`;
 }
 function chMercadoHtml(){ return chMercadoBody(); }
-const CH_SUBS = {plantilla: [['Entrenamiento', 'Entrenamiento'], ['Cantera', 'Cantera']], mercado: [['Mercado', 'Cláusulas'], ['Libres', 'Libres'], ['Cesiones', 'Cesiones']], gestion: [['Estadio', 'Estadio'], ['Contratos', 'Publicidad'], ['Personal', 'Personal']], equipo: [['Partidas', 'Partidas'], ['Trayectoria', 'trayectoria']]};
+const CH_SUBS = {plantilla: [['Entrenamiento', 'Entrenamiento'], ['Cantera', 'Cantera']], mercado: [['Mercado', 'Ventas de otros'], ['Libres', 'Libres'], ['Cesiones', 'Cesiones']], gestion: [['Estadio', 'Estadio'], ['Contratos', 'Publicidad'], ['Personal', 'Personal']], equipo: [['Partidas', 'Partidas'], ['Trayectoria', 'trayectoria']]};
 function chDockSub(){ // submenú compacto bajo las pestañas: solo los accesos que cada pestaña define (Liga y Copas no llevan)
   const row = document.getElementById('chdsub'); if(!row) return;
   const ts = Array.from(viewEl.querySelectorAll('.section-title')).filter(t => !t.closest('.chdock')), cfg = CH_SUBS[chTab] || [], out = [];
@@ -4385,9 +4385,14 @@ function chMercadoBody(){
   html += `<div class="card section" style="border-color:var(--accent); background:var(--accent-soft);"><div style="font-weight:800;">🟢 ${w.label}</div><div class="hint" style="margin:2px 0 0;">${w.left > 1 ? "Abierto esta jornada y la siguiente" : "Abierto solo esta jornada"} · Plantilla ${chSqN(car)}/${CH_MAXSQ} · 💰 ${car.money}</div></div>`;
   const offs = (car.offers || []).map(o => ({o, c: car.squad.concat(car.cant || []).find(x => x.id === o.cid)})).filter(x => x.c);
   if(offs.length) html += `<div class="section-title" style="margin:6px 2px;">Ofertas por tus chapas en venta</div>` + offs.map(x => chCapCard(x.c, `<div class="hint" style="margin:4px 0 0;">Oferta de <b>${esc(CH_TEAM[x.o.club].n)}</b>: <b>${x.o.amt}</b> monedas</div><div style="display:flex; gap:6px; margin-top:6px;"><button class="btn small primary" data-action="ch-oacc" data-id="${x.c.id}" ${!x.c.cant && chSqN(car) <= 3 && car.squad.includes(x.c) ? 'disabled' : ''}>Aceptar</button><button class="btn small" data-action="ch-orej" data-id="${x.c.id}">Rechazar</button></div>`)).join('');
-  html += `<div class="section-title" style="margin:6px 2px;">Libres</div>`;
-  if(!car.mkt.length) html += `<div class="hint">No queda nadie libre.</div>`;
-  car.mkt.slice().sort((a, b) => b.price - a.price).forEach(c => { html += chCapCard(c, c.from && CH_TEAM[c.from] ? `<div class="hint" style="margin:4px 0 0;">🏷 En venta por <b>${esc(CH_TEAM[c.from].n)}</b> · ${chFmtDiv(car.div[c.from])}</div>` : '', `<button class="btn small primary chbuy" data-action="ch-sign" data-id="${c.id}" data-from="mkt" data-ask="${esc('Comprar a ' + c.name + ' por ' + c.price + ' monedas. ¿Seguro?')}" ${car.money >= c.price && chSqN(car) < CH_MAXSQ ? '' : 'disabled'}>${chSqN(car) >= CH_MAXSQ ? 'SIN HUECO<br>' + chSqN(car) + '/' + CH_MAXSQ : 'COMPRAR<br>💰 ' + c.price}</button>`); });
+  const buyBtn = c => `<button class="btn small primary chbuy" data-action="ch-sign" data-id="${c.id}" data-from="mkt" data-ask="${esc('Comprar a ' + c.name + ' por ' + c.price + ' monedas. ¿Seguro?')}" ${car.money >= c.price && chSqN(car) < CH_MAXSQ ? '' : 'disabled'}>${chSqN(car) >= CH_MAXSQ ? 'SIN HUECO<br>' + chSqN(car) + '/' + CH_MAXSQ : 'COMPRAR<br>💰 ' + c.price}</button>`;
+  const ventas = car.mkt.filter(c => c.from && CH_TEAM[c.from]), libres = car.mkt.filter(c => !(c.from && CH_TEAM[c.from]));
+  html += `<div class="section-title" style="margin:6px 2px;">🏷 Ventas de otros clubes</div><div class="hint" style="margin:0 0 6px;">Chapas que otros clubes ponen a la venta en cada ventana: más baratos que su cláusula.</div>`;
+  if(!ventas.length) html += `<div class="hint">Ningún club ha puesto a nadie a la venta ahora. Salen en cada ventana de mercado.</div>`;
+  ventas.slice().sort((a, b) => b.price - a.price).forEach(c => { html += chCapCard(c, `<div class="hint" style="margin:4px 0 0;">🏷 En venta por <b>${esc(CH_TEAM[c.from].n)}</b> · ${chFmtDiv(car.div[c.from])}</div>`, buyBtn(c)); });
+  html += `<div class="section-title" style="margin:10px 2px 6px;">Libres</div>`;
+  if(!libres.length) html += `<div class="hint">No queda nadie libre.</div>`;
+  libres.slice().sort((a, b) => b.price - a.price).forEach(c => { html += chCapCard(c, '', buyBtn(c)); });
   if(!car.fore) chLegRelease(car, 2);
   html += `<div class="section-title" style="margin:14px 2px 6px;">🌍 Leyendas en clubes extranjeros</div>`;
   if(!car.fore.length) html += `<div class="hint">Ninguna disponible ahora.</div>`;
