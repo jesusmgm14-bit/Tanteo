@@ -3237,8 +3237,8 @@ function chStrength(car, tid){
   if(tid === car.team){ const s = car.squad.filter(c => !c.susp).map(c => chNota(c) * (0.75 + 0.25 * c.en / 100)).sort((a, b) => b - a).slice(0, 3); return s.reduce((a, b) => a + b, 0) / Math.max(1, s.length); }
   return chQ(car, tid);
 }
-function chSimGoals(sa, sb){ // goles esperados según la diferencia de fuerza
-  const f = Math.pow(sa / Math.max(10, sb), 1.6), lam = 1.5 * Math.min(2.6, Math.max(0.4, f)), g = () => { let k = 0, L = Math.exp(-lam), p = 1; do { k++; p *= Math.random(); } while(p > L && k < 9); return k - 1; };
+function chSimGoals(sa, sb, soft){ // goles esperados según la diferencia de fuerza (soft: entre rivales, el favorito domina menos)
+  const f = Math.pow(sa / Math.max(10, sb), soft ? 1.15 : 1.6), lam = 1.5 * (soft ? Math.min(1.9, Math.max(0.6, f)) : Math.min(2.6, Math.max(0.4, f))), g = () => { let k = 0, L = Math.exp(-lam), p = 1; do { k++; p *= Math.random(); } while(p > L && k < 9); return k - 1; };
   return g();
 }
 function chApplyResult(car, a, b, ga, gb, pw){
@@ -3262,7 +3262,7 @@ function chPlayJornada(car, ur, pw){ // ur = {ga, gb} del partido del usuario se
     car.sched[d][car.jor].forEach(p => {
       let ga, gb;
       if(d === car.div[car.team] && p === fx.pair){ ga = ur.ga; gb = ur.gb; }
-      else { ga = chSimGoals(CH_TEAM[p[0]].q, CH_TEAM[p[1]].q); gb = chSimGoals(CH_TEAM[p[1]].q, CH_TEAM[p[0]].q); }
+      else { ga = chSimGoals(CH_TEAM[p[0]].q, CH_TEAM[p[1]].q, true); gb = chSimGoals(CH_TEAM[p[1]].q, CH_TEAM[p[0]].q, true); }
       let w = null; if(ga === gb){ if(d === car.div[car.team] && p === fx.pair && pw) w = pw; else { const qa = CH_TEAM[p[0]].q, qb = CH_TEAM[p[1]].q; w = Math.random() < qa / (qa + qb) ? p[0] : p[1]; } }
       chApplyResult(car, p[0], p[1], ga, gb, w);
       [[p[0], ga], [p[1], gb]].forEach(x => { if(x[0] === car.team) return; for(let k = 0; k < x[1]; k++) chAddGoal(car, x[0], chScoreName(car, x[0]), 1); });
