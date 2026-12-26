@@ -4375,12 +4375,11 @@ function chMercadoBody(){
   chLegMigrate(chCar); chPromoteAll(chCar);
   const car = chCar, w = chWinInfo(car), news = car.news || [];
   let html = news.length ? `<div class="card section" style="background:var(--gold-soft); border-color:var(--gold);">${news.map(n => `<div style="font-size:14px; padding:2px 0;">${esc(n)}</div>`).join('')}<button class="btn small ghost" data-action="ch-news">Entendido</button></div>` : '';
-  html += chLegShopHtml(car);
   html += chWatchHtml(car, w);
-  html += chCesHtml(car, w);
+  const tail = () => chCesHtml(car, w) + chLegShopHtml(car);
   if(car.trf && car.trf.length) html += `<div class="card section"><div class="section-title">📰 Fichajes en la liga</div>${car.trf.slice(0, 8).map(t => `<div style="font-size:14px; padding:3px 0; border-top:1px solid var(--border);"><b>${esc(t.n)}</b> <span class="hint" style="margin:0;">nota ${t.nota}</span><br>${esc(CH_TEAM[t.from].n)} ➜ <b>${esc(CH_TEAM[t.to].n)}</b> · ${t.price}</div>`).join('')}</div>`;
   if(!w){
-    return html + `<div class="card section" style="text-align:center;"><div style="font-size:26px;">🔒</div><div style="font-weight:800;">Mercado cerrado</div><div class="hint" style="margin:4px 0 0;">Abre ${chNextWin(car)}: el de inicio dura 2 jornadas y el de mitad de liga, una. Mientras tanto no se puede fichar ni vender (la cantera sí).</div></div><div class="hint">Plantilla ${chSqN(car)}/${CH_MAXSQ} · 💰 ${car.money}. Ojo: cada chapa tiene una cláusula y, de vez en cuando, un rival puede pagarla cuando se abre el mercado.</div>`;
+    return html + `<div class="card section" style="text-align:center;"><div style="font-size:26px;">🔒</div><div style="font-weight:800;">Mercado cerrado</div><div class="hint" style="margin:4px 0 0;">Abre ${chNextWin(car)}: el de inicio dura 2 jornadas y el de mitad de liga, una. Mientras tanto no se puede fichar ni vender (la cantera sí).</div></div><div class="hint">Plantilla ${chSqN(car)}/${CH_MAXSQ} · 💰 ${car.money}. Ojo: cada chapa tiene una cláusula y, de vez en cuando, un rival puede pagarla cuando se abre el mercado.</div>` + tail();
   }
   if(chSqN(car) >= CH_MAXSQ) html += `<div class="card section" style="border-color:#d92d20; background:#fdecea; padding:10px 12px;">🚫 Plantilla llena (${chSqN(car)}/${CH_MAXSQ}): no puedes fichar hasta tener un hueco. Vende o suelta a alguien. Los canteranos, también los cedidos, ocupan su plaza de cantera.</div>`;
   html += `<div class="card section" style="border-color:var(--accent); background:var(--accent-soft);"><div style="font-weight:800;">🟢 ${w.label}</div><div class="hint" style="margin:2px 0 0;">${w.left > 1 ? "Abierto esta jornada y la siguiente" : "Abierto solo esta jornada"} · Plantilla ${chSqN(car)}/${CH_MAXSQ} · 💰 ${car.money}</div></div>`;
@@ -4405,7 +4404,7 @@ function chMercadoBody(){
   if(tm) chRoster(car, tm).slice().sort((a, b) => chNota(b) - chNota(a)).forEach(c => { html += chCapCard(c, chRivalAct(car, c, tm, 'ros', w)); });
   const pros = tm ? ((car.prospects || {})[tm] || []) : [];
   if(pros.length){ html += `<div class="section-title" style="margin:10px 2px 6px;">🎓 Promesas del draft en su cantera</div>`; pros.slice().sort((a, b) => chNota(b) - chNota(a)).forEach(c => { html += chCapCard(c, chRivalAct(car, c, tm, 'pro', w)); }); }
-  return html;
+  return html + tail();
 }
 function chProfileHtml(){
   const car = chCar, H = car.hist, tot = H.length, titles = H.filter(h => h.champ), cups = H.filter(h => h.cupWon || h.cup === 'Campeón de Copa'), ups = H.filter(h => h.nd < h.div), met = H.filter(h => h.met === true).length, withObj = H.filter(h => h.met != null).length, sacked = H.filter(h => h.sacked).length;
