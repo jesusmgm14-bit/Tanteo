@@ -3880,7 +3880,7 @@ function chClubListings(car){ // en cada ventana, otros clubes ponen chapas a la
   if(n) car.news = ['🏷 Otros clubes ponen a la venta ' + n + ' chapas (mira «Libres»).'].concat(car.news).slice(0, 6);
 }
 const CH_CANT_YEARS = 2, CH_CD_MAX = 5, CH_MAX_SINFICHA = 3; /* 2 temporadas en la cantera; como mucho 3 chapas sin ficha en el primer equipo */
-function chCantTag(c){ return c && c.cant ? ' <span style="display:inline-block; margin:0; padding:1px 6px; border-radius:8px; background:#2e7d4f; color:#fff; font-size:11px; font-weight:800; white-space:nowrap;">🌱 Canterano · sin ficha</span>' : ''; }
+function chCantTag(c){ return c && c.cant ? ' <span style="display:inline-block; margin:0; padding:1px 6px; border-radius:8px; background:#2e7d4f; color:#fff; font-size:11px; font-weight:800; white-space:nowrap;">🌱 Filial</span>' : ''; }
 function chSinFicha(car){ return car.squad.filter(c => c.cant).length; }
 function chCdLv(car){ car = car || chCar; return (car && car.gest && car.gest.cd) || 1; }
 function chMaxCant(car){ return 3 + chCdLv(car); } /* plazas de cantera: 4 con la ciudad deportiva de nivel 1, hasta 8 */
@@ -4799,8 +4799,9 @@ const CH_LINE = 80;
 function chEnclosed(){ /* regla anti-encierro: si el equipo al que le toca no puede llegar a la pelota (todas sus chapas tienen el camino tapado por otras chapas), se le concede un tiro libre donde está la pelota y las demás chapas se apartan */
   const m = chM; if(!m || !m.live || m.state === 'half') return false; const w = m.world, ball = w.b[6], team = m.turn; if(!ball) return false;
   const all = w.b.slice(0, 6).filter(o => o.alive), mine = all.filter(o => o.team === team); if(!mine.length) return false;
-  const blocked = o => { const dx = ball.x - o.x, dy = ball.y - o.y, L2 = dx * dx + dy * dy; if(L2 < 1) return false; return all.some(c => { if(c === o) return false; const t = ((c.x - o.x) * dx + (c.y - o.y) * dy) / L2; if(t <= 0 || t >= 1) return false; const px = o.x + t * dx, py = o.y + t * dy; return Math.hypot(c.x - px, c.y - py) < o.r + c.r - 1; }); };
+  const blk = new Set(), blocked = o => { const dx = ball.x - o.x, dy = ball.y - o.y, L2 = dx * dx + dy * dy; if(L2 < 1) return false; let hit = false; all.forEach(c => { if(c === o) return; const t = ((c.x - o.x) * dx + (c.y - o.y) * dy) / L2; if(t <= 0 || t >= 1) return; const px = o.x + t * dx, py = o.y + t * dy; if(Math.hypot(c.x - px, c.y - py) < o.r + c.r - 1){ hit = true; blk.add(c); } }); return hit; };
   if(!mine.every(blocked)) return false;
+  if(Array.from(blk).filter(c => c.team !== team).length < 2) return false; /* solo hay encierro si al menos dos chapas del equipo rival tapan el camino */
   m.enclN = (m.enclN || 0) + 1; chFreeKick({x: ball.x, y: ball.y}, team);
   if(!window.__CH_FAST) chBanner('foul', '🚧', 'PELOTA ENCERRADA', 'Tiro libre para ' + (team === 0 ? 'ti' : esc(m.T.n)), null, 1900);
   return true;
