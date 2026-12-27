@@ -4799,14 +4799,16 @@ const CH_LINE = 80;
 function chEnclosed(){ /* regla anti-encierro: si el equipo al que le toca no puede llegar a la pelota (todas sus chapas tienen el camino tapado por otras chapas), se le concede un tiro libre donde está la pelota y las demás chapas se apartan */
   const m = chM; if(!m || !m.live || m.state === 'half') return false; const w = m.world, ball = w.b[6], team = m.turn; if(!ball) return false;
   const all = w.b.slice(0, 6).filter(o => o.alive), mine = all.filter(o => o.team === team); if(!mine.length) return false;
-  const blk = new Set(), blocked = o => { const dx = ball.x - o.x, dy = ball.y - o.y, L2 = dx * dx + dy * dy; if(L2 < 1) return false; let hit = false; all.forEach(c => { if(c === o) return; const t = ((c.x - o.x) * dx + (c.y - o.y) * dy) / L2; if(t <= 0 || t >= 1) return; const px = o.x + t * dx, py = o.y + t * dy; if(Math.hypot(c.x - px, c.y - py) < o.r + c.r - 1){ hit = true; blk.add(c); } }); return hit; };
+  const blk = new Set(), blocked = o => { const dx = ball.x - o.x, dy = ball.y - o.y, L2 = dx * dx + dy * dy; if(L2 < 1) return false; let hit = false; all.forEach(c => { if(c === o || Math.hypot(c.x - ball.x, c.y - ball.y) > c.r + ball.r + 14) return; /* solo cuentan las chapas pegadas a la pelota */ const t = ((c.x - o.x) * dx + (c.y - o.y) * dy) / L2; if(t <= 0 || t >= 1) return; const px = o.x + t * dx, py = o.y + t * dy; if(Math.hypot(c.x - px, c.y - py) < o.r + c.r - 1){ hit = true; blk.add(c); } }); return hit; };
   if(!mine.every(blocked)) return false;
-  if(Array.from(blk).filter(c => c.team !== team).length < 2) return false; /* solo hay encierro si al menos dos chapas del equipo rival tapan el camino */
-  m.enclN = (m.enclN || 0) + 1; chFreeKick({x: ball.x, y: ball.y}, team);
-  /* se trata como una falta del equipo que encierra: tiro extra para el que no podía llegar, con su cartel y su pausa */
-  m.state = 'half'; m.bonus[team]++; m.turn = team; m.tn = 0; m.tnTeam = team; chRefresh();
-  if(!window.__CH_FAST) chBanner('foul', '🚧', '¡FALTA!', 'PELOTA ENCERRADA<br>▶ TIRO EXTRA PARA ' + (team === 0 ? 'TI' : esc(m.T.n)), null, 2200);
-  setTimeout(() => { if(m.live) chStartTurn(); }, window.__CH_FAST ? 10 : 2300);
+  const rivals = Array.from(blk).filter(c => c.team !== team);
+  if(rivals.length < 2) return false; /* solo hay encierro si al menos dos chapas del equipo rival tapan el camino */
+  m.enclN = (m.enclN || 0) + 1; m.state = 'half'; m.bonus[team]++; m.turn = team; m.tn = 0; m.tnTeam = team;
+  /* primero se ve el encierro sobre el campo (las que tapan en rojo, el camino de las bloqueadas con una cruz); después se coloca el tiro libre y sigue el juego */
+  m.encl = {until: Date.now() + 2300, rivals: rivals.map(c => w.b.indexOf(c)), mine: mine.map(c => w.b.indexOf(c))}; chRefresh();
+  const quien = team === 0 ? 'tus chapas' : 'las de ' + esc(m.T.n), riv = team === 0 ? esc(m.T.n) : 'tu equipo';
+  chMsg('🚧 Pelota encerrada: ' + rivals.length + ' chapas de ' + riv + ' la rodean y ' + quien + ' no pueden llegar. ▶ Tiro extra para ' + (team === 0 ? 'ti' : esc(m.T.n)), team === 0 ? '' : 'bad');
+  setTimeout(() => { if(!m.live) return; m.encl = null; chFreeKick({x: ball.x, y: ball.y}, team); chRefresh(); chStartTurn(); }, window.__CH_FAST ? 10 : 2400);
   return true;
 }
 function chLineFix(){ // zona prohibida junto a cada portería: solo una chapa defensora puede quedarse detrás de la línea, y los atacantes solo pueden estar ahí si hay un defensor
@@ -5074,6 +5076,14 @@ function chDraw(){
   for(const top of [true, false]){ const y0 = top ? -NET : H, y1 = top ? 0 : H + NET; ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(GL, Math.min(y0, y1), GW, NET); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; for(let x = GL; x <= GR; x += 8){ ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); } }
   for(const p of CHE.POSTS){ ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p[0], p[1], CHE.POST, 0, 7); ctx.fill(); }
   if(m.state === 'setup'){ ctx.fillStyle = 'rgba(255,255,255,.10)'; ctx.fillRect(0, H * 0.53, W, H * 0.47); ctx.fillStyle = '#fff'; ctx.font = '700 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Tu campo: arrastra tus chapas', W / 2, H * 0.53 + 16); }
+  if(m.encl && Date.now() < m.encl.until){ /* el aviso va pegado a la pelota: aros rojos en las chapas que la rodean, aro amarillo en la pelota y una etiqueta justo encima */
+    const pul = 0.5 + 0.5 * Math.sin(Date.now() / 120), b6 = w.b[6]; ctx.save();
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,60,50,' + (0.6 + 0.4 * pul).toFixed(2) + ')'; for(const i of m.encl.rivals){ const o = w.b[i]; ctx.beginPath(); ctx.arc(o.x, o.y, o.r + 4 + 2 * pul, 0, 7); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,230,90,.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b6.x, b6.y, b6.r + 4 + 2 * pul, 0, 7); ctx.stroke();
+    const ry = m.encl.rivals.reduce((t, i) => t + w.b[i].y, 0) / Math.max(1, m.encl.rivals.length), up = ry > b6.y ? b6.y > CHE.H * 0.3 && false : b6.y > CHE.H * 0.3, ty = up ? b6.y - 78 : b6.y + 78, tx = Math.max(52, Math.min(CHE.W - 52, b6.x)); ctx.font = '800 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(160,20,20,.92)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx - 50, ty - 11, 100, 22, 8) : ctx.rect(tx - 50, ty - 11, 100, 22); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b6.x, up ? b6.y - 14 : b6.y + 14); ctx.lineTo(b6.x - 5, up ? ty + 11 : ty - 11); ctx.lineTo(b6.x + 5, up ? ty + 11 : ty - 11); ctx.closePath(); ctx.fillStyle = 'rgba(160,20,20,.92)'; ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText('🚧 ENCERRADA', tx, ty + 1); ctx.restore(); }
   const g = m.aim || m.botAim;
   if(g && g.p > 0.05 && !(m.aim && m.aim.bar && m.aim.dd <= w.b[g.id].r + 12 && m.aim.drag && false)){ const o = w.b[g.id], len = 40 + g.p * 90; { if(m.botAim) ctx.strokeStyle = 'rgba(255,200,120,.95)'; else { const Lm = 40 + ((m.aim && m.aim.hi) || 1) * 90, gr = ctx.createLinearGradient(o.x, o.y, o.x + Math.cos(g.ang) * Lm, o.y + Math.sin(g.ang) * Lm); gr.addColorStop(0, 'hsl(58,100%,55%)'); gr.addColorStop(1, 'hsl(0,100%,47%)'); ctx.strokeStyle = gr; } ctx.lineWidth = 4.5; } ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x + Math.cos(g.ang) * len, o.y + Math.sin(g.ang) * len); ctx.stroke(); ctx.setLineDash([]);
     if(m.aim && m.aim.bar && m.aim.hi && m.aim.wz){ const L0 = 40 + (m.aim.hi - m.aim.wz) * 90, L1 = 40 + m.aim.hi * 90; ctx.strokeStyle = m.aim.inz ? '#fff3a0' : '#ffd54a'; ctx.lineWidth = m.aim.inz ? 9 : 7; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(o.x + Math.cos(g.ang) * L0, o.y + Math.sin(g.ang) * L0); ctx.lineTo(o.x + Math.cos(g.ang) * L1, o.y + Math.sin(g.ang) * L1); ctx.stroke(); if(m.aim.inz){ ctx.strokeStyle = 'rgba(255,240,150,.55)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(o.x, o.y, o.r + 5 + 2 * Math.sin(m.anim * 0.5), 0, 7); ctx.stroke(); } }
