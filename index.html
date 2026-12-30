@@ -2397,6 +2397,18 @@ const KAK = (function(){
     for(let k = 0; k < 8; k++){ const r = make1(R, rng); if(r && (!best || r.p.filter(v => v).length < best.p.filter(v => v).length)) best = r; }
     return best;
   }
+  // Casillas que NO se pueden resolver razonando (solo con las combinaciones de cada grupo, casillas con un único número posible y números que solo caben en un sitio de su grupo)
+  function stuck(t, R, runs, cellRuns, p){
+    const g = p.slice(), st = {runs, cellRuns}, cells = []; for(let i = 0; i < R * R; i++) if(t[i]) cells.push(i);
+    let prog = true;
+    while(prog){
+      prog = false; const m = {}; cells.forEach(i => { if(!g[i]) m[i] = candidates(st, g, i); });
+      for(const i of cells){ if(g[i]) continue; const x = m[i]; if(x && !(x & (x - 1))){ g[i] = Math.round(Math.log2(x)) + 1; prog = true; } }
+      if(prog) continue;
+      for(const r of runs){ for(let d = 0; d < 9; d++){ if(r.c.some(i => g[i] === d + 1)) continue; const c = r.c.filter(i => !g[i] && (m[i] & (1 << d))); if(c.length === 1){ g[c[0]] = d + 1; prog = true; break; } } if(prog) break; }
+    }
+    return cells.filter(i => !g[i]);
+  }
   function make1(R, rng){
     for(let attempt = 0; attempt < 60; attempt++){
       const t = layout(R, rng); if(!t) continue;
@@ -2413,7 +2425,8 @@ const KAK = (function(){
         const i = diff[Math.floor(rng() * diff.length)]; p[i] = sol[i];
       }
       if(!ok) continue;
-      if(p.filter(v => v).length > whites.length * 0.4) continue;
+      for(let k = 0; k < whites.length; k++){ const left = stuck(t, R, runs, cellRuns, p); if(!left.length) break; const i = left[Math.floor(rng() * left.length)]; p[i] = sol[i]; } /* que siempre se pueda resolver razonando, sin adivinar */
+      if(p.filter(v => v).length > whites.length * 0.45) continue;
       const clueH = new Array(R * R).fill(0), clueV = new Array(R * R).fill(0);
       runs.forEach(r => { if(r.h) clueH[r.at] = r.s; else clueV[r.at] = r.s; });
       return {R, t, runs, cellRuns, clueH, clueV, sol, p};
