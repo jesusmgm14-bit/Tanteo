@@ -2259,6 +2259,20 @@ async function c4Action(action, el){
 
 /* ---------- Sudoku (duelo 9×9, Kakuro y Sudoku 6×6) ---------- */
 const SUG = {};
+function suStuck(N, p, candFn){ // casillas que no se resuelven razonando (únicos desnudos u ocultos con las reglas del modo); sirve para que ningún puzle obligue a adivinar
+  const G = suGeom(N), g = p.slice(); let prog = true;
+  while(prog){
+    prog = false; const m = []; for(let i = 0; i < N * N; i++) if(!g[i]) m[i] = candFn(g, i);
+    for(let i = 0; i < N * N; i++){ if(g[i]) continue; const x = m[i]; if(x && !(x & (x - 1))){ g[i] = Math.round(Math.log2(x)) + 1; prog = true; } }
+    if(prog) continue;
+    for(const u of G.UNITS){ for(let d = 0; d < N; d++){ if(u.some(i => g[i] === d + 1)) continue; const c = u.filter(i => !g[i] && (m[i] & (1 << d))); if(c.length === 1){ g[c[0]] = d + 1; prog = true; break; } } if(prog) break; }
+  }
+  const left = []; for(let i = 0; i < N * N; i++) if(!g[i]) left.push(i); return left;
+}
+function suMakeLogical(N, p, sol, candFn, rng){ // añade números dados hasta que el puzle se pueda resolver razonando
+  for(let k = 0; k < N * N; k++){ const left = suStuck(N, p, candFn); if(!left.length) break; const cells = left.filter(i => !p[i]); const i = cells[Math.floor(rng() * cells.length)]; p[i] = sol[i]; }
+  return p;
+}
 function suGeom(N){
   if(SUG[N]) return SUG[N];
   const bh = N === 9 ? 3 : 2, bw = 3, per = N / bw, NN = N * N;
@@ -2511,6 +2525,7 @@ const KIL = (function(){
     let best = null;
     for(let k = 0; k < 2; k++){ const r = make1(0, rng); if(r && (!best || r.p.filter(v => v).length < best.p.filter(v => v).length)) best = r; }
     if(best) for(let k = 0; k < extra; k++){ const e = []; for(let i = 0; i < 81; i++) if(!best.p[i]) e.push(i); const i = e[Math.floor(rng() * e.length)]; best.p[i] = best.sol[i]; }
+    if(best){ const st = {cage: best.cage, cages: best.cages}; suMakeLogical(9, best.p, best.sol, (g, i) => candidates(st, g, i), rng); }
     return best;
   }
   function conflicts(st, g){
@@ -2580,6 +2595,7 @@ const THM = (function(){
   function make(extra, rng){
     let best = null; for(let k = 0; k < 2; k++){ const r = make1(rng); if(r && (!best || r.p.filter(v => v).length < best.p.filter(v => v).length)) best = r; }
     if(best) for(let k = 0; k < extra; k++){ const e = []; for(let i = 0; i < 81; i++) if(!best.p[i]) e.push(i); const i = e[Math.floor(rng() * e.length)]; best.p[i] = best.sol[i]; }
+    if(best){ const tIdx = new Array(81).fill(-1), tPos = new Array(81).fill(0); best.thermos.forEach((th, a) => th.forEach((c, q) => { tIdx[c] = a; tPos[c] = q; })); const st = {thermos: best.thermos, tIdx, tPos}; suMakeLogical(9, best.p, best.sol, (g, i) => candidates(st, g, i), rng); }
     return best;
   }
   function conflicts(st, g){
