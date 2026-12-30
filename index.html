@@ -1015,6 +1015,7 @@ async function seedDefaultPlayers(){
   for(const p of DEFAULT_PLAYERS){ await Store.addPlayer({...p, createdAt: nowISO()}); }
 }
 
+function botGoHome(){ suStopTimer(); suPaused = false; suSel = -1; botBusy = false; qwSel = null; qwPend = []; qwSwap = false; qwSwapSel = []; if(botLive) botSave(); botScreen = 'home'; botLive = null; botSel = null; botPend = null; }
 function handleLiveMatchChange(){
   liveMatches = allMatches.filter(m => m.status === 'live').sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   // Al abrir la app se empieza siempre en el menú inicial; las partidas en curso salen en «Partidas en curso» para retomarlas a mano.
@@ -1681,7 +1682,7 @@ async function botAction(action, el){
       openConfirm('Descartar partida', `<p class="muted">Se borra la partida a medias de ${esc(g.playerName)} (no cuenta en el registro).</p>`, 'Descartar', true, async () => { await Store.deleteBotGame(g.id); closeModal(); });
       break;
     }
-    case 'bot-exit': suStopTimer(); suPaused = false; suSel = -1; botBusy = false; qwSel = null; qwPend = []; qwSwap = false; qwSwapSel = []; botSave(); botScreen = 'home'; botLive = null; botSel = null; botPend = null; render(); break;
+    case 'bot-exit': botGoHome(); render(); break;
     case 'bot-zoom': botZoom = Math.max(0.6, Math.min(1.7, botZoom + Number(el.dataset.v) * 0.2)); botForce_center = false; botRedraw(); break;
     case 'bot-help': botHelp = !botHelp; if(botHelp && botLive) botLive.stats.helps = (botLive.stats.helps || 0) + 1; botRedraw(); break;
     case 'bot-center': { const bd = document.getElementById('bboard'); if(bd){ if(botLive && botLive.kind === 'qwirkle') qwCenter(bd); else botCenter(bd); } break; }
@@ -6845,6 +6846,7 @@ async function handleAction(action, el, ev){
   switch(action){
     case 'set-view':
       currentView = el.dataset.view;
+      if(currentView === 'bot') botGoHome(); /* tocar Bot lleva siempre a su pantalla inicial; la partida a medias queda guardada para retomarla */
       render();
       break;
 
