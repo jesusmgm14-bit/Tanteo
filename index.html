@@ -2649,10 +2649,11 @@ let suSel = -1, suNotes = false, suTimer = null, suPaused = false, suHist = [], 
 function suSnap(b, i){ suHist.push({i, g: b.st.g[i], n: b.st.notes[i]}); suRedo = []; if(suHist.length > 200) suHist.shift(); }
 const suFmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const suTimed = st => SU_TIMED.includes(st.mode);
+const suDone = x => !!(x.stats && x.stats.time && (x.totals[0] > x.totals[1] || x.stats.fin)); // terminó el puzle (aunque el bot llegara antes): su tiempo cuenta como récord propio
 function suRecordFor(pid, mode, pz){
   const g = botGames.filter(x => x.kind === 'sudoku' && x.status === 'finished' && x.playerId === pid && x.su && x.su.mode === mode && x.su.pz === pz);
   if(!g.length) return null;
-  if(SU_TIMED.includes(mode)){ const w = g.filter(x => x.totals[0] > x.totals[1] && x.stats.time).sort((a, c) => a.stats.time[0] - c.stats.time[0])[0]; return w ? suFmt(w.stats.time[0]) : null; }
+  if(SU_TIMED.includes(mode)){ const w = g.filter(suDone).sort((a, c) => a.stats.time[0] - c.stats.time[0])[0]; return w ? suFmt(w.stats.time[0]) : null; }
   return Math.max(...g.map(x => x.totals[0])) + ' pts';
 }
 function suNewGameObj(p, setup){
@@ -2667,7 +2668,7 @@ function suNewGameObj(p, setup){
     const k = THM.make({facil: 8, medio: 3, dificil: 0}[pz], Math.random) || THM.make(0, Math.random), ix = (function(l){ const tIdx = new Array(81).fill(-1), tPos = new Array(81).fill(0); l.forEach((th, a) => th.forEach((c, q) => { tIdx[c] = a; tPos[c] = q; })); return {tIdx, tPos}; })(k.thermos);
     st = {mode, pz, n: 9, p: k.p, sol: k.sol, g: k.p.slice(), nb: k.p.filter(v => !v).length, thermos: k.thermos, tIdx: ix.tIdx, tPos: ix.tPos};
   } else if(mode === 'killer'){
-    const k = KIL.make({facil: 8, medio: 3, dificil: 0}[pz], Math.random) || KIL.make(0, Math.random), nb = k.p.filter(v => !v).length;
+    const k = KIL.make({facil: 18, medio: 11, dificil: 4}[pz], Math.random) || KIL.make(0, Math.random), nb = k.p.filter(v => !v).length;
     st = {mode, pz, n: 9, p: k.p, sol: k.sol, g: k.p.slice(), nb, cage: k.cage, cages: k.cages};
   } else {
     const N = mode === 's6' ? 6 : 9, G = suGeom(N), blanks = (mode === 's6' ? {facil: 16, medio: 20, dificil: 24} : {facil: 36, medio: 46, dificil: 52})[pz];
@@ -2801,7 +2802,7 @@ function renderSuPlay(){
   if(!st.over){
     const maxD = st.mode === 's6' ? 6 : 9, cnt = new Array(10).fill(0); st.g.forEach(v => { if(v) cnt[v]++; });
     html += `<div class="supad" style="grid-template-columns:repeat(${maxD},1fr);">${Array.from({length: maxD}, (_, k) => k + 1).map(d => `<button class="sunum" data-action="su-num" data-v="${d}" ${(!kak && cnt[d] >= N) || botBusy ? 'disabled' : ''}>${d}${kak ? '' : `<small>${N - cnt[d]}</small>`}</button>`).join('')}</div>`;
-    html += `<div class="bacts" style="margin-top:8px;"><button class="btn ${suNotes ? 'primary' : ''}" data-action="su-notes">✏️ Notas</button>${isT ? '<button class="btn" data-action="su-erase">⌫ Borrar</button>' : ''}<button class="btn ${botHelp ? 'primary' : ''}" data-action="bot-help">✔️ Revisar</button><button class="btn" data-action="su-hint">🔍 Pista</button></div>${isT ? `<div class="bacts" style="margin-top:6px;"><button class="btn" data-action="su-undo" ${suHist.length ? '' : 'disabled'}>↶ Deshacer</button><button class="btn" data-action="su-redo" ${suRedo.length ? '' : 'disabled'}>↷ Rehacer</button></div>` : ''}`;
+    html += `<div class="bacts" style="margin-top:8px;">${isT ? `<button class="btn ${suNotes ? 'primary' : ''}" data-action="su-notes">✏️ Notas</button>` : ''}${isT ? '<button class="btn" data-action="su-erase">⌫ Borrar</button>' : ''}<button class="btn ${botHelp ? 'primary' : ''}" data-action="bot-help">✔️ Revisar</button><button class="btn" data-action="su-hint">🔍 Pista</button></div>${isT ? `<div class="bacts" style="margin-top:6px;"><button class="btn" data-action="su-undo" ${suHist.length ? '' : 'disabled'}>↶ Deshacer</button><button class="btn" data-action="su-redo" ${suRedo.length ? '' : 'disabled'}>↷ Rehacer</button></div>` : ''}`;
   } else html += `<div class="bacts" style="margin-top:10px;"><button class="btn primary" data-action="bot-next">Ver resultado ▸</button></div>`;
   html += '</div>';
   viewEl.innerHTML = html;
@@ -2810,7 +2811,7 @@ function suPrev(b){ return botGames.filter(x => x.kind === 'sudoku' && x.status 
 function renderSuEnd(b){
   const st = b.st, isT = suTimed(st), win = b.totals[0] > b.totals[1], tie = b.totals[0] === b.totals[1];
   let rec = false;
-  if(win){ const pv = suPrev(b); if(isT) rec = !pv.some(x => x.su.pz === b.su.pz && x.totals[0] > x.totals[1] && x.stats.time[0] <= b.stats.time[0]); else rec = !pv.some(x => x.totals[0] >= b.totals[0]); }
+  if(win || (isT && suDone(b))){ const pv = suPrev(b); if(isT) rec = !pv.some(x => x.su.pz === b.su.pz && suDone(x) && x.stats.time[0] <= b.stats.time[0]); else rec = !pv.some(x => x.totals[0] >= b.totals[0]); }
   viewEl.innerHTML = `<div class="card section" style="text-align:center;"><div class="section-title">Fin · ${SU_MODES[st.mode].n} · ${BOT_LEVELS[b.level].ic} ${BOT_LEVELS[b.level].n} · ${SU_PZ[st.pz].n}</div>
     <div style="font-size:26px; font-weight:800; margin:6px 0;">${tie ? '🤝 Empate' : (win ? '🏆 ¡Ganaste!' : '🤖 Ganó el bot')}</div>
     <div class="res-row" style="display:flex; justify-content:space-around; font-size:18px; margin:8px 0;">${isT ? `<span>⏱ ${esc(b.playerName)} <b style="font-family:var(--font-mono);">${win || b.stats.fin ? suFmt(b.stats.time[0]) : 'no llegó'}</b></span><span>🤖 <b style="font-family:var(--font-mono);">${suFmt(b.stats.time[1])}</b></span>` : `<span>${esc(b.playerName)} <b style="font-family:var(--font-mono);">${b.totals[0]}</b></span><span>🤖 <b style="font-family:var(--font-mono);">${b.totals[1]}</b></span>`}</div>
@@ -2920,11 +2921,11 @@ function recGameExtra(key, es){
 }
 function recSuBest(es, m){ // mejor marca de una modalidad de sudoku: puntos en los duelos, tiempo en las demás
   if(suPts(m)){ const b = es.reduce((a, e) => !a || e.b.totals[e.i] > a.b.totals[a.i] ? e : a, null); return b ? {t: b.b.totals[b.i] + ' pts', who: b.name, l: 'Mejor puntuación'} : null; }
-  const w = es.filter(e => e.res === 'w' && e.b.stats && e.b.stats.time).sort((a, c) => a.b.stats.time[0] - c.b.stats.time[0])[0]; return w ? {t: suFmt(w.b.stats.time[0]), who: w.name, l: 'Mejor tiempo'} : null;
+  const w = es.filter(e => suDone(e.b)).sort((a, c) => a.b.stats.time[0] - c.b.stats.time[0])[0]; return w ? {t: suFmt(w.b.stats.time[0]), who: w.name, l: 'Mejor tiempo'} : null;
 }
 function recBestOf(key, es){
   if(key === 'conecta4'){ let b = null; es.forEach(e => { const v = e.b.stats && e.b.stats.fast ? e.b.stats.fast[e.i] : 0; if(v && (!b || v < b.v)) b = {v, who: e.name}; }); return b ? {t: b.v + ' jugadas', who: b.who, l: 'Victoria más rápida'} : null; }
-  if(key === 'sudoku'){ const w = es.filter(e => e.res === 'w' && SU_TIMED.includes(e.b.su.mode) && e.b.stats.time).sort((a, c) => a.b.stats.time[0] - c.b.stats.time[0])[0]; return w ? {t: suFmt(w.b.stats.time[0]), who: w.name, l: 'Mejor tiempo'} : null; }
+  if(key === 'sudoku'){ const w = es.filter(e => SU_TIMED.includes(e.b.su.mode) && suDone(e.b)).sort((a, c) => a.b.stats.time[0] - c.b.stats.time[0])[0]; return w ? {t: suFmt(w.b.stats.time[0]), who: w.name, l: 'Mejor tiempo'} : null; }
   const m = es.filter(e => !e.pvp).reduce((a, e) => !a || e.b.totals[0] > a.b.totals[0] ? e : a, null); return m ? {t: m.b.totals[0] + ' pts', who: m.name, l: 'Mejor puntuación'} : null;
 }
 function recGameRow(b, key){
@@ -2968,7 +2969,7 @@ function renderBotRecord(){
     let extra = recGameExtra(botRecGame, pe);
     if(suM){ const bm = recSuBest(pe, suM); extra = (bm ? `<span class="recpill gold">${suPts(suM) ? '🏅' : '⏱'} ${bm.t}</span>` : '') + Object.keys(SU_PZ).map(z => { const g = pe.filter(e => e.b.su.pz === z); if(!g.length) return ''; const r = recAgg(g), bz = recSuBest(g, suM); return `<span class="recpill ${bz ? 'gold' : ''}">${SU_PZ[z].n} ${r.w}–${r.l}${bz ? ' · ' + bz.t : ''}</span>`; }).join(''); }
     else if(botRecGame === 'sudoku'){
-      extra = Object.keys(SU_MODES).map(m => { const g = pe.filter(e => e.b.su.mode === m); if(!g.length) return ''; const r = recAgg(g); let t = ''; if(suPts(m)){ const bs = g.reduce((a, e) => !a || e.b.totals[0] > a.b.totals[0] ? e : a, null); t = ' · ' + bs.b.totals[0] + ' pts'; } else { const ws = g.filter(e => e.res === 'w' && e.b.stats.time).sort((a, c) => a.b.stats.time[0] - c.b.stats.time[0])[0]; if(ws) t = ' · ⏱ ' + suFmt(ws.b.stats.time[0]); } return `<span class="recpill ${t ? 'gold' : ''}">${SU_MODES[m].ic} ${SU_SHORT[m]} ${r.w}–${r.l}${t}</span>`; }).join('');
+      extra = Object.keys(SU_MODES).map(m => { const g = pe.filter(e => e.b.su.mode === m); if(!g.length) return ''; const r = recAgg(g); let t = ''; if(suPts(m)){ const bs = g.reduce((a, e) => !a || e.b.totals[0] > a.b.totals[0] ? e : a, null); t = ' · ' + bs.b.totals[0] + ' pts'; } else { const ws = g.filter(e => suDone(e.b)).sort((a, c) => a.b.stats.time[0] - c.b.stats.time[0])[0]; if(ws) t = ' · ⏱ ' + suFmt(ws.b.stats.time[0]); } return `<span class="recpill ${t ? 'gold' : ''}">${SU_MODES[m].ic} ${SU_SHORT[m]} ${r.w}–${r.l}${t}</span>`; }).join('');
     }
     html += recPlayerCard(pe, extra, rows.length > 1 ? ['🥇', '🥈', '🥉'][k] || '' : '');
   });
