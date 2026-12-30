@@ -2665,7 +2665,7 @@ function suNewGameObj(p, setup){
     const nb = k.t.reduce((a, v, i) => a + (v && !k.p[i] ? 1 : 0), 0);
     st = {mode, pz, n: R, t: k.t, runs: k.runs, cellRuns: k.cellRuns, clueH: k.clueH, clueV: k.clueV, p: k.p, sol: k.sol, g: k.p.slice(), nb};
   } else if(mode === 'thermo'){
-    const k = THM.make({facil: 8, medio: 3, dificil: 0}[pz], Math.random) || THM.make(0, Math.random), ix = (function(l){ const tIdx = new Array(81).fill(-1), tPos = new Array(81).fill(0); l.forEach((th, a) => th.forEach((c, q) => { tIdx[c] = a; tPos[c] = q; })); return {tIdx, tPos}; })(k.thermos);
+    const k = THM.make({facil: 18, medio: 11, dificil: 4}[pz], Math.random) || THM.make(0, Math.random), ix = (function(l){ const tIdx = new Array(81).fill(-1), tPos = new Array(81).fill(0); l.forEach((th, a) => th.forEach((c, q) => { tIdx[c] = a; tPos[c] = q; })); return {tIdx, tPos}; })(k.thermos);
     st = {mode, pz, n: 9, p: k.p, sol: k.sol, g: k.p.slice(), nb: k.p.filter(v => !v).length, thermos: k.thermos, tIdx: ix.tIdx, tPos: ix.tPos};
   } else if(mode === 'killer'){
     const k = KIL.make({facil: 18, medio: 11, dificil: 4}[pz], Math.random) || KIL.make(0, Math.random), nb = k.p.filter(v => !v).length;
@@ -2819,6 +2819,20 @@ function renderSuEnd(b){
     ${isT ? '' : `<div class="hint">Tus fallos: ${b.stats.errors ? b.stats.errors[0] : 0} · fallos del bot: ${b.stats.errors ? b.stats.errors[1] : 0}</div>`}</div>
     <button class="btn primary block" style="margin-bottom:8px;" data-action="bot-new" data-kind="sudoku">Otra partida</button><button class="btn block" data-action="bot-record" data-kind="sudoku">Ver el registro</button>`;
 }
+function suCand(st, g, i){ return st.mode === 'kakuro' ? KAK.candidates(st, g, i) : (st.mode === 'killer' ? KIL.candidates(st, g, i) : (st.mode === 'thermo' ? THM.candidates(st, g, i) : SU.candMask(suGeom(st.n), g, i))); }
+function suDeduce(st){ // casilla donde, con lo que ya hay bien puesto, se puede deducir el número: {i, how: 'unico' (solo cabe uno) | 'oculto' (único sitio de su fila, columna o caja) | 'cerca' (la más fácil)}
+  const N = st.n, NN = N * N, gc = st.g.map((v, i) => v && v === st.sol[i] ? v : 0), pop = m => { let c = 0; while(m){ c += m & 1; m >>= 1; } return c; };
+  const play = i => (st.mode !== 'kakuro' || st.t[i]) && !st.p[i], mask = []; let any = false;
+  for(let i = 0; i < NN; i++){ if(play(i) && !gc[i]){ mask[i] = suCand(st, gc, i); any = true; } }
+  if(!any) return null;
+  const pick = arr => arr.length ? arr[Math.floor(Math.random() * arr.length)] : null, real = i => !st.g[i];
+  const ids = Object.keys(mask).map(Number).filter(i => mask[i] & (1 << (st.sol[i] - 1)));
+  for(const only of [true, false]){
+    const pool = ids.filter(i => !only || real(i)), nk = pool.filter(i => pop(mask[i]) === 1), a = pick(nk); if(a != null) return {i: a, how: 'unico'};
+    if(st.mode !== 'kakuro'){ const G = suGeom(N), hid = []; G.UNITS.forEach(u => { for(let d = 0; d < N; d++){ if(u.some(i => gc[i] === d + 1)) continue; const c = u.filter(i => mask[i] != null && (mask[i] & (1 << d))); if(c.length === 1 && pool.includes(c[0]) && c[0] != null && st.sol[c[0]] === d + 1) hid.push(c[0]); } }); const h = pick(hid); if(h != null) return {i: h, how: 'oculto'}; }
+  }
+  const pool = ids.filter(real).length ? ids.filter(real) : ids; pool.sort((x, y) => pop(mask[x]) - pop(mask[y])); return pool.length ? {i: pool[0], how: 'cerca'} : null;
+}
 async function suAction(action, el){
   const b = botLive;
   switch(action){
@@ -2827,10 +2841,12 @@ async function suAction(action, el){
     case 'su-help': suHelp(el.dataset.v || (b && b.st.mode)); break;
     case 'su-hint': {
       if(!b || b.st.over || botBusy) return; const st = b.st;
-      if(suSel < 0){ botMsg = '🔍 Marca primero una casilla y te digo qué número va.'; botRedraw(); return; }
-      if(st.p[suSel] || (st.mode === 'kakuro' && !st.t[suSel])){ botMsg = 'Esa casilla ya viene dada.'; botRedraw(); return; }
-      if(st.g[suSel] && !suTimed(st)){ botMsg = 'Esa casilla ya está rellena.'; botRedraw(); return; }
       if(!suTimed(st) && st.turn !== 0) return;
+      const cst = suTimed(st) ? '+30 s' : '−1 punto', okSel = suSel >= 0 && !st.p[suSel] && !(st.mode === 'kakuro' && !st.t[suSel]) && !(st.g[suSel] && st.g[suSel] === st.sol[suSel]);
+      if(!okSel){ /* primera pulsación: señala una casilla donde se puede deducir el número (gratis); la segunda, con la casilla marcada, dice el número */
+        const d = suDeduce(st); if(!d){ botMsg = '🔍 No queda ninguna casilla por resolver.'; botRedraw(); return; }
+        suSel = d.i; const how = d.how === 'unico' ? 'solo le cabe un número según lo que ya hay en su fila, columna y caja' : (d.how === 'oculto' ? 'hay un número que solo puede ir aquí dentro de su fila, columna o caja' : 'es la más fácil de resolver ahora');
+        botMsg = '🔍 Mira la casilla marcada: ' + how + '. Pulsa Pista otra vez y te digo el número (' + cst + ').'; botRedraw(); return; }
       st.hinted = st.hinted || []; let cost = '';
       if(!st.hinted.includes(suSel)){
         st.hinted.push(suSel); b.stats.hints = (b.stats.hints || 0) + 1;
