@@ -5315,7 +5315,16 @@ function chSimMatch(){
 
 /* ---------- Render root ---------- */
 
-function render(){
+let renderScrollKey = '', renderScrollPos = [];
+function render(){ /* al redibujar (también cada 4 s con los datos de la nube) las filas de chips con scroll lateral no vuelven al principio */
+  const key = currentView + '|' + botScreen + '|' + botRecGame + '|' + chScreen, rows = () => Array.from(viewEl.querySelectorAll('.chip-row.scroll'));
+  if(key === renderScrollKey) renderScrollPos = rows().map(e => e.scrollLeft);
+  renderMain();
+  const rs = rows();
+  if(key === renderScrollKey) rs.forEach((e, i) => { if(renderScrollPos[i]) e.scrollLeft = renderScrollPos[i]; });
+  else { renderScrollKey = key; rs.forEach(e => { const sel = e.querySelector('.chip.selected'); if(sel) e.scrollLeft = Math.max(0, sel.offsetLeft - (e.clientWidth - sel.offsetWidth) / 2); }); }
+}
+function renderMain(){
   if(spinning){ pendingRender = true; return; }
   // Mientras se puntúa una partida la barra inferior se oculta: más sitio y sin toques accidentales (se sale con ⏸ Pausa).
   const scoring = (currentView === 'partida' && !!liveMatch && !resultScreenMatchId) || (currentView === 'bot' && botScreen === 'play') || (currentView === 'chapas' && chScreen === 'play' && !!chM);
