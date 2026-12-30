@@ -1017,8 +1017,8 @@ async function seedDefaultPlayers(){
 
 function handleLiveMatchChange(){
   liveMatches = allMatches.filter(m => m.status === 'live').sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-  // Al abrir la app, si solo hay una partida en curso se retoma sola (como antes).
-  if(!liveInitDone){ liveInitDone = true; if(liveMatches.length === 1) activeMatchId = liveMatches[0].id; }
+  // Al abrir la app se empieza siempre en el menú inicial; las partidas en curso salen en «Partidas en curso» para retomarlas a mano.
+  liveInitDone = true;
   const live = liveMatches.find(m => m.id === activeMatchId) || null;
   if(!live) activeMatchId = null;
   if(live && (!liveMatch || liveMatch.id !== live.id)){
